@@ -60,12 +60,14 @@ extension JohnnySonic.Exporter {
 
         var commands: [DKMCommand] = try _makeBoxed(comment: comment)
 
-        // Each note's dynamic and instrument are its strand's (decision 2).
+        // Each note's dynamic and instrument are its strand's (decision 2),
+        // and its volume carries the strand's balance.
         for (note, strand) in strandedNotes(of: part) {
             let startBeat  = convertToJohnnySonicBeat(note.attack)
             let duration   = convertToJohnnySonicDuration(note.duration)
-            let volume     = intValue(note.extras, .attackVelocity).map { Double($0) / 12.7 }
-                ?? convertToJohnnySonicVolume(part.dynamicMap(for: strand)[note.attack])
+            let volume     = min((intValue(note.extras, .attackVelocity).map { Double($0) / 12.7 }
+                    ?? convertToJohnnySonicVolume(part.dynamicMap(for: strand)[note.attack])) * balanceFactor(strand.balance),
+                                 10)
             let location   = convertToJohnnySonicLocation(part.panMap[note.attack])
             let startPitch = convertToJohnnySonicPitch(note.startPitch)
             let endPitch   = convertToJohnnySonicPitch(note.endPitch)
@@ -95,12 +97,14 @@ extension JohnnySonic.Exporter {
 
         var commands: [DKMCommand] = try _makeBoxed(comment: comment)
 
-        // Each note's dynamic and instrument are its strand's (decision 2).
+        // Each note's dynamic and instrument are its strand's (decision 2),
+        // and its volume carries the strand's balance.
         for (note, strand) in strandedNotes(of: part) {
             let startBeat  = convertToJohnnySonicBeat(note.attack)
             let duration   = convertToJohnnySonicDuration(note.duration)
-            let volume     = intValue(note.extras, .attackVelocity).map { Double($0) / 12.7 }
-                ?? convertToJohnnySonicVolume(part.dynamicMap(for: strand)[note.attack])
+            let volume     = min((intValue(note.extras, .attackVelocity).map { Double($0) / 12.7 }
+                    ?? convertToJohnnySonicVolume(part.dynamicMap(for: strand)[note.attack])) * balanceFactor(strand.balance),
+                                 10)
             let location   = convertToJohnnySonicLocation(part.panMap[note.attack])
             let startPitch = convertToJohnnySonicPitch(note.startPitch)
             let endPitch   = convertToJohnnySonicPitch(note.endPitch)

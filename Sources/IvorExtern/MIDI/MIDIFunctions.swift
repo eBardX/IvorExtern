@@ -14,6 +14,18 @@ private import XestiNumbers
 
 // MARK: Internal Functions
 
+// `keyVelocity` raised or lowered by a strand's balance, in decibels (see
+// `balanceFactor(_:)`), kept to 1...127 so that a note is never silenced.
+internal func balancedKeyVelocity(_ keyVelocity: MIDI.KeyVelocity,
+                                  balance: Int) -> MIDI.KeyVelocity {
+    guard balance != 0
+    else { return keyVelocity }
+
+    let scaled = (Double(keyVelocity.uintValue) * balanceFactor(balance)).rounded()
+
+    return MIDI.KeyVelocity(clamping: UInt(max(1, min(scaled, 127))))
+}
+
 internal func convertToDynamic(_ keyVelocity: MIDI.KeyVelocity) -> Dynamic? {
     Dynamic(numberValue: Number(Double(keyVelocity.uintValue) / 127.0))
 }

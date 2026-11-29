@@ -38,7 +38,11 @@ private import IvorTuning
 /// Each note sounds at the velocity of its strand’s dynamic level at its
 /// attack — the strand’s own dynamic map, or else the part’s — so a
 /// crescendo rises note by note — or, where an importer kept
-/// the note’s exact velocity (its `attackVelocity` extra), at that.
+/// the note’s exact velocity (its `attackVelocity` extra), at that. Either
+/// way, the velocity carries the strand’s balance: a gain in decibels, on
+/// the 40·log₁₀(v/127) velocity curve, kept to 1…127. Since it changes only
+/// velocities, strands with different balances can still share a channel,
+/// and the expression a channel follows is the same for all of them.
 ///
 /// Pan and expression are per channel, so each channel takes those of the
 /// first part that plays on it, and a later part that shares the channel
@@ -282,9 +286,10 @@ extension WorkPerformance {
             else { continue }
 
             let key = MIDIData1Value(clamping: note.startPitch.uintValue)
-            let velocity = exactKeyVelocity(note.extras)
+            let velocity = balancedKeyVelocity(exactKeyVelocity(note.extras)
                 ?? convertToMIDIKeyVelocity(group.dynamicMap[note.attack])
-                ?? defaultVelocity
+                ?? defaultVelocity,
+                                               balance: group.balance(of: note.noteID))
             let attackVelocity = expressiveChannels.contains(channel) ? expression.velocity(velocity, at: note.attack) : velocity
             let strandIndex = group.strandIndex(of: note.noteID)
 

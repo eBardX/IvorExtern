@@ -232,7 +232,11 @@ extension MIDI.Exporter {
                 }
             }
 
-            events += try _noteEvents(strand.noteTable, dynamicMap: group.dynamicMap, channel: channel, tickMap: tickMap)
+            events += try _noteEvents(strand.noteTable,
+                                      dynamicMap: group.dynamicMap,
+                                      balance: strand.balance,
+                                      channel: channel,
+                                      tickMap: tickMap)
 
             tracks.append(MIDI.Track(events: events))
         }
@@ -511,6 +515,7 @@ extension MIDI.Exporter {
 
     private static func _noteEvents<TickMap: MIDI.ExportTimeMap>(_ noteTable: NoteTable<TickMap.TimeType, NoteNumber>,
                                                                  dynamicMap: DynamicMap<TickMap.TimeType>,
+                                                                 balance: Int,
                                                                  channel: MIDI.Channel,
                                                                  tickMap: TickMap) throws(MIDI.Error) -> [MIDI.Event] {
         var events: [MIDI.Event] = []
@@ -519,7 +524,8 @@ extension MIDI.Exporter {
         // one, or else 64, which MIDI prescribes for a release velocity
         // nobody measured (see `Context.handleNote`). The dynamic at the
         // release time isn't a stand-in: that's a loudness, not how fast the
-        // key came up.
+        // key came up. Note-on velocity, exact or converted, carries the
+        // strand's balance; note-off velocity doesn't, for the same reason.
         for note in noteTable {
             let attTime = note.attack
             let relTime = try tickMap.releaseTime(attack: attTime,
@@ -530,9 +536,10 @@ extension MIDI.Exporter {
 
             if let attEventTime = tickMap.eventTime(at: attTime),
                let relEventTime = tickMap.eventTime(at: relTime) {
-                let attKeyVelocity = exactKeyVelocity(note.extras)
+                let attKeyVelocity = balancedKeyVelocity(exactKeyVelocity(note.extras)
                     ?? convertToMIDIKeyVelocity(dynamicMap[attTime])
-                    ?? defaultKeyVelocity
+                    ?? defaultKeyVelocity,
+                                                         balance: balance)
                 let relKeyVelocity = intValue(note.extras, .releaseVelocity)
                     .flatMap { MIDI.KeyVelocity(uintValue: UInt(clamping: $0)) }
                     ?? defaultKeyVelocity

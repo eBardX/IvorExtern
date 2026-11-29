@@ -153,6 +153,45 @@ extension WorkPerformanceTests {
     }
 
     @Test
+    func events_balance_scalesEachStrandsVelocitiesOnASharedChannel() throws {
+        var piano = Part(name: "Piano",
+                         strands: [Strand(name: "RH", noteTable: wallNotes([(0, 1, 72)]), balance: 6),
+                                   Strand(name: "LH", noteTable: wallNotes([(0, 1, 48)]), balance: -12)])
+
+        piano.dynamicMap.insert(time: .zero, dynamic: .mf)
+
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano]))))
+        let velocities = Dictionary(uniqueKeysWithValues: performance.events.compactMap { event -> (UInt, UInt)? in
+            guard case let .noteOn(_, key, velocity) = event.message
+            else { return nil }
+
+            return (key.uintValue, velocity.uintValue)
+        })
+
+        //
+        // mf is 0.6, so 76 out of 127; +6 dB is ×10^(6/40) ≈ 1.41, and -12 dB ≈ ×0.5.
+        //
+        #expect(noteOnChannels(performance) == [1, 1])
+        #expect(velocities == [72: 107, 48: 38])
+    }
+
+    @Test
+    func events_balance_scalesAnExactVelocityAndKeepsTo1Through127() throws {
+        var notes = wallNotes([(0, 1, 60), (1, 1, 62)])
+
+        for (note, velocity) in zip(notes.map(\.noteID), [77, 120]) {
+            notes.updateExtras(noteID: note,
+                               extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(velocity)])]))
+        }
+
+        let quieter = Part(name: "Quieter", strands: [Strand(noteTable: notes, balance: -6)])
+        let louder = Part(name: "Louder", strands: [Strand(noteTable: notes, balance: 12)])
+
+        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([quieter]))))) == [55, 85])
+        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([louder]))))) == [127, 127])
+    }
+
+    @Test
     func events_dynamicRamp_risesNoteByNote() throws {
         var part = try #require(makeKeyboardWallParts([[(0, 0.05, 60), (2, 0.05, 62), (4, 0.05, 64)]]).first)
 

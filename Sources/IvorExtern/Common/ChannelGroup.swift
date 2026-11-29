@@ -8,7 +8,8 @@ internal import IvorTuning
 // The strands of a part that play on one channel, under the channel rule: the strands with
 // neither an instrument table nor a dynamic map of their own share the part's channel, and
 // every other strand with notes gets a channel of its own. An empty strand with a table of
-// its own plays nothing, so it gets none. (An assignment that names a channel can still move
+// its own plays nothing, so it gets none. A strand's balance needs no channel of its own,
+// since it changes only its notes' velocities. (An assignment that names a channel can still move
 // any of a group's instruments elsewhere.)
 //
 // A part's groups are in score order of their first strands. A part none of whose strands
@@ -36,6 +37,7 @@ internal struct ChannelGroup<TimeType: TimeProtocol, PitchType: PitchProtocol> {
 
         let first = strandIndices.first.map { part.strands[$0] }
 
+        self.balances = part.strands.map(\.balance)
         self.dynamicMap = first.map { part.dynamicMap(for: $0) } ?? part.dynamicMap
         self.instrumentTable = first.map { part.instrumentTable(for: $0) } ?? part.instrumentTable
         self.noteTable = noteTable
@@ -68,6 +70,7 @@ internal struct ChannelGroup<TimeType: TimeProtocol, PitchType: PitchProtocol> {
 
     // MARK: Private Instance Properties
 
+    private let balances: [Int]
     private let strandOfNote: [NoteID: Int]
 }
 
@@ -104,6 +107,14 @@ extension ChannelGroup {
     }
 
     // MARK: Internal Instance Methods
+
+    //
+    // The balance of the strand that holds the note with `noteID`, or `0` if no strand of the
+    // group holds it.
+    //
+    internal func balance(of noteID: NoteID) -> Int {
+        strandIndex(of: noteID).map { balances[$0] } ?? 0
+    }
 
     //
     // The position in its part of the strand that holds the note with `noteID`.
