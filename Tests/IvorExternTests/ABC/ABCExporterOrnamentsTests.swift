@@ -77,8 +77,8 @@ extension ABCExporterOrnamentsTests {
                                                     partner: .step(.above, written: nil),
                                                     execution: .init(startNote: .partner)))
 
-        try part.noteTable.insert(attack: 0, duration: beats(frac(1, 4)), pitch: .c4, ornamentation: .init(ornament: trill))
-        part.noteTable.insert(attack: beatTime(frac(1, 4)), duration: beats(frac(1, 4)), pitch: .d4)
+        try part.strandNoteTable.insert(attack: 0, duration: beats(frac(1, 4)), pitch: .c4, ornamentation: .init(ornament: trill))
+        part.strandNoteTable.insert(attack: beatTime(frac(1, 4)), duration: beats(frac(1, 4)), pitch: .d4)
         part.markTable.insert(time: beatTime(frac(1, 8)), mark: .caesura(nil))
         part.markTable.insert(time: beatTime(frac(1, 8)), mark: .fermata(Fermata(), span: PositiveDuration(beats(frac(1, 16))).unsafelyUnwrapped))
 
@@ -102,26 +102,31 @@ extension ABCExporterOrnamentsTests {
         let again = try #require(standardBeatParts(of: readABC(text))?.first)
 
         #expect(text.contains("{D}E"))
-        #expect(again.noteTable.map { $0.ornamentation?.graceBefore?.pitches } == [nil, [.d4]])
+        #expect(again.mergedNoteTable.map { $0.ornamentation?.graceBefore?.pitches } == [nil, [.d4]])
         #expect(try abcExportWarnings(work) == [ExternWarning(kind: .movedFigureAfterNote, count: 1, workIndex: 0)])
     }
 
     @Test
     func warnings_splitRollAndUnsignedOrnament() throws {
-        var upper = Part<BeatTime, Pitch>(name: "Upper")
-        var lower = Part<BeatTime, Pitch>(name: "Lower")
+        var upper = BeatNotes()
+        var lower = BeatNotes()
         let roll = BeatNotes.Ornamentation(arpeggio: BeatNotes.Arpeggio(group: 1))
         let lowerTrill = try #require(BeatNotes.Ornament(partner: .step(.below, written: nil)))
 
-        try upper.noteTable.insert(attack: 0, duration: beats(frac(1, 4)), pitch: .c5, ornamentation: roll)
-        try lower.noteTable.insert(attack: 0, duration: beats(frac(1, 4)), pitch: .c4, ornamentation: roll)
-        try lower.noteTable.insert(attack: 0, duration: beats(frac(1, 4)), pitch: .e4, ornamentation: roll)
-        try lower.noteTable.insert(attack: beatTime(frac(1, 4)),
-                                   duration: beats(frac(1, 4)),
-                                   pitch: .g4,
-                                   ornamentation: .init(ornament: lowerTrill))
+        //
+        // One part's roll across its two strands, which ABC writes as two voices.
+        //
+        try upper.insert(attack: 0, duration: beats(frac(1, 4)), pitch: .c5, ornamentation: roll)
+        try lower.insert(attack: 0, duration: beats(frac(1, 4)), pitch: .c4, ornamentation: roll)
+        try lower.insert(attack: 0, duration: beats(frac(1, 4)), pitch: .e4, ornamentation: roll)
+        try lower.insert(attack: beatTime(frac(1, 4)),
+                         duration: beats(frac(1, 4)),
+                         pitch: .g4,
+                         ornamentation: .init(ornament: lowerTrill))
 
-        #expect(try abcExportWarnings(standardBeatWork(parts: [upper, lower])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0),
-                                                                                   ExternWarning(kind: .splitArpeggio, count: 1, workIndex: 0)])
+        let part = Part(name: "Hands", strands: [Strand(name: "Upper", noteTable: upper), Strand(name: "Lower", noteTable: lower)])
+
+        #expect(try abcExportWarnings(standardBeatWork(parts: [part])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0),
+                                                                           ExternWarning(kind: .splitArpeggio, count: 1, workIndex: 0)])
     }
 }

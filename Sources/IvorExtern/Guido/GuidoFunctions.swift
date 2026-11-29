@@ -60,6 +60,70 @@ internal func convertToDynamic(_ type: String) -> Dynamic? {
     }
 }
 
+// The `exportClef` name of a `\clef` type, or `nil` for one it has no name
+// for (a C clef on another line, say).
+internal func convertToExportClef(guidoClef type: String) -> String? {
+    switch type.lowercased().replacingOccurrences(of: " ", with: "") {
+    case "alto",
+         "c",
+         "c3":
+        "alto"
+
+    case "bass",
+         "f",
+         "f4":
+        "bass"
+
+    case "perc":
+        "percussion"
+
+    case "c4",
+         "tenor":
+        "tenor"
+
+    case "g",
+         "g2",
+         "treble",
+         "violin":
+        "treble"
+
+    case "g-8",
+         "g2-8",
+         "treble-8":
+        "treble8vb"
+
+    default:
+        nil
+    }
+}
+
+// The `\clef` type for an `exportClef` name, or `nil` for a name it doesn't
+// know.
+internal func convertToGuidoClefType(_ name: String) -> String? {
+    switch name {
+    case "alto":
+        "c3"
+
+    case "bass":
+        "f4"
+
+    case "percussion":
+        "perc"
+
+    case "tenor":
+        "c4"
+
+    case "treble":
+        "g2"
+
+    case "treble8vb":
+        "g2-8"
+
+    default:
+        nil
+    }
+}
+
 // Reverse of `convertToBeatDuration(_:)`: a beat duration is already a
 // fraction of a whole note. `GMNDuration.init?` accepts any
 // non-zero rational and reduces it itself, so unlike ABC there is no

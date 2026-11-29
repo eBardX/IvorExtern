@@ -62,6 +62,11 @@ internal import XestiTools
 // note, chord or rest, which a fermata on a bar line spans.
 // `nextArpeggioGroup` numbers each rolled chord, across every voice of the
 // score, and `warningCounts` counts what the walk dropped.
+//
+// `staffChanges` holds each `\staff` tag, by the time it takes effect,
+// `clefs` the first `\clef` on each staff (`nil` for the voice's own staff,
+// before any `\staff`), and `accolades` every `\accolade`: what the
+// importer groups the voices into parts by (see `Guido.Importer._groups`).
 extension Guido.Importer {
 
     // MARK: Internal Nested Types
@@ -70,8 +75,10 @@ extension Guido.Importer {
 
         // MARK: Internal Instance Properties
 
+        internal var accolades: [GMNAccolade] = []
         internal var activeOrnamentTags: [GMNTag] = []
         internal var barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)] = []
+        internal var clefs: [Int?: String] = [:]
         internal var currentBeatTime: BeatTime = .zero
         internal var dynamicEvents: [DynamicEvent] = []
         internal var heldTies = HeldTies()
@@ -90,6 +97,7 @@ extension Guido.Importer {
         internal var pendingNote: Guido.Importer.PendingNote?
         internal var pendingNoteExtras: [Extra] = []
         internal var pendingTiedIndices: Set<Int> = []
+        internal var staffChanges: [(beatTime: BeatTime, staff: Int)] = []
         internal var stagedGrace: NoteTable<BeatTime, Pitch>.GraceFigure?
         internal var stagedOrnamentTags: [GMNTag] = []
         internal var sustainTable: PedalTable<BeatTime> = PedalTable()

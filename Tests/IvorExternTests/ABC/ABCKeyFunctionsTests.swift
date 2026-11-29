@@ -194,7 +194,7 @@ extension ABCKeyFunctionsTests {
         #expect(keySummary(recovered.keyTable) == ["0 C minor", "1 F# G#", "2 B mixolydian"])
 
         // ABC.Importer respells every pitch with sharps, so compare what sounds.
-        #expect(try namedStandardPart(recovered, "Piano").noteTable.map { pitchSemitones($0.startPitch) } == pitches.map(pitchSemitones))
+        #expect(try namedStandardPart(recovered, "Piano").mergedNoteTable.map { pitchSemitones($0.startPitch) } == pitches.map(pitchSemitones))
     }
 
     @Test
@@ -227,7 +227,7 @@ extension ABCKeyFunctionsTests {
                                       exporter: ABC.Exporter(),
                                       importer: ABC.Importer(),
                                       fileFormat: .abc)
-        let notes = try namedStandardPart(recovered, "Piano").noteTable
+        let notes = try namedStandardPart(recovered, "Piano").mergedNoteTable
 
         #expect(keySummary(recovered.keyTable) == ["0 G major", "1/4 F major"])
         #expect(notes.count == 1)

@@ -29,12 +29,20 @@ extension ExternWarning {
         /// A grace figure lost its slash, the mark of an acciaccatura: the format has none.
         case droppedSlash
 
+        /// A later `%%score` or `%%staves` directive was ignored: only a tune’s first lays out
+        /// its voices.
+        case ignoredScoreLayout
+
+        /// A strand’s notes named more than one instrument, and the strand was given the one
+        /// most of them name: a strand plays one instrument at a time.
+        case mixedStrandInstruments
+
         /// A grace figure after a note was written before the next note instead: the format has
         /// no figure after a note.
         case movedFigureAfterNote
 
-        /// A rolled chord spanning parts was written as a roll in each part: the format rolls a
-        /// chord within one part only.
+        /// A rolled chord across a part’s strands was written as a roll in each voice: the format
+        /// rolls a chord within one voice only.
         case splitArpeggio
     }
 }

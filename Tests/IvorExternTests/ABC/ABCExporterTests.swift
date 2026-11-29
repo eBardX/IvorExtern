@@ -595,7 +595,7 @@ extension ABCExporterTests {
 
         var flags: [(accent: Bool, slurStart: Bool, slurEnd: Bool)] = []
 
-        for note in recoveredPart.noteTable {
+        for note in recoveredPart.mergedNoteTable {
             flags.append((hasFlag(note.extras, .accent), hasFlag(note.extras, .slurStart), hasFlag(note.extras, .slurEnd)))
         }
 
@@ -622,7 +622,7 @@ extension ABCExporterTests {
                                       fileFormat: .abc)
         let recoveredPart = try namedStandardPart(recovered, "Piano")
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -642,8 +642,8 @@ extension ABCExporterTests {
         let part = try #require(standardBeatParts(of: recovered)?.first)
 
         #expect(!symbols(in: tune).contains { if case .tuplet = $0 { true } else { false } })
-        #expect(part.noteTable.map(\.attack) == [.zero, BeatTime(half)])
-        #expect(part.noteTable.map(\.duration) == [BeatDuration(half), BeatDuration(half)])
+        #expect(part.mergedNoteTable.map(\.attack) == [.zero, BeatTime(half)])
+        #expect(part.mergedNoteTable.map(\.duration) == [BeatDuration(half), BeatDuration(half)])
     }
 
     @Test
@@ -844,8 +844,8 @@ extension ABCExporterTests {
                                       importer: ABC.Importer(),
                                       fileFormat: .abc)
 
-        try expectNoteTablesMatch(namedStandardPart(recovered, "Lead").noteTable, table1)
-        try expectNoteTablesMatch(namedStandardPart(recovered, "Bass").noteTable, table2)
+        try expectNoteTablesMatch(namedStandardPart(recovered, "Lead").mergedNoteTable, table1)
+        try expectNoteTablesMatch(namedStandardPart(recovered, "Bass").mergedNoteTable, table2)
     }
 
     @Test
@@ -866,7 +866,7 @@ extension ABCExporterTests {
         // The tied halves recombine on import into a single note spanning
         // the original attack and duration — barring is a synthesized
         // export-side detail, not part of the model.
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -886,7 +886,7 @@ extension ABCExporterTests {
                                       fileFormat: .abc)
         let recoveredPart = try namedStandardPart(recovered, "Piano")
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -917,7 +917,7 @@ extension ABCExporterTests {
                                       fileFormat: .abc)
         let part = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(part.noteTable, table)
+        expectNoteTablesMatch(part.mergedNoteTable, table)
     }
 
     @Test
@@ -934,7 +934,7 @@ extension ABCExporterTests {
                                       fileFormat: .abc)
         let part = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(part.noteTable, table)
+        expectNoteTablesMatch(part.mergedNoteTable, table)
     }
 
     @Test(arguments: OverlapCase.allCases)
@@ -945,8 +945,8 @@ extension ABCExporterTests {
                                       importer: ABC.Importer(),
                                       fileFormat: .abc)
 
-        try expectNoteTablesMatch(namedStandardPart(recovered, "Piano").noteTable,
-                                  namedStandardPart(work, "Piano").noteTable)
+        try expectNoteTablesMatch(namedStandardPart(recovered, "Piano").mergedNoteTable,
+                                  namedStandardPart(work, "Piano").mergedNoteTable)
     }
 
     @Test
@@ -979,7 +979,7 @@ extension ABCExporterTests {
                                       fileFormat: .abc)
         let recoveredPart = try namedStandardPart(recovered, "")
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -1055,7 +1055,7 @@ extension ABCExporterTests {
                                       fileFormat: .abc)
         let recoveredPart = try namedStandardPart(recovered, "Piano")
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -1071,7 +1071,7 @@ extension ABCExporterTests {
                                       fileFormat: .abc)
         let part = try #require(standardBeatParts(of: recovered)?.first)
 
-        #expect(part.noteTable.map(\.attack) == [.zero, BeatTime(1)])
+        #expect(part.mergedNoteTable.map(\.attack) == [.zero, BeatTime(1)])
     }
 
     @Test
@@ -1087,7 +1087,7 @@ extension ABCExporterTests {
                                       fileFormat: .abc)
         let part = try #require(standardBeatParts(of: recovered)?.first)
 
-        #expect(part.noteTable.map(\.duration) == [BeatDuration(sixth)])
+        #expect(part.mergedNoteTable.map(\.duration) == [BeatDuration(sixth)])
     }
 
     @Test

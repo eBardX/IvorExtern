@@ -112,7 +112,7 @@ extension GuidoKeyFunctionsTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let notes = try namedStandardPart(recovered, "Piano").noteTable
+        let notes = try namedStandardPart(recovered, "Piano").mergedNoteTable
 
         #expect(keySummary(recovered.keyTable) == ["0 G major", "1/4 F major"])
         #expect(notes.count == 1)

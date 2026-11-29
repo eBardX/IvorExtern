@@ -247,6 +247,31 @@ extension Guido.Importer.Walker {
         context.advance(duration)
     }
 
+    // Records a `\accolade`, the first `\clef` on the staff in effect, or
+    // a `\staff` change, which the importer lays the voices out by.
+    private static func _recordLayout(_ tag: GMNTag,
+                                      _ context: inout Guido.Importer.Context) {
+        switch tag {
+        case let .accolade(accolade):
+            context.accolades.append(accolade)
+
+        case let .clef(clef):
+            let staff = context.staffChanges.last?.staff
+
+            if context.clefs[staff] == nil {
+                context.clefs[staff] = clef.type
+            }
+
+        case let .staff(staff):
+            if case let .number(number) = staff.id {
+                context.staffChanges.append((beatTime: context.currentBeatTime, staff: number))
+            }
+
+        default:
+            break
+        }
+    }
+
     // One step along `dynamicScale` in the given direction, clamped at
     // either end — a ramp beyond `\ffff` stays `\ffff`, one beyond `\pppp`
     // stays `\pppp`, rather than producing no shift at all.
@@ -369,6 +394,17 @@ extension Guido.Importer.Walker {
                             _ context: inout Guido.Importer.Context,
                             _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
         switch tag {
+        case .accolade,
+             .clef,
+             .staff:
+            Self._recordLayout(tag, &context)
+
+            try _walk(tag.body, &context, &inProgressVariableNames)
+
+        case .arpeggio,
+             .tremolo:
+            try _handleOrnamentTag(tag, &context, &inProgressVariableNames)
+
         // `\accent<...>{C}`-style tags scope their mark over a `body:` of
         // note symbols (guidolib's own template shape for every kind but
         // `\stacc` — see `convertToGuidoTag(_:body:)` on the export side),
@@ -386,10 +422,6 @@ extension Guido.Importer.Walker {
             }
 
             try _walk(articulation.body, &context, &inProgressVariableNames)
-
-        case .arpeggio,
-             .tremolo:
-            try _handleOrnamentTag(tag, &context, &inProgressVariableNames)
 
         // A bar line, a meter (which starts a bar) and a key signature are
         // the only bodiless tags that leave the pending note and its tie
@@ -418,16 +450,6 @@ extension Guido.Importer.Walker {
 
             context.tieArmed = false
 
-        // A grace figure takes no time of its own: its body becomes the
-        // figure before the next note (see `stageGrace(_:_:_:)`). It breaks
-        // a tie it interrupts, but leaves the pending note pending, so that a
-        // figure before a rest can still follow it.
-        case let .grace(grace):
-            context.pendingTiedIndices = []
-            context.tieArmed = false
-
-            try stageGrace(grace, &context, &inProgressVariableNames)
-
         case let .dynamicRamp(ramp):
             try context.flushPendingNote()
 
@@ -439,6 +461,16 @@ extension Guido.Importer.Walker {
             context.pendingNoteExtras.append(Extra(name: Extra.fingering.name, values: [.string(fingering.text)]))
 
             try _walk(fingering.body, &context, &inProgressVariableNames)
+
+        // A grace figure takes no time of its own: its body becomes the
+        // figure before the next note (see `stageGrace(_:_:_:)`). It breaks
+        // a tie it interrupts, but leaves the pending note pending, so that a
+        // figure before a rest can still follow it.
+        case let .grace(grace):
+            context.pendingTiedIndices = []
+            context.tieArmed = false
+
+            try stageGrace(grace, &context, &inProgressVariableNames)
 
         case let .instrument(instrument):
             try context.flushPendingNote()

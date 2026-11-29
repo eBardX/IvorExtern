@@ -19,6 +19,30 @@ struct MusicXMLImporterTests {
 
 extension MusicXMLImporterTests {
     @Test
+    func read_bracedParts_joinOnlyWhenAsked() throws {
+        let musicXML = Fixtures.musicXMLScore(partList: """
+            <part-group type="start" number="1"><group-symbol>brace</group-symbol></part-group>
+            <score-part id="P1"><part-name>Upper</part-name></score-part>
+            <score-part id="P2"><part-name>Lower</part-name></score-part>
+            <part-group type="stop" number="1"/>
+            """,
+                                              scoreParts: "",
+                                              parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            <part id="P2"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            """)
+
+        #expect(try musicXMLParts(musicXML).count == 2)
+
+        let joined = try musicXMLParts(musicXML, options: ImportOptions(joinBracedParts: true))
+
+        #expect(joined.map(\.name) == ["Upper"])
+        #expect(joined.first?.strands.map { $0.noteTable.map(\.startPitch) } == [[.e5], [.c3]])
+    }
+
+    @Test
     func read_change_isOffThenOnAtOneTime() throws {
         let pedals = try musicXMLImportedPedals(["<pedal type=\"start\"/>",
                                                  "<pedal type=\"change\"/>",
@@ -57,6 +81,13 @@ extension MusicXMLImporterTests {
     }
 
     @Test
+    func read_crossStaffNotes_followTheirVoicesHomeStaff() throws {
+        let piano = try onlyMusicXMLPart(Fixtures.crossStaffMusicXML)
+
+        #expect(piano.strands.map { $0.noteTable.map(\.startPitch) } == [[.e5, .d5, .g3, .c5], [.c3]])
+    }
+
+    @Test
     func read_directionDynamics_populatesDynamicMap_whenNoNoteHasDynamics() throws {
         let musicXML = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -81,7 +112,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.first?.dynamicMap[.zero] == .mf)
@@ -146,6 +177,41 @@ extension MusicXMLImporterTests {
         // The stray stop closes a first ending of its own, so the repeat
         // returns once, skips it, and takes the second ending.
         #expect(notes(in: parts[0]).map(\.pitch) == ["C5", "D5"])
+    }
+
+    @Test
+    func read_fermataOnBothStaves_isOneMark() throws {
+        let piano = try onlyMusicXMLPart(Fixtures.fermataBothStavesMusicXML)
+
+        #expect(piano.markTable.count == 1)
+        #expect(piano.markTable.map(\.time) == [beat(1, 2)])
+    }
+
+    @Test
+    func read_flutes_oneStaff_getAStrandPerVoice() throws {
+        let flutes = try onlyMusicXMLPart(Fixtures.flutesMusicXML)
+
+        #expect(flutes.strands.count == 2)
+        #expect(flutes.strands.map { intValue($0.extras, .exportStaff) } == [1, 1])
+        #expect(flutes.strands.map { $0.noteTable.map { intValue($0.extras, .exportVoice) } } == [[1], [2]])
+    }
+
+    @Test
+    func read_fugue_byDefault_aStrandPerStaff_keepingTheVoices() throws {
+        let fugue = try onlyMusicXMLPart(Fixtures.fugueMusicXML)
+
+        #expect(fugue.strands.count == 2)
+        #expect(Set(fugue.strands[0].noteTable.map(\.startPitch)) == [.c5, .g5])
+        #expect(Set(fugue.strands[0].noteTable.map { intValue($0.extras, .exportVoice) }) == [1, 2])
+        #expect(fugue.strands[1].noteTable.map { intValue($0.extras, .exportVoice) } == [nil])
+    }
+
+    @Test
+    func read_fugue_strandsFromVoices_aStrandPerVoice() throws {
+        let fugue = try onlyMusicXMLPart(Fixtures.fugueMusicXML, options: ImportOptions(strandsFromVoices: true))
+
+        #expect(fugue.strands.map { $0.noteTable.map(\.startPitch) } == [[.g5], [.c5], [.c3]])
+        #expect(fugue.strands.map { intValue($0.extras, .exportStaff) } == [1, 1, 2])
     }
 
     @Test
@@ -274,7 +340,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content
+        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(tempoMap[.zero] == Tempo(96))
@@ -304,7 +370,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         let foundChannel = intValue(parts.first?.extras, .midiChannel)
@@ -342,7 +408,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.first?.instrumentTable.isEmpty == true)
@@ -383,14 +449,14 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.map(\.name) == ["Voice 1", "Cello", "Voice 3"])
     }
 
     @Test
-    func read_multiVoicePart_producesOnePartPerVoice() throws {
+    func read_multiVoicePart_oneStaff_producesAStrandPerVoice() throws {
         let musicXML = """
             <?xml version="1.0" encoding="UTF-8"?>
             <score-partwise version="4.0">
@@ -445,10 +511,11 @@ extension MusicXMLImporterTests {
         let work = try #require(works.first)
         let parts = try #require(standardBeatParts(of: work))
 
-        #expect(parts.map(\.name) == ["Piano, Voice 1",
-                                      "Piano, Voice 2"])
+        #expect(parts.map(\.name) == ["Piano"])
+        #expect(parts[0].strands.count == 2)
+        #expect(parts[0].strands.map(\.name) == ["", ""])
 
-        let voice1Notes = notes(in: parts[0])
+        let voice1Notes = notes(in: Part(name: "", noteTable: parts[0].strands[0].noteTable))
 
         #expect(voice1Notes.count == 3)
         #expect(voice1Notes[0].attack == .zero)
@@ -457,12 +524,17 @@ extension MusicXMLImporterTests {
         #expect(voice1Notes[2].attack == beat(1, 2))
         #expect(voice1Notes[2].pitch == "D5")
 
-        let voice2Notes = notes(in: parts[1])
+        let voice2Notes = notes(in: Part(name: "", noteTable: parts[0].strands[1].noteTable))
 
         #expect(voice2Notes.count == 1)
         #expect(voice2Notes[0].attack == .zero)
         #expect(voice2Notes[0].duration == dur(1))
         #expect(voice2Notes[0].pitch == "C3")
+
+        //
+        // Both voices are on the one staff, so each note keeps its voice there.
+        //
+        #expect(parts[0].strands.map { $0.noteTable.map { intValue($0.extras, .exportVoice) } } == [[1, 1, 1], [2]])
     }
 
     @Test
@@ -495,7 +567,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         //
@@ -505,6 +577,38 @@ extension MusicXMLImporterTests {
         // source.
         //
         #expect(parts.first?.dynamicMap[.zero] == Dynamic(numberValue: Number(numerator: 81, denominator: 127)))
+    }
+
+    @Test
+    func read_noteInstruments_differingByStaff_giveAStrandItsOwnTable() throws {
+        let musicXML = Fixtures.musicXMLScore(scoreParts: """
+            <score-part id="P1"><part-name>Keys</part-name>\
+            <score-instrument id="P1-I1"><instrument-name>Piano</instrument-name></score-instrument>\
+            <score-instrument id="P1-I2"><instrument-name>Celesta</instrument-name></score-instrument></score-part>
+            """,
+                                              parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions><staves>2</staves></attributes>\
+            <note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><instrument id="P1-I1"/>\
+            <voice>1</voice><type>whole</type><staff>1</staff></note>\
+            <backup><duration>4</duration></backup>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><instrument id="P1-I2"/>\
+            <voice>5</voice><type>whole</type><staff>2</staff></note></measure></part>
+            """)
+        let keys = try onlyMusicXMLPart(musicXML)
+
+        #expect(keys.instrumentTable.map(\.instrument) == [Instrument("Piano")])
+        #expect(keys.strands[0].instrumentTable == nil)
+        #expect(keys.strands[1].instrumentTable?.map(\.instrument) == [Instrument("Celesta")])
+
+        //
+        // Exported, the celesta strand's notes name their own `<score-instrument>`.
+        //
+        let score = try MusicXML.Exporter().convert(fourFourWork(keys))
+        let instrumentIDs = notes(in: score).compactMap { $0.instrument.first?.id }
+
+        #expect(score.partList.items.count == 1)
+        #expect(instrumentIDs == ["P1-I2"])
+        #expect(try onlyMusicXMLPart(writeMusicXML(fourFourWork(keys))).strands[1].instrumentTable?.map(\.instrument) == [Instrument("Celesta")])
     }
 
     @Test
@@ -561,10 +665,43 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.map(\.name) == ["Horns in F (1, 2)", "Horns in F (3, 4)", "Tuba"])
+    }
+
+    @Test
+    func read_organ_threeStaves_getThreeStrands() throws {
+        let organ = try onlyMusicXMLPart(Fixtures.organMusicXML)
+
+        #expect(organ.strands.map { intValue($0.extras, .exportStaff) } == [1, 2, 3])
+        #expect(organ.strands.map { stringValue($0.extras, .exportClef) } == ["treble", "bass", "bass"])
+        #expect(organ.strands.map { $0.noteTable.map(\.startPitch) } == [[.e5, .e5], [.c4], [.c2]])
+        #expect(organ.pedals[.sustain]?.count == 2)
+    }
+
+    @Test
+    func read_piano_differingDynamics_giveTheLowerStaffItsOwnMap() throws {
+        let piano = try onlyMusicXMLPart(Fixtures.pianoMusicXML(lowerDynamic: "f"))
+
+        #expect(piano.dynamicMap.map(\.dynamic) == [.p])
+        #expect(piano.strands[0].dynamicMap == nil)
+        #expect(piano.strands[1].dynamicMap?[.zero] == .f)
+    }
+
+    @Test
+    func read_piano_twoStaves_getAStrandEach_withOnePartMapAndOnePedal() throws {
+        let piano = try onlyMusicXMLPart(Fixtures.pianoMusicXML)
+
+        #expect(piano.name == "Piano")
+        #expect(piano.strands.map(\.name) == ["", ""])
+        #expect(piano.strands.map { intValue($0.extras, .exportStaff) } == [1, 2])
+        #expect(piano.strands.map { stringValue($0.extras, .exportClef) } == ["treble", "bass"])
+        #expect(piano.strands.map { $0.noteTable.map(\.startPitch) } == [[.e5, .e5], [.c3]])
+        #expect(piano.dynamicMap.map(\.dynamic) == [.p])
+        #expect(piano.strands.allSatisfy { $0.dynamicMap == nil })
+        #expect(piano.pedals[.sustain]?.map(\.level) == [.down, .up])
     }
 
     @Test
@@ -608,7 +745,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.first?.instrumentTable[.zero] == Instrument("Violin"))
@@ -664,7 +801,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(!(parts.first?.panMap.isEmpty ?? true))
@@ -739,7 +876,7 @@ extension MusicXMLImporterTests {
         //
         #expect(part.dynamicMap[.zero] == Dynamic(numberValue: Number(numerator: 81, denominator: 127)))
         #expect(dynamicVelocities.allSatisfy { $0 == nil })
-        #expect(intValue(part.noteTable.first?.extras, .attackVelocity) == nil)
+        #expect(intValue(part.mergedNoteTable.first?.extras, .attackVelocity) == nil)
     }
 
     @Test
@@ -773,7 +910,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(!(parts.first?.panMap.isEmpty ?? true))
@@ -808,7 +945,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content
+        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(!tempoMap.isEmpty)
@@ -861,7 +998,7 @@ extension MusicXMLImporterTests {
         let part = try #require(standardBeatParts(of: work)?.first)
         var velocities: [Int?] = []
 
-        for note in part.noteTable {
+        for note in part.mergedNoteTable {
             velocities.append(intValue(note.extras, .attackVelocity))
         }
 
@@ -870,7 +1007,7 @@ extension MusicXMLImporterTests {
     }
 
     @Test
-    func read_unnamedMultiVoicePartAfterUnnamedPart_numbersVoicesByWorkPosition() throws {
+    func read_unnamedMultiVoicePartAfterUnnamedPart_isOnePartWithAStrandPerVoice() throws {
         let musicXML = """
             <?xml version="1.0" encoding="UTF-8"?>
             <score-partwise version="4.0">
@@ -899,11 +1036,10 @@ extension MusicXMLImporterTests {
         let work = try #require(works.first)
         let parts = try #require(standardBeatParts(of: work))
 
-        // P2's voices are labeled by their position in the work, not by
-        // their `<voice>` ids (1 and 5), so neither can collide with P1's
-        // own positional "Voice 1".
-        #expect(parts.map(\.name) == ["Voice 1", "Voice 2", "Voice 3"])
-        #expect(notes(in: parts[2]).map(\.pitch) == ["C3"])
+        // P2's voices are strands of one part, which is named by its
+        // position in the work.
+        #expect(parts.map(\.name) == ["Voice 1", "Voice 2"])
+        #expect(parts[1].strands.map { $0.noteTable.map(\.startPitch) } == [[.e4], [.c3]])
     }
 
     @Test
@@ -916,7 +1052,7 @@ extension MusicXMLImporterTests {
     }
 
     @Test
-    func read_voicesShareThePartsPedals() throws {
+    func read_voicesAreStrandsOfOnePart_withItsPedalsOnce() throws {
         let musicXML = """
             <?xml version="1.0" encoding="UTF-8"?>
             <score-partwise version="4.0">
@@ -936,12 +1072,10 @@ extension MusicXMLImporterTests {
             """
         let parts = try musicXMLImportedParts(musicXML)
 
-        #expect(parts.count == 2)
-
-        for part in parts {
-            #expect(part.pedals[.sustain]?.map(\.time) == [beat(0), beat(1, 4)])
-            #expect(part.pedals[.sustain]?.map(\.level) == [.down, .up])
-        }
+        #expect(parts.count == 1)
+        #expect(parts.first?.strands.count == 2)
+        #expect(parts.first?.pedals[.sustain]?.map(\.time) == [beat(0), beat(1, 4)])
+        #expect(parts.first?.pedals[.sustain]?.map(\.level) == [.down, .up])
     }
 
     @Test
@@ -971,7 +1105,7 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         let dynamicMap = try #require(parts.first?.dynamicMap)

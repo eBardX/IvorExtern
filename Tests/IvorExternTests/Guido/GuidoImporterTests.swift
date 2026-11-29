@@ -17,6 +17,43 @@ struct GuidoImporterTests {
 
 extension GuidoImporterTests {
     @Test
+    func convert_bracedPiano_isOnePart_aStrandPerStaff() throws {
+        let piano = try onlyGuidoPart(Fixtures.pianoGuido)
+
+        #expect(piano.name == "Piano")
+        #expect(piano.strands.map { intValue($0.extras, .exportStaff) } == [1, 2])
+        #expect(piano.strands.map { stringValue($0.extras, .exportClef) } == ["treble", "bass"])
+        #expect(piano.strands.map { $0.noteTable.map(\.startPitch) } == [[.c5, .d5], [.c3, .d3]])
+    }
+
+    @Test
+    func convert_bracedPiano_joinBracedPartsOff_isTwoParts() throws {
+        #expect(try guidoParts(Fixtures.pianoGuido, options: ImportOptions(joinBracedParts: false)).count == 2)
+    }
+
+    @Test
+    func convert_bracedViolinsInsideABracket_stayParts() throws {
+        let parts = try guidoParts("""
+            { [ \\accolade<id=1, range="1-3", type="standard"> \\accolade<id=2, range="1-2", type="curlyBrace"> \\staff<1> c2 d2 ],
+              [ \\staff<2> e1 f1 ],
+              [ \\staff<3> \\clef<"c3"> c1 d1 ] }
+            """)
+
+        #expect(parts.count == 3)
+        #expect(stringValue(parts[2].strands[0].extras, .exportClef) == "alto")
+    }
+
+    @Test
+    func convert_crossStaffNotes_followTheirSequencesHomeStaff() throws {
+        let piano = try onlyGuidoPart("""
+            { [ \\accolade<id=1, range="1-2", type="curlyBrace"> \\staff<1> e2 d2 \\staff<2> g0 \\staff<1> c2 ],
+              [ \\staff<2> c0*1/1 ] }
+            """)
+
+        #expect(piano.strands.map { $0.noteTable.map(\.startPitch) } == [[.e5, .d5, .g3, .c5], [.c3]])
+    }
+
+    @Test
     func convert_differentMetersPerVoice_takesTheFirstVoices() throws {
         let work = try readGuido(#"{ [ \meter<"3/4"> c d e ], [ \meter<"6/8"> c/8 d e f g a ] }"#)
 
@@ -54,7 +91,7 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.map(\.name) == ["Piano"])
@@ -66,7 +103,7 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.first?.instrumentTable[.zero] == Instrument("Piano"))
@@ -82,7 +119,7 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.first?.instrumentTable.map(\.time) == [.zero])
@@ -99,7 +136,7 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         let instrumentTable = try #require(parts.first?.instrumentTable)
@@ -115,7 +152,7 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.map(\.name) == ["Flute"])
@@ -146,7 +183,7 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.map(\.name) == ["Voice 1", "Bass", "Voice 3"])
@@ -199,6 +236,17 @@ extension GuidoImporterTests {
     }
 
     @Test
+    func convert_sequencesSharingAStaff_areOnePart_aStrandPerSequence() throws {
+        let flutes = try onlyGuidoPart("""
+            { [ \\staff<1> e2 f2 ], [ \\staff<1> c2 d2 ] }
+            """)
+
+        #expect(flutes.strands.map { $0.noteTable.map(\.startPitch) } == [[.e5, .f5], [.c5, .d5]])
+        #expect(flutes.strands.map { intValue($0.extras, .exportStaff) } == [1, 1])
+        #expect(flutes.strands.map { $0.noteTable.map { intValue($0.extras, .exportVoice) } } == [[1, 1], [2, 2]])
+    }
+
+    @Test
     func convert_shortBarMidPiece_isARestart() throws {
         let work = try readGuido(#"[ \meter<"4/4"> c/4 d e f \bar g a b \bar c d e f ]"#)
 
@@ -218,7 +266,7 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content
+        guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.map(\.name) == [""])
@@ -228,7 +276,7 @@ extension GuidoImporterTests {
     func convert_tempoChange_isAStep() throws {
         let work = try readGuido(#"[ \tempo<"Fast", "1/4=120"> c \tempo<"Slow", "1/4=60"> d ]"#)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content
+        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(tempoMap.map(\.beatTime) == [.zero, beat(1, 4), beat(1, 4)])
@@ -241,7 +289,7 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content
+        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(!tempoMap.isEmpty)
@@ -265,7 +313,7 @@ extension GuidoImporterTests {
         expected.insert(attack: .zero, duration: .quarter, pitch: "E4")
         expected.insert(attack: BeatTime.zero + .quarter, duration: .quarter, pitch: "G4")
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).noteTable, expected)
+        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).mergedNoteTable, expected)
     }
 
     @Test
@@ -277,7 +325,7 @@ extension GuidoImporterTests {
         expected.insert(attack: .zero, duration: dur(1, 2), pitch: "E4")
         expected.insert(attack: BeatTime.zero + .quarter, duration: .quarter, pitch: "C4")
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).noteTable, expected)
+        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).mergedNoteTable, expected)
     }
 
     @Test

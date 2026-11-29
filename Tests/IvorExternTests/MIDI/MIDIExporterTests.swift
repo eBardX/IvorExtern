@@ -69,7 +69,7 @@ extension MIDIExporterTests {
         let sequence = try MIDI.Exporter().convert(work)
         let recovered = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(recoveredParts, _, _, _) = recovered.content
+        guard case let .keyboardBeat(recoveredParts, _, _, _) = recovered.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         let recoveredChannels = recoveredParts.map { intValue($0.extras, .midiChannel) }
@@ -163,8 +163,8 @@ extension MIDIExporterTests {
     func convert_fermataMark_onARest_isMarkedToo() throws {
         var part = Part<BeatTime, NoteNumber>(name: "P")
 
-        part.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: NoteNumber(60))
-        part.noteTable.insert(attack: beat(1, 2), duration: dur(1, 4), pitch: NoteNumber(62))
+        part.strandNoteTable.insert(attack: 0, duration: dur(1, 4), pitch: NoteNumber(60))
+        part.strandNoteTable.insert(attack: beat(1, 2), duration: dur(1, 4), pitch: NoteNumber(62))
         try part.markTable.insert(time: beat(1, 4), mark: .fermata(Fermata(), span: #require(PositiveDuration(dur(1, 4)))))
 
         let work = Work(name: "Rest", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
@@ -489,7 +489,7 @@ extension MIDIExporterTests {
                                                        execution: .init(fromPrevious: .share(quarter))))
         var part = Part<BeatTime, NoteNumber>(name: "P")
 
-        try part.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: NoteNumber(60), ornamentation: .init(graceBefore: figure))
+        try part.strandNoteTable.insert(attack: 0, duration: dur(1, 4), pitch: NoteNumber(60), ornamentation: .init(graceBefore: figure))
 
         let work = try Work(name: "LeadIn",
                             content: .keyboardBeat([part], TempoMap(), meterTable([(.zero, "4/4")]), KeyTable()))
@@ -683,6 +683,34 @@ extension MIDIExporterTests {
     }
 
     @Test
+    func convert_ownInstrumentStrand_playsOnItsOwnChannel() throws {
+        var upper = NoteTable<BeatTime, NoteNumber>()
+        var lower = NoteTable<BeatTime, NoteNumber>()
+        var violin = InstrumentTable<BeatTime>()
+
+        upper.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(72))
+        lower.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(48))
+        violin.insert(time: .zero, instrument: Instrument("Violin"))
+
+        let part = Part(name: "Piano",
+                        strands: [Strand(noteTable: upper), Strand(noteTable: lower, instrumentTable: violin)])
+        let sequence = try MIDI.Exporter().convert(Work(name: "Strands",
+                                                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable())))
+        let noteOnChannels = sequence.tracks.dropFirst().flatMap(\.events).compactMap { event -> UInt? in
+            guard case let .midi(_, .noteOn(channel, _, _)) = event
+            else { return nil }
+
+            return channel.uintValue
+        }
+
+        //
+        // The conductor track, then a track per strand.
+        //
+        #expect(sequence.tracks.count == 3)
+        #expect(Set(noteOnChannels) == [1, 2])
+    }
+
+    @Test
     func convert_pickup_writesARestartWhereThePickupEnds() throws {
         let events = try midiExportedMeterEvents(["pickup 1/4", "0 3/4"])
 
@@ -702,6 +730,30 @@ extension MIDIExporterTests {
 
         #expect(events.map(\.tick) == [0, 480, 480, 960])
         #expect(events.map(\.value) == [127, 0, 127, 0])
+    }
+
+    @Test
+    func convert_roundTrip_twoStrandPart_keepsItsNamesAndOnePedal() throws {
+        var upper = NoteTable<BeatTime, NoteNumber>()
+        var lower = NoteTable<BeatTime, NoteNumber>()
+        var sustain = PedalTable<BeatTime>()
+
+        upper.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(72))
+        lower.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(48))
+        sustain.insert(time: .zero, level: .down)
+        sustain.insert(time: beat(1, 4), level: .up)
+
+        let part = Part(name: "Piano",
+                        strands: [Strand(name: "RH", noteTable: upper), Strand(name: "LH", noteTable: lower)],
+                        pedals: [.sustain: sustain])
+        let work = Work(name: "Duet", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let recovered = try roundTrip(work, exporter: MIDI.Exporter(), importer: MIDI.Importer(), fileFormat: .midi)
+        let parts = try #require(keyboardBeatParts(of: recovered))
+
+        #expect(parts.map(\.name) == ["Piano"])
+        #expect(parts[0].strands.map(\.name) == ["RH", "LH"])
+        #expect(parts[0].strands.map { $0.noteTable.map(\.startPitch) } == [[NoteNumber(72)], [NoteNumber(48)]])
+        #expect(parts[0].pedals[.sustain]?.map(\.level) == [.down, .up])
     }
 
     @Test
@@ -906,7 +958,7 @@ extension MIDIExporterTests {
     }
 
     @Test
-    func convert_tooManyParts_throws() {
+    func convert_tooManyChannels_throws() {
         let parts = (1...17).map {
             Part(name: "P\($0)",
                  noteTable: NoteTable<BeatTime, NoteNumber>())
@@ -1118,7 +1170,7 @@ extension MIDIExporterTests {
                                       fileFormat: .midi)
         let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
 
-        #expect(intValue(recoveredPart.noteTable.first?.extras, .attackVelocity) == 77)
+        #expect(intValue(recoveredPart.mergedNoteTable.first?.extras, .attackVelocity) == 77)
     }
 
     @Test
@@ -1190,11 +1242,11 @@ extension MIDIExporterTests {
         let sequence = try MIDI.Exporter().convert(work)
         let recovered = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = recovered.content,
+        guard case let .keyboardBeat(parts, _, _, _) = recovered.content.cases,
               let recoveredPart = parts.first
         else { Issue.record("Expected a recovered part"); return }
 
-        #expect(recoveredPart.noteTable.timeRange != nil)
+        #expect(recoveredPart.mergedNoteTable.timeRange != nil)
     }
 
     @Test
@@ -1418,7 +1470,7 @@ extension MIDIExporterTests {
 
         var pressure: Int?
 
-        for note in recoveredPart.noteTable {
+        for note in recoveredPart.mergedNoteTable {
             pressure = intValue(note.extras, .midiKeyPressure)
         }
 
@@ -1508,8 +1560,8 @@ extension MIDIExporterTests {
 
         #expect(recoveredParts.count == 2)
 
-        expectNoteTablesMatch(recoveredParts[0].noteTable, table1)
-        expectNoteTablesMatch(recoveredParts[1].noteTable, table2)
+        expectNoteTablesMatch(recoveredParts[0].mergedNoteTable, table1)
+        expectNoteTablesMatch(recoveredParts[1].mergedNoteTable, table2)
     }
 
     @Test
@@ -1529,7 +1581,7 @@ extension MIDIExporterTests {
                                       fileFormat: .midi)
         let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -1574,7 +1626,7 @@ extension MIDIExporterTests {
         let sequence = try MIDI.Exporter().convert(work)
         let recovered = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = recovered.content,
+        guard case let .keyboardBeat(parts, _, _, _) = recovered.content.cases,
               let recoveredPart = parts.first
         else { Issue.record("Expected a recovered part"); return }
 
@@ -1650,7 +1702,7 @@ extension MIDIExporterTests {
 
         var recoveredVelocities: [Int?] = []
 
-        for note in recoveredPart.noteTable {
+        for note in recoveredPart.mergedNoteTable {
             recoveredVelocities.append(intValue(note.extras, .releaseVelocity))
         }
 

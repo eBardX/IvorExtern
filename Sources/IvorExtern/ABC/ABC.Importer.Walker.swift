@@ -48,6 +48,7 @@ extension ABC.Importer {
         // MARK: Internal Instance Properties
 
         internal let pitchFolder = PitchFolder()
+        internal let rhythm = Rhythm()
 
         // MARK: Private Nested Types
 
@@ -70,7 +71,6 @@ extension ABC.Importer {
         // MARK: Private Instance Properties
 
         private let macroTable = MacroTable()
-        private let rhythm = Rhythm()
     }
 }
 
@@ -79,6 +79,60 @@ extension ABC.Importer {
 extension ABC.Importer.Walker {
 
     // MARK: Internal Instance Methods
+
+    // Each tone is tied on its own (see `ABC.Importer.Context.heldTies`). A
+    // note or chord tied as a whole to a matching one has already merged
+    // with it (see `_considerTie(_:_:)`), so this is what keeps a tie on one
+    // tone of a chord (`[C-E] [CG]`), or one that a decoration or field
+    // interrupts.
+    internal func commitPending(_ context: inout ABC.Importer.Context) throws(ABC.Error) {
+        guard let pending = context.pendingEvent
+        else { return }
+
+        let extras: Extras? = pending.extras.isEmpty ? nil : Extras(elements: pending.extras)
+        let notes: [(note: ABC.Note, tie: ABCTie?)] = switch pending.event {
+        case let .chord(chord):
+            chord.notes.map { ($0, $0.tie ?? chord.tie) }
+
+        case let .note(note):
+            [(note, note.tie)]
+
+        case .rest:
+            []
+        }
+
+        var tones: [HeldTies.Tone] = []
+        let pitches = try notes.map { note, _ throws(ABC.Error) in try convertToStandardPitch(note.pitch) }
+        let lowest = pitches.min()
+
+        for ((note, tie), pitch) in zip(notes, pitches) {
+            let duration = try convertToBeatDuration(note.duration)
+
+            tones.append(HeldTies.Tone(attack: pending.attack,
+                                       duration: duration,
+                                       extras: extras,
+                                       isTied: tie != nil,
+                                       ornamentation: pending.ornaments.ornamentation(isLowest: pitch == lowest,
+                                                                                      duration: duration),
+                                       pitch: pitch))
+        }
+
+        context.heldTies.commit(tones, into: &context.noteTable)
+
+        let advance = try convertToBeatDuration(rhythm.advanceDuration(pending.event))
+
+        //
+        // A rest's fermata is a part mark over the rest (resolution 4 of the grace-notes plan).
+        //
+        if case .rest = pending.event,
+           pending.ornaments.fermata {
+            Self.addFermataMark(at: pending.attack, span: advance, &context)
+        }
+
+        context.lastEvent = (pending.attack, advance)
+        context.advance(advance)
+        context.pendingEvent = nil
+    }
 
     // Routes `tune`'s body into one voice per declared `V:` id (plus the
     // always-present implicit voice), each voice's own item stream prefixed
@@ -319,7 +373,7 @@ extension ABC.Importer.Walker {
             break
         }
 
-        try _commitPending(&context)
+        try commitPending(&context)
 
         switch field {
         case let .macro(macro):
@@ -342,60 +396,6 @@ extension ABC.Importer.Walker {
         default:
             break
         }
-    }
-
-    // Each tone is tied on its own (see `ABC.Importer.Context.heldTies`). A
-    // note or chord tied as a whole to a matching one has already merged
-    // with it (see `_considerTie(_:_:)`), so this is what keeps a tie on one
-    // tone of a chord (`[C-E] [CG]`), or one that a decoration or field
-    // interrupts.
-    private func _commitPending(_ context: inout ABC.Importer.Context) throws(ABC.Error) {
-        guard let pending = context.pendingEvent
-        else { return }
-
-        let extras: Extras? = pending.extras.isEmpty ? nil : Extras(elements: pending.extras)
-        let notes: [(note: ABC.Note, tie: ABCTie?)] = switch pending.event {
-        case let .chord(chord):
-            chord.notes.map { ($0, $0.tie ?? chord.tie) }
-
-        case let .note(note):
-            [(note, note.tie)]
-
-        case .rest:
-            []
-        }
-
-        var tones: [HeldTies.Tone] = []
-        let pitches = try notes.map { note, _ throws(ABC.Error) in try convertToStandardPitch(note.pitch) }
-        let lowest = pitches.min()
-
-        for ((note, tie), pitch) in zip(notes, pitches) {
-            let duration = try convertToBeatDuration(note.duration)
-
-            tones.append(HeldTies.Tone(attack: pending.attack,
-                                       duration: duration,
-                                       extras: extras,
-                                       isTied: tie != nil,
-                                       ornamentation: pending.ornaments.ornamentation(isLowest: pitch == lowest,
-                                                                                      duration: duration),
-                                       pitch: pitch))
-        }
-
-        context.heldTies.commit(tones, into: &context.noteTable)
-
-        let advance = try convertToBeatDuration(rhythm.advanceDuration(pending.event))
-
-        //
-        // A rest's fermata is a part mark over the rest (resolution 4 of the grace-notes plan).
-        //
-        if case .rest = pending.event,
-           pending.ornaments.fermata {
-            Self.addFermataMark(at: pending.attack, span: advance, &context)
-        }
-
-        context.lastEvent = (pending.attack, advance)
-        context.advance(advance)
-        context.pendingEvent = nil
     }
 
     // The new event's attack time can only be known *after* any commit
@@ -436,7 +436,7 @@ extension ABC.Importer.Walker {
                 ornaments.graceBefore = nil
             }
 
-            try _commitPending(&context)
+            try commitPending(&context)
             context.pendingEvent = ABC.Importer.PendingEvent(attack: context.currentBeatTime,
                                                              event: event,
                                                              extras: context.pendingNoteExtras,
@@ -509,7 +509,7 @@ extension ABC.Importer.Walker {
             return
         }
 
-        try _commitPending(&context)
+        try commitPending(&context)
 
         if Self.stageOrnament(decoration.name, &context) {
             return
@@ -631,28 +631,19 @@ extension ABC.Importer.Walker {
              .beamBreak,
              .chordSymbol,
              .inlineField,
-             .overlay,
              .spacer,
              .variantEnding:
             break
 
         case .barLine:
+            try endOverlays(&context)
+
             context.barAccidentals = [:]
 
             try Self.attachToBarLine(&context, rhythm: rhythm)
             try _addBarline(nil, &context)
 
-        case let .graceNotes(graceNotes):
-            //
-            // A grace group between tied notes breaks the tie.
-            //
-            if context.tieArmed {
-                try _commitPending(&context)
-                context.heldTies.end(in: &context.noteTable)
-                context.tieArmed = false
-            }
-
-            try handleGraceNotes(graceNotes, &context)
+            context.barStart = try _fieldBeatTime(context)
 
         case let .brokenRhythm(marker):
             if let pending = context.pendingEvent {
@@ -671,8 +662,23 @@ extension ABC.Importer.Walker {
         case let .decoration(decoration):
             try _handleDecoration(decoration, &context)
 
+        case let .graceNotes(graceNotes):
+            //
+            // A grace group between tied notes breaks the tie.
+            //
+            if context.tieArmed {
+                try commitPending(&context)
+                context.heldTies.end(in: &context.noteTable)
+                context.tieArmed = false
+            }
+
+            try handleGraceNotes(graceNotes, &context)
+
         case let .note(note):
             try _handleNote(note, &context)
+
+        case .overlay:
+            try beginOverlay(&context)
 
         case let .rest(rest):
             try _handleRest(rest, &context)
@@ -757,9 +763,17 @@ extension ABC.Importer.Walker {
         //
         // Decorations left at the very end belong to the last event, as before a bar line.
         //
+        try endOverlays(&context)
         try Self.attachToBarLine(&context, rhythm: rhythm)
-        try _commitPending(&context)
+        try commitPending(&context)
         context.heldTies.end(in: &context.noteTable)
+
+        for index in context.overlays.keys where index > 0 {
+            if var overlay = context.overlays[index] {
+                overlay.heldTies.end(in: &overlay.noteTable)
+                context.overlays[index] = overlay
+            }
+        }
 
         return context
     }

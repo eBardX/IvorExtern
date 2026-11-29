@@ -115,7 +115,7 @@ extension Guido.Exporter {
     private static func _convert(work: Work,
                                  workIndex: Int?,
                                  warnings: WarningCollector) throws(Guido.Error) -> Guido.Score {
-        guard case let .standardBeat(parts, tempoMap, meterTable, keyTable) = work.content
+        guard case let .standardBeat(parts, tempoMap, meterTable, keyTable) = work.content.cases
         else {
             guard work.pitchNotation == .standard
             else { throw Guido.Error.unsupportedPitchNotation(work.pitchNotation) }
@@ -125,8 +125,10 @@ extension Guido.Exporter {
 
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)
+        let voiceGroups = parts.map { ExportLayout(part: $0).voiceParts(of: $0) }
         let voices = try _makeBody(work: work,
-                                   parts: parts,
+                                   voiceGroups: voiceGroups,
+                                   leadTags: layoutTags(parts: parts),
                                    bars: bars,
                                    tempoMap: tempoMap,
                                    keyTable: keyTable,
@@ -252,21 +254,25 @@ extension Guido.Exporter {
     }
 
     // Every voice opens with the first bar's meter (see
-    // `exportBars(_:through:)`), and writes every key, though the
-    // importer reads only the first voice's.
+    // `exportBars(_:through:)`) and its `leadTags` (see `_layoutTags`), and
+    // writes every key, though the importer reads only the first voice's.
+    // `voiceGroups` are each part's voices to write (see
+    // `ExportLayout.voiceParts(of:)`).
     private static func _makeBody(work: Work,
-                                  parts: [Part<BeatTime, Pitch>],
+                                  voiceGroups: [[Part<BeatTime, Pitch>]],
+                                  leadTags: [[GMNTag]],
                                   bars: [ExportBar],
                                   tempoMap: TempoMap,
                                   keyTable: KeyTable,
                                   warnings: WarningCollector,
                                   workIndex: Int?) throws(Guido.Error) -> [Guido.Voice] {
         let firstMeter = bars.first.map { convertToGuidoMeter($0.meter, $0.extras) } ?? GMNMeter(type: "4/4")
-        let sharedRolls = RollKey.sharedRolls(parts)
+        let parts = voiceGroups.flatMap(\.self)
+        let sharedRolls = RollKey.sharedRolls(inGroups: voiceGroups)
         var voices: [Guido.Voice] = []
 
         for index in parts.indices {
-            var symbols: [GMNSymbol] = [.tag(.meter(firstMeter))]
+            var symbols: [GMNSymbol] = leadTags[index].map { .tag($0) } + [.tag(.meter(firstMeter))]
 
             if index == 0 {
                 symbols += _infoTags(work.info, name: work.name)
@@ -395,7 +401,7 @@ extension Guido.Exporter {
                                       sharedRolls: [RollKey: Int],
                                       warnings: WarningCollector,
                                       workIndex: Int?) throws(Guido.Error) -> [GMNSymbol] {
-        let tones = ExportTone.tones(of: part.noteTable)
+        let tones = ExportTone.tones(of: part.mergedNoteTable)
         let directives = (_instrumentDirectives(part.instrumentTable) + _pedalDirectives(part.pedals[.sustain]))
             .enumerated()
             .sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }

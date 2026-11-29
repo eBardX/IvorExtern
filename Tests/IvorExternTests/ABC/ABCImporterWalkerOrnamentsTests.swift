@@ -29,7 +29,7 @@ extension ABCImporterWalkerOrnamentsTests {
             !arpeggio![C,E,]|
             """)
         let parts = try #require(standardBeatParts(of: work))
-        let groups = parts.map { $0.noteTable.map { $0.ornamentation?.arpeggio?.group.uintValue } }
+        let groups = parts.map { $0.mergedNoteTable.map { $0.ornamentation?.arpeggio?.group.uintValue } }
 
         #expect(groups[0] == [1, 1, 1, 2, 2])
         #expect(groups[1] == [3, 3])

@@ -89,7 +89,7 @@ extension ExportFileFormatTests {
                                         fileFormat: .musicXML)
         let musicXMLPart = try #require(standardBeatParts(of: viaMusicXML)?.first)
 
-        expectNoteTablesMatch(musicXMLPart.noteTable, table)
+        expectNoteTablesMatch(musicXMLPart.mergedNoteTable, table)
     }
 
     @Test
@@ -125,9 +125,9 @@ extension ExportFileFormatTests {
                                         fileFormat: .musicXML)
         let musicXMLPart = try #require(standardBeatParts(of: viaMusicXML)?.first)
 
-        expectNoteTablesMatch(abcPart.noteTable, table)
-        expectNoteTablesMatch(guidoPart.noteTable, table)
-        expectNoteTablesMatch(musicXMLPart.noteTable, table)
+        expectNoteTablesMatch(abcPart.mergedNoteTable, table)
+        expectNoteTablesMatch(guidoPart.mergedNoteTable, table)
+        expectNoteTablesMatch(musicXMLPart.mergedNoteTable, table)
     }
 
     @Test
@@ -154,7 +154,7 @@ extension ExportFileFormatTests {
                                    fileFormat: .abc)
         let abcPart = try namedStandardPart(viaABC, "Piano")
 
-        expectNoteTablesMatch(abcPart.noteTable, table)
+        expectNoteTablesMatch(abcPart.mergedNoteTable, table)
     }
 
     // `midiProgram` is stored on the 1-128 convention (see `EXTRAS_CANDIDATES.md`)
@@ -247,7 +247,7 @@ extension ExportFileFormatTests {
         // (pitches as `Pitch`) — this is the one leg of the sweep-up that
         // crosses a pitch-notation boundary, not just a format boundary, so
         // the intermediate part is rebuilt note-by-note via `noteNumber(for:)`.
-        let midiTable = try asNoteNumbers(musicXMLPart.noteTable)
+        let midiTable = try asNoteNumbers(musicXMLPart.mergedNoteTable)
         let expectedTable = try asNoteNumbers(table)
 
         let intermediate = Work(name: "CrossFormat",
@@ -259,7 +259,7 @@ extension ExportFileFormatTests {
                                     fileFormat: .midi)
         let midiPart = try #require(keyboardBeatParts(of: viaMIDI)?.first)
 
-        expectNoteTablesMatch(midiPart.noteTable, expectedTable)
+        expectNoteTablesMatch(midiPart.mergedNoteTable, expectedTable)
     }
 
     @Test

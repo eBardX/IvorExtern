@@ -23,9 +23,10 @@ extension Guido.Importer {
     // MARK: Internal Instance Methods
 
     internal func convert(_ score: Guido.Score,
+                          options: ImportOptions = .default,
                           warnings: WarningCollector = WarningCollector()) throws(Guido.Error) -> Work {
         do {
-            return try Self._convert(score, warnings: warnings)
+            return try Self._convert(score, options: options, warnings: warnings)
         } catch let error as any EnhancedError {
             throw Guido.Error.convertFailure(error)
         } catch {
@@ -33,11 +34,21 @@ extension Guido.Importer {
         }
     }
 
+    // MARK: Private Type Properties
+
+    // Guido's defaults for the on-or-off import options: a curly-brace
+    // accolade is the only sign of a keyboard, so braced staves join.
+    private static let optionDefaults: [ImportOptions.Key: Bool] = [.joinBracedParts: true]
+
     // MARK: Private Type Methods
 
     // Rolled chords are numbered across every voice, and what the walk
-    // drops is reported against the one work.
+    // drops is reported against the one work. The voices are then made into
+    // parts by their staves and accolades (see `_groups`), each laid out by
+    // `joinedVoiceParts`; a voice alone in its part is a part of one strand,
+    // as before.
     private static func _convert(_ score: Guido.Score,
+                                 options: ImportOptions,
                                  warnings: WarningCollector) throws -> Work {
         let (normalized, _) = Guido.Normalizer().normalize(score)
         let (validated, issues) = try Guido.Validator().validate(normalized)
@@ -64,7 +75,7 @@ extension Guido.Importer {
         // The walk's own `instrumentName` sees through `$variable` splicing;
         // `determinePartName` is kept as the fallback for an `\instrument`
         // tag nested inside a chord segment, which the walk never visits.
-        let parts = zip(validated.voices, contexts).map { voice, context in
+        let voices = zip(validated.voices, contexts).map { voice, context in
             Part(name: normalizeName(context.instrumentName ?? determinePartName(voice)),
                  noteTable: context.noteTable,
                  dynamicMap: _makeDynamicMap(context.dynamicEvents),
@@ -73,6 +84,26 @@ extension Guido.Importer {
                  pedals: [.sustain: context.sustainTable],
                  markTable: context.markTable)
         }
+        let homeStaves = contexts.enumerated().map { _homeStaff(of: $1, index: $0) }
+        let clefs = zip(contexts, homeStaves).map { context, staff in
+            (context.clefs[staff] ?? context.clefs[nil]).flatMap(convertToExportClef(guidoClef:))
+        }
+        let strandsFromVoices = options.isOn(.strandsFromVoices, defaults: optionDefaults)
+        let groups = _groups(homeStaves: homeStaves,
+                             accolades: contexts.flatMap(\.accolades),
+                             joinsBraces: options.isOn(.joinBracedParts, defaults: optionDefaults))
+        let parts = groups.map { staves in
+            guard staves.count == 1, staves[0].count == 1
+            else { return joinedVoiceParts(voices, staves: staves, clefs: clefs, strandsFromVoices: strandsFromVoices) }
+
+            var part = voices[staves[0][0]]
+
+            if let clef = clefs[staves[0][0]] {
+                part.modifyStrand(part.strandIDs[0]) { $0.extras = Extras(elements: [Extra(name: Extra.exportClef.name, values: [.string(clef)])]) }
+            }
+
+            return part
+        }
 
         return Work(name: determineWorkName(validated),
                     content: .standardBeat(fillEmptyPartNames(parts),
@@ -80,6 +111,61 @@ extension Guido.Importer {
                                            _makeMeterTable(contexts.first),
                                            _makeKeyTable(contexts.first)),
                     info: determineWorkInfo(validated))
+    }
+
+    // The parts, each as its staves, each as the indices of the voices whose
+    // home staff it is, in voice order: a `curlyBrace` accolade (when
+    // `joinsBraces`) joins the staves in its range into one part, unless
+    // its range lies inside a bracket accolade's (`standard` or
+    // `straightBrace`); every other staff is a part of its own, its voices
+    // its strands. Parts go in the order of their first staff.
+    private static func _groups(homeStaves: [Int],
+                                accolades: [GMNAccolade],
+                                joinsBraces: Bool) -> [[[Int]]] {
+        let staves = Set(homeStaves).sorted()
+        let ranges = accolades.compactMap { accolade in _range(accolade.range).map { (accolade.type?.lowercased() ?? "", $0) } }
+        let brackets = ranges.filter { ["standard", "straightbrace"].contains($0.0) }.map(\.1)
+        let braces = joinsBraces ? ranges.filter { $0.0 == "curlybrace" }.map(\.1).filter { brace in
+            !brackets.contains { $0.contains(brace.lowerBound) && $0.contains(brace.upperBound) && $0 != brace }
+        } : []
+        var used: Set<Int> = []
+        var groups: [(first: Int, staves: [Int])] = []
+
+        for brace in braces {
+            let members = staves.filter { brace.contains($0) && !used.contains($0) }
+
+            if !members.isEmpty {
+                used.formUnion(members)
+                groups.append((members[0], members))
+            }
+        }
+
+        for staff in staves where !used.contains(staff) {
+            groups.append((staff, [staff]))
+        }
+
+        return groups.sorted { $0.first < $1.first }.map { group in
+            group.staves.map { staff in homeStaves.indices.filter { homeStaves[$0] == staff } }
+        }
+    }
+
+    // The staff most of a voice's notes are on (by the `\staff` in effect at
+    // each attack), the lowest on a tie; a voice with no `\staff` is on a
+    // staff of its own, numbered by its place among the voices.
+    private static func _homeStaff(of context: Context,
+                                   index: Int) -> Int {
+        let ownStaff = index + 1
+        var counts: [Int: Int] = [:]
+
+        for note in context.noteTable {
+            let staff = context.staffChanges.last { $0.beatTime <= note.attack }?.staff ?? ownStaff
+
+            counts[staff, default: 0] += 1
+        }
+
+        return counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+            ?? context.staffChanges.first?.staff
+            ?? ownStaff
     }
 
     // Unlike `_makeTempoMap`, this isn't a uniform reassert-then-insert step
@@ -210,6 +296,18 @@ extension Guido.Importer {
 
         return tempoMap
     }
+
+    // An accolade's `range` ("1-2", or "3"), as staff numbers.
+    private static func _range(_ text: String) -> ClosedRange<Int>? {
+        let bounds = text.split(separator: "-").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+
+        guard let lower = bounds.first,
+              let upper = bounds.last,
+              lower <= upper
+        else { return nil }
+
+        return lower...upper
+    }
 }
 
 // MARK: - ImporterProtocol
@@ -218,18 +316,26 @@ extension Guido.Importer: ImporterProtocol {
 
     // MARK: Internal Instance Properties
 
+    internal var optionDefaults: [ImportOptions.Key: Bool] {
+        Self.optionDefaults
+    }
+
     internal var readableFileFormats: [FileFormat] {
         [.gmn]
     }
 
     internal var supportedOptions: Set<ImportOptions.Key> {
-        [.pedalSimplification]
+        [.dropEmptyStavesAndVoices,
+         .joinBracedParts,
+         .pedalSimplification,
+         .strandsFromVoices]
     }
 
     // MARK: Internal Instance Methods
 
     internal func read(from file: FileWrapper,
                        as fileFormat: FileFormat,
+                       options: ImportOptions = .default,
                        warnings: WarningCollector = WarningCollector()) throws(Guido.Error) -> [Work] {
         switch fileFormat {
         case .gmn:
@@ -237,7 +343,7 @@ extension Guido.Importer: ImporterProtocol {
             else { throw Guido.Error.parseFailure(nil) }
 
             let score = try Guido.Parser().parse(data)
-            let work = try convert(score, warnings: warnings)
+            let work = try convert(score, options: options, warnings: warnings)
 
             return [work]
 

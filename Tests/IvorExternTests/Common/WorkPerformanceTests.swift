@@ -1,6 +1,6 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
-import IvorExtern
+@testable import IvorExtern
 import IvorMIDI
 import IvorModel
 import IvorTiming
@@ -185,11 +185,11 @@ extension WorkPerformanceTests {
     @Test
     func events_exactVelocity_winsForItsNote() throws {
         var part = try #require(makeKeyboardWallParts([[(0, 1, 60), (1, 1, 62)]]).first)
-        let second = try #require(part.noteTable.first { $0.attack == makeWallTime(1) })
+        let second = try #require(part.mergedNoteTable.first { $0.attack == makeWallTime(1) })
 
         part.dynamicMap.insert(time: .zero, dynamic: .f)
-        part.noteTable.updateExtras(noteID: second.noteID,
-                                    extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(77)])]))
+        part.strandNoteTable.updateExtras(noteID: second.noteID,
+                                          extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(77)])]))
 
         let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
 
@@ -639,22 +639,142 @@ extension WorkPerformanceTests {
     }
 
     @Test
+    func init_assignmentNamingAChannel_sharesIt_andTheSecondStrandPlaysPlainVelocities() throws {
+        var hairpin = DynamicMap<WallTime>()
+
+        hairpin.insert(time: .zero, dynamic: .p)
+        hairpin.insert(time: makeWallTime(6), dynamic: .f)
+
+        let violin = Instrument("Violin")
+        var lower = wallStrand("LH", [(0, 6, 48)], instrument: violin)
+
+        lower.dynamicMap = hairpin
+
+        let piano = Part(name: "Piano",
+                         strands: [Strand(name: "RH", noteTable: wallNotes([(0, 6, 72)])), lower])
+        let realization = try Realization(partTables: [piano.partID: PatchTable([violin: patchAssignment(.generalMIDI1(program: 41),
+                                                                                                         channel: 1)])])
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano])),
+                                                       realization: realization))
+        let plain = try #require(convertToMIDIKeyVelocity(.p)).uintValue
+
+        #expect(performance.partChannelSets.map { $0.map(\.uintValue) } == [[1]])
+        #expect(noteOnChannels(performance) == [1, 1])
+        #expect(noteOnVelocities(performance).last == plain)
+        #expect(Set(channelExpressionValues(performance, on: 1)).count <= 1)
+    }
+
+    @Test
+    func init_emptyStrandWithOwnTable_getsNoChannel() throws {
+        let piano = Part(name: "Piano",
+                         strands: [Strand(name: "RH", noteTable: wallNotes([(0, 1, 72)])),
+                                   wallStrand("LH", [], instrument: Instrument("Violin"))])
+        let flute = Part(name: "Flute", noteTable: wallNotes([(0, 1, 84)]))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano, flute]))))
+
+        #expect(performance.partChannels.map(\.uintValue) == [1, 2])
+    }
+
+    @Test
     func init_keyboardWallWork_sortsNotesByTime() throws {
         let performance = try #require(WorkPerformance(work: makeKeyboardWallWork([[(1, 0.5, 62)],
                                                                                    [(0, 2, 50)]])))
         let notes = performance.events.filter { isNoteMessage($0.message) }
 
         #expect(performance.duration == makeWallTime(2))
-        #expect(notes == [WorkPerformance.Event(time: makeWallTime(0), message: .noteOn(2, 50, 64), partIndex: 1),
-                          WorkPerformance.Event(time: makeWallTime(1), message: .noteOn(1, 62, 64), partIndex: 0),
-                          WorkPerformance.Event(time: makeWallTime(1.5), message: .noteOff(1, 62, 0), partIndex: 0),
-                          WorkPerformance.Event(time: makeWallTime(2), message: .noteOff(2, 50, 0), partIndex: 1)])
+        #expect(notes == [WorkPerformance.Event(time: makeWallTime(0), message: .noteOn(2, 50, 64), partIndex: 1, strandIndex: 0),
+                          WorkPerformance.Event(time: makeWallTime(1), message: .noteOn(1, 62, 64), partIndex: 0, strandIndex: 0),
+                          WorkPerformance.Event(time: makeWallTime(1.5), message: .noteOff(1, 62, 0), partIndex: 0, strandIndex: 0),
+                          WorkPerformance.Event(time: makeWallTime(2), message: .noteOff(2, 50, 0), partIndex: 1, strandIndex: 0)])
+    }
+
+    @Test
+    func init_matchingHands_shareOneChannelAndOneSustainPedal() throws {
+        var piano = Part(name: "Piano",
+                         strands: [Strand(name: "RH", noteTable: wallNotes([(0, 1, 72)])),
+                                   Strand(name: "LH", noteTable: wallNotes([(0, 1, 48)]))])
+
+        piano.pedals[.sustain] = wallSustainTable([(0, .down), (2, .up)])
+
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano]))))
+
+        #expect(performance.partChannelSets.map { $0.map(\.uintValue) } == [[1]])
+        #expect(noteOnChannels(performance) == [1, 1])
+        #expect(pedalMessages(performance).map(channelNumber) == [1, 1])
+    }
+
+    @Test
+    func init_noteEvents_sayWhichStrand_soAMixerCanMuteOne() throws {
+        let piano = Part(name: "Piano",
+                         strands: [Strand(name: "RH", noteTable: wallNotes([(0, 1, 72)])),
+                                   Strand(name: "LH", noteTable: wallNotes([(1, 1, 48)]))])
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano]))))
+        let notes = performance.events.filter { isNoteMessage($0.message) }
+        let unmuted = notes.filter { $0.strandIndex != 1 }
+
+        #expect(notes.map(\.strandIndex) == [0, 0, 1, 1])
+        #expect(notes.allSatisfy { $0.partIndex == 0 })
+        #expect(unmuted.count == 2)
+        #expect(performance.events.filter { !isNoteMessage($0.message) }.allSatisfy { $0.strandIndex == nil })
+    }
+
+    @Test
+    func init_organ_threeOwnInstrumentStrands_takeThreeChannels_pedalsOnAll() throws {
+        var organ = Part(name: "Organ",
+                         strands: [wallStrand("Great", [(0, 1, 72)], instrument: Instrument("Church Organ")),
+                                   wallStrand("Swell", [(0, 1, 60)], instrument: Instrument("Reed Organ")),
+                                   wallStrand("Pedal", [(0, 1, 36)], instrument: Instrument("Contrabass"))])
+
+        organ.pedals[.sustain] = wallSustainTable([(0, .down), (2, .up)])
+
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([organ]))))
+        let programChannels = performance.events.compactMap { event -> UInt? in
+            guard case let .programChange(channel, _) = event.message
+            else { return nil }
+
+            return channel.uintValue
+        }
+
+        #expect(performance.partChannelSets.map { $0.map(\.uintValue) } == [[1, 2, 3]])
+        #expect(performance.ownedChannelSets.map { $0.map(\.uintValue) } == [[1, 2, 3]])
+        #expect(Set(programChannels) == [1, 2, 3])
+        #expect(Set(pedalMessages(performance).map(channelNumber)) == [1, 2, 3])
+        #expect(noteOnChannels(performance).sorted() == [1, 2, 3])
     }
 
     @Test
     func init_otherWork_isNil() {
         #expect(WorkPerformance(work: Work(content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()))) == nil)
         #expect(WorkPerformance(work: Work(content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()))) == nil)
+    }
+
+    @Test
+    func init_strandWithOwnDynamics_getsItsOwnChannelAndExpression() throws {
+        var hairpin = DynamicMap<WallTime>()
+
+        hairpin.insert(time: .zero, dynamic: .p)
+        hairpin.insert(time: makeWallTime(6), dynamic: .f)
+
+        let piano = Part(name: "Piano",
+                         strands: [Strand(name: "RH", noteTable: wallNotes([(0, 6, 72)])),
+                                   Strand(name: "LH", noteTable: wallNotes([(0, 6, 48)]), dynamicMap: hairpin)])
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano]))))
+        let leftValues = channelExpressionValues(performance, on: 2)
+
+        #expect(performance.partChannelSets.map { $0.map(\.uintValue) } == [[1, 2]])
+        #expect(noteOnChannels(performance) == [1, 2])
+        #expect(leftValues.count > 2)
+        #expect(zip(leftValues, leftValues.dropFirst()).allSatisfy { $0 < $1 })
+        #expect(Set(channelExpressionValues(performance, on: 1)).count <= 1)
+    }
+
+    @Test
+    func init_velocityFollowsEachNotesStrand() throws {
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([ownStrandWallPart()]))))
+        let forte = try #require(convertToMIDIKeyVelocity(.f)).uintValue
+        let piano = try #require(convertToMIDIKeyVelocity(.p)).uintValue
+
+        #expect(noteOnVelocities(performance) == [forte, piano])
     }
 
     @Test

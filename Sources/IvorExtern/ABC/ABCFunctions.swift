@@ -13,6 +13,33 @@ private import XestiNumbers
 
 // MARK: Internal Functions
 
+// The voice clef for an `exportClef` name, or `nil` for a name it doesn't
+// know.
+internal func convertToABCClef(_ name: String) -> ABCClef? {
+    switch name {
+    case "alto":
+        ABCClef(name: .alto)
+
+    case "bass":
+        ABCClef(name: .bass)
+
+    case "percussion":
+        ABCClef(name: .percussion)
+
+    case "tenor":
+        ABCClef(name: .tenor)
+
+    case "treble":
+        ABCClef(name: .treble)
+
+    case "treble8vb":
+        ABCClef(name: .treble, ottava: .bassa)
+
+    default:
+        nil
+    }
+}
+
 // Reverse of `convertToDynamic(_:)`: only the ten standard dynamic levels
 // have a discrete ABC decoration name. A `Dynamic` produced by ramp
 // interpolation — an intermediate rational that doesn't exactly match one
@@ -303,6 +330,47 @@ internal func convertToDynamic(_ name: ABCDecoration.Name) -> Dynamic? {
     }
 }
 
+// A voice name's `\n` is abcm2ps's line-break convention for stacking a
+// staff label over two lines (`nm="Tenor\nSax"`), not text — the parser
+// keeps it as a literal backslash and `n` — so each break collapses to a
+// single space, like any other run of whitespace, for a one-line part
+// name. A voice with no name of its own falls back to its id, unless that
+// id is a bare voice number (`1`, `V2`): those say nothing a positional
+// "Voice N" from `fillEmptyPartNames` doesn't, so the part is left
+// unnamed for it to number alongside every other unnamed part.
+// The `exportClef` name of a voice's clef, or `nil` for one it has no name
+// for.
+internal func convertToExportClef(_ clef: ABCClef) -> String? {
+    switch clef.name {
+    case ABCClef.Name.alto:
+        "alto"
+
+    case ABCClef.Name.bass:
+        "bass"
+
+    case ABCClef.Name.percussion:
+        "percussion"
+
+    case ABCClef.Name.tenor:
+        "tenor"
+
+    case ABCClef.Name.treble:
+        switch clef.ottava {
+        case .bassa:
+            "treble8vb"
+
+        case nil:
+            "treble"
+
+        default:
+            nil
+        }
+
+    default:
+        nil
+    }
+}
+
 // How many flags or beams a written note of `duration` has: none for a quarter
 // or longer, one for an eighth, two for a sixteenth, and so on (a dotted value
 // counts as its undotted base). A measured tremolo's strokes are its marks
@@ -479,14 +547,6 @@ internal func convertToVoiceInstrument(_ directive: ABCDirective) -> ABC.VoiceIn
                                voiceID: voiceID)
 }
 
-// A voice name's `\n` is abcm2ps's line-break convention for stacking a
-// staff label over two lines (`nm="Tenor\nSax"`), not text — the parser
-// keeps it as a literal backslash and `n` — so each break collapses to a
-// single space, like any other run of whitespace, for a one-line part
-// name. A voice with no name of its own falls back to its id, unless that
-// id is a bare voice number (`1`, `V2`): those say nothing a positional
-// "Voice N" from `fillEmptyPartNames` doesn't, so the part is left
-// unnamed for it to number alongside every other unnamed part.
 internal func determinePartName(_ voice: ABC.Voice?) -> String {
     guard let voice
     else { return "" }
@@ -495,6 +555,22 @@ internal func determinePartName(_ voice: ABC.Voice?) -> String {
     else { return _isVoiceNumber(voice.id.stringValue) ? "" : normalizeName(voice.id.stringValue) }
 
     return normalizeName(name.replacingOccurrences(of: "\\n", with: " "))
+}
+
+// A strand's name from the voice it was made from: the voice's own name,
+// unless its part already took that, and otherwise its ID, unless that's a
+// bare voice number.
+internal func determineStrandName(_ voice: ABC.Voice?,
+                                  partName: String) -> String {
+    guard let voice
+    else { return "" }
+
+    let name = determinePartName(voice)
+
+    guard name == partName
+    else { return name }
+
+    return _isVoiceNumber(voice.id.stringValue) ? "" : normalizeName(voice.id.stringValue)
 }
 
 internal func determineWorkName(_ tune: ABCTune) -> String {

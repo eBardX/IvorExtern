@@ -25,8 +25,8 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                      mxlNote("C", 3, 4, voice: 2, notations: "<arpeggiate/>")]
         let parts = try musicXMLImportedTwoParts(eachInOnePart: [first, [mxlNote("G", 4, 4, notations: "<arpeggiate/>")]])
 
-        #expect(parts.map { $0.noteTable.map { $0.ornamentation?.arpeggio?.group.uintValue } } == [[1, 1], [1], [2]])
-        #expect(parts[0].noteTable.map { $0.ornamentation?.arpeggio?.direction } == [.down, .down])
+        #expect(parts.map { $0.strands.map { $0.noteTable.map { $0.ornamentation?.arpeggio?.group.uintValue } } } == [[[1, 1], [1]], [[2]]])
+        #expect(parts[0].strands[0].noteTable.map { $0.ornamentation?.arpeggio?.direction } == [.down, .down])
     }
 
     @Test
@@ -44,8 +44,8 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              mxlGrace("D", 4),
                                              mxlNote("E", 4, 4, chord: true)])
 
-        #expect(part.noteTable.map(\.attack) == [.zero, .zero])
-        #expect(part.noteTable.map(\.duration) == [dur(1, 4), dur(1, 4)])
+        #expect(part.mergedNoteTable.map(\.attack) == [.zero, .zero])
+        #expect(part.mergedNoteTable.map(\.duration) == [dur(1, 4), dur(1, 4)])
     }
 
     @Test
@@ -54,7 +54,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              mxlNote("D", 4, 8),
                                              #"<barline location="right"><fermata type="inverted">angled</fermata></barline>"#])
 
-        #expect(part.noteTable.allSatisfy { $0.ornamentation == nil })
+        #expect(part.mergedNoteTable.allSatisfy { $0.ornamentation == nil })
         #expect(part.markTable.map(\.time) == [beat(1, 2)])
         #expect(try part.markTable.map(\.mark) == [.fermata(Fermata(shape: .short), span: #require(PositiveDuration(dur(1, 2))))])
     }
@@ -66,7 +66,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              rest,
                                              mxlNote("D", 4, 4)])
 
-        #expect(part.noteTable.allSatisfy { $0.ornamentation == nil })
+        #expect(part.mergedNoteTable.allSatisfy { $0.ornamentation == nil })
         #expect(part.markTable.map(\.time) == [beat(1, 4)])
         #expect(try part.markTable.map(\.mark) == [.fermata(Fermata(shape: .long), span: #require(PositiveDuration(dur(1, 4))))])
     }
@@ -80,7 +80,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
     func fermata_shapes(_ text: String, _ shape: FermataShape) throws {
         let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: #"<fermata type="inverted">\#(text)</fermata>"#)])
 
-        #expect(part.noteTable.first?.ornamentation?.fermata == Fermata(shape: shape))
+        #expect(part.mergedNoteTable.first?.ornamentation?.fermata == Fermata(shape: shape))
     }
 
     @Test
@@ -98,12 +98,12 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                                          mxlNote("E", 4, 4)])
 
         for part in [stealsPrevious, endsASlur, endsTheMeasure, comesBeforeARest] {
-            #expect(part.noteTable.map { $0.ornamentation?.graceAfter?.pitches } == [[.d4], nil])
-            #expect(part.noteTable.map { $0.ornamentation?.graceBefore } == [nil, nil])
+            #expect(part.mergedNoteTable.map { $0.ornamentation?.graceAfter?.pitches } == [[.d4], nil])
+            #expect(part.mergedNoteTable.map { $0.ornamentation?.graceBefore } == [nil, nil])
         }
 
-        #expect(endsASlur.noteTable.first?.extras == nil)
-        #expect(try stealsPrevious.noteTable.first?.ornamentation?.graceAfter?.events.first?.execution
+        #expect(endsASlur.mergedNoteTable.first?.extras == nil)
+        #expect(try stealsPrevious.mergedNoteTable.first?.ornamentation?.graceAfter?.events.first?.execution
             == .init(fromMain: .share(#require(Proportion(numberValue: Number(numerator: 1, denominator: 5))))))
     }
 
@@ -113,8 +113,8 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              mxlGrace("D"),
                                              mxlNote("C", 4, 4, tie: "stop")])
 
-        #expect(part.noteTable.map(\.duration) == [dur(1, 4), dur(1, 4)])
-        #expect(part.noteTable.map { $0.ornamentation?.graceBefore?.pitches } == [nil, [.d4]])
+        #expect(part.mergedNoteTable.map(\.duration) == [dur(1, 4), dur(1, 4)])
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.graceBefore?.pitches } == [nil, [.d4]])
     }
 
     @Test
@@ -123,7 +123,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              mxlNote("C", 4, 4)])
         let half = try #require(Proportion(numberValue: Number(numerator: 1, denominator: 2)))
 
-        #expect(part.noteTable.first?.ornamentation?.graceBefore?.events.first?.execution == .init(fromMain: .share(half)))
+        #expect(part.mergedNoteTable.first?.ornamentation?.graceBefore?.events.first?.execution == .init(fromMain: .share(half)))
     }
 
     @Test
@@ -131,7 +131,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
         let part = try musicXMLImportedPart([mxlGrace("D"),
                                              mxlNote("G", 4, 4),
                                              mxlNote("C", 4, 4, chord: true)])
-        let figures = Dictionary(uniqueKeysWithValues: part.noteTable.map { ($0.startPitch, $0.ornamentation?.graceBefore?.pitches) })
+        let figures = Dictionary(uniqueKeysWithValues: part.mergedNoteTable.map { ($0.startPitch, $0.ornamentation?.graceBefore?.pitches) })
 
         #expect(figures == [.c4: [.d4], .g4: nil])
     }
@@ -142,10 +142,10 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              mxlGrace("F", type: "eighth", chord: true),
                                              mxlGrace("E", type: "16th", dots: 1, attributes: #"steal-time-following="25""#),
                                              mxlNote("C", 4, 4)])
-        let figure = try #require(part.noteTable.first?.ornamentation?.graceBefore)
+        let figure = try #require(part.mergedNoteTable.first?.ornamentation?.graceBefore)
         let quarter = try #require(Proportion(numberValue: Number(numerator: 1, denominator: 4)))
 
-        #expect(part.noteTable.map(\.attack) == [.zero])
+        #expect(part.mergedNoteTable.map(\.attack) == [.zero])
         #expect(figure.isSlashed)
         #expect(figure.events.map(\.pitches) == [[.d4, .f4], [.e4]])
         #expect(figure.events.map { $0.length?.duration } == [dur(1, 8), dur(3, 32)])
@@ -157,8 +157,8 @@ extension MusicXMLImporterWalkerOrnamentsTests {
         let part = try musicXMLImportedPart([mxlGrace("C", tie: "start"),
                                              mxlNote("C", 4, 4, tie: "stop")])
 
-        #expect(part.noteTable.count == 1)
-        #expect(part.noteTable.first?.ornamentation?.graceBefore?.isTiedToMainNote == true)
+        #expect(part.mergedNoteTable.count == 1)
+        #expect(part.mergedNoteTable.first?.ornamentation?.graceBefore?.isTiedToMainNote == true)
     }
 
     @Test
@@ -166,7 +166,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
         let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: #"<ornaments><inverted-mordent long="yes"/></ornaments>"#)])
         let twice = try #require(AlternationCount(uintValue: 2))
 
-        #expect(part.noteTable.first?.ornamentation?.ornament?.execution == .init(extent: .count(twice)))
+        #expect(part.mergedNoteTable.first?.ornamentation?.ornament?.execution == .init(extent: .count(twice)))
     }
 
     @Test
@@ -176,7 +176,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                                      4,
                                                      notations: "<ornaments><mordent/><accidental-mark>flat</accidental-mark></ornaments>")])
 
-        #expect(part.noteTable.first?.ornamentation?.ornament?.partner == .step(.below, written: .bFlat3))
+        #expect(part.mergedNoteTable.first?.ornamentation?.ornament?.partner == .step(.below, written: .bFlat3))
     }
 
     @Test
@@ -191,7 +191,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                      mxlNote("F", 4, 4, notations: upperFromBelow)]
         let part = try musicXMLImportedPart(items)
 
-        #expect(part.noteTable.map { $0.ornamentation?.ornament?.execution?.startNote } == [.partner, nil, .partner, nil])
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.ornament?.execution?.startNote } == [.partner, nil, .partner, nil])
         #expect(try musicXMLImportWarnings(items) == [ExternWarning(kind: .droppedExecution, count: 2, workIndex: 0)])
     }
 
@@ -213,8 +213,8 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              mxlNote("D", 4, 2, notations: #"<ornaments><tremolo type="unmeasured">0</tremolo></ornaments>"#)])
         let three = try #require(TremoloStrokes(uintValue: 3))
 
-        #expect(part.noteTable.map { $0.ornamentation?.ornament?.sign } == [.tremolo(.measured(three)), .tremolo(.unmeasured)])
-        #expect(part.noteTable.map { $0.ornamentation?.ornament?.partner } == [.repeat, .repeat])
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.ornament?.sign } == [.tremolo(.measured(three)), .tremolo(.unmeasured)])
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.ornament?.partner } == [.repeat, .repeat])
     }
 
     @Test
@@ -235,9 +235,9 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              mxlNote("G", 4, 4)])
         let three = try #require(TremoloStrokes(uintValue: 3))
 
-        #expect(part.noteTable.map(\.startPitch) == [.c4, .g4])
-        #expect(part.noteTable.map(\.duration) == [dur(1, 2), dur(1, 4)])
-        #expect(part.noteTable.first?.ornamentation?.ornament == .init(sign: .tremolo(.measured(three)), partner: .pitches([.e4])))
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, .g4])
+        #expect(part.mergedNoteTable.map(\.duration) == [dur(1, 2), dur(1, 4)])
+        #expect(part.mergedNoteTable.first?.ornamentation?.ornament == .init(sign: .tremolo(.measured(three)), partner: .pitches([.e4])))
     }
 
     @Test
@@ -247,7 +247,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                                      4,
                                                      notations: "<ornaments><trill-mark/><accidental-mark>sharp</accidental-mark></ornaments>")])
 
-        #expect(part.noteTable.first?.ornamentation?.ornament?.partner == .step(.above, written: .dSharp4))
+        #expect(part.mergedNoteTable.first?.ornamentation?.ornament?.partner == .step(.above, written: .dSharp4))
     }
 
     @Test
@@ -259,9 +259,11 @@ extension MusicXMLImporterWalkerOrnamentsTests {
         let two = try #require(AlternationCount(uintValue: 2))
         let half = try #require(Proportion(numberValue: Number(numerator: 1, denominator: 2)))
 
-        #expect(part.noteTable.map { $0.ornamentation?.ornament?.execution } == [.init(startNote: .main, partnerRule: .halfStep, extent: .count(two)),
-                                                                                 .init(startNote: .partner, extent: .count(two)),
-                                                                                 .init(extent: .span(half))])
+        let executions = part.mergedNoteTable.map { $0.ornamentation?.ornament?.execution }
+
+        #expect(executions == [.init(startNote: .main, partnerRule: .halfStep, extent: .count(two)),
+                               .init(startNote: .partner, extent: .count(two)),
+                               .init(extent: .span(half))])
     }
 
     @Test
@@ -282,7 +284,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              mxlNote("E", 4, 4, notations: #"<ornaments><wavy-line type="stop"/></ornaments>"#),
                                              mxlNote("F", 4, 4)])
 
-        #expect(part.noteTable.map { $0.ornamentation?.ornament?.sign } == [.trill, .trill, .trill, nil])
-        #expect(part.noteTable.first?.ornamentation?.ornament?.partner == .step(.above, written: .dFlat4))
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.ornament?.sign } == [.trill, .trill, .trill, nil])
+        #expect(part.mergedNoteTable.first?.ornamentation?.ornament?.partner == .step(.above, written: .dFlat4))
     }
 }

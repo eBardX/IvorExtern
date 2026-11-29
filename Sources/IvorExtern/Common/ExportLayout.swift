@@ -1,0 +1,198 @@
+// © 2026 John Gary Pusey (see LICENSE.md)
+
+internal import IvorModel
+internal import IvorTiming
+internal import IvorTuning
+internal import XestiTools
+
+private import IvorGeneralMIDI
+private import IvorMIDI
+
+//
+// How the formats that write staves lay out one part: how many staves it has, each staff's
+// clef, and its voices, each on a staff, holding some of one strand's notes.
+//
+// The layout comes from the strands' hints where they have them (`exportStaff`, `exportClef`,
+// and each note's `exportVoice`), and is worked out where they don't:
+//
+// - **Staves:** a strand's `exportStaff`. Without one, a part of one strand has one staff; a
+//   part of several strands has a staff per strand when its instrument is a keyboard or harp
+//   (General MIDI pianos 1–8, celesta 9, organs 17–24, harp 47), and otherwise one staff. A
+//   strand without a hint in a part whose other strands have one goes on a staff of its own
+//   after theirs if the part is a keyboard's, and otherwise on the first.
+// - **Clefs:** the `exportClef` of the first strand on a staff that has one; otherwise treble
+//   when most of the staff's notes are at or above middle C, and bass otherwise.
+// - **Voices:** a strand's notes, split by their `exportVoice`. A strand whose notes have none
+//   is one voice (its overlapping notes are tied into chords, as ever), and a note without one
+//   in a strand whose other notes have one goes in the strand's first voice. An empty strand
+//   is one voice too, of rests, so that it keeps its staff.
+//
+// Voices are numbered from 1 through the part, staff by staff, then strand by strand.
+//
+internal struct ExportLayout {
+
+    // MARK: Internal Initializers
+
+    internal init(part: Part<BeatTime, Pitch>) {
+        let staffOfStrand = Self._staves(of: part)
+        let staffCount = staffOfStrand.max() ?? 1
+        var voices: [Voice] = []
+
+        for staff in 1...staffCount {
+            for (strandIndex, strand) in part.strands.enumerated() where staffOfStrand[strandIndex] == staff {
+                for (index, noteTable) in Self._voiceTables(of: strand.noteTable).enumerated() {
+                    voices.append(Voice(isFirstOfStrand: index == 0,
+                                        noteTable: noteTable,
+                                        number: voices.count + 1,
+                                        staff: staff,
+                                        strandIndex: strandIndex))
+                }
+            }
+        }
+
+        self.clefs = (1...staffCount).map { staff in
+            let strands = part.strands.indices.filter { staffOfStrand[$0] == staff }.map { part.strands[$0] }
+
+            return strands.lazy.compactMap { stringValue($0.extras, .exportClef) }.first
+                ?? Self._clef(for: strands.flatMap { $0.noteTable.map(\.startPitch) })
+        }
+        self.staffCount = staffCount
+        self.voices = voices
+    }
+
+    // MARK: Internal Instance Properties
+
+    //
+    // Each staff's clef, by its `exportClef` name, from the first staff.
+    //
+    internal let clefs: [String]
+
+    internal let staffCount: Int
+
+    internal let voices: [Voice]
+}
+
+// MARK: -
+
+extension ExportLayout {
+
+    // MARK: Internal Instance Properties
+
+    //
+    // Whether notes must say which voice and staff they're in: whenever there's more than one
+    // of either.
+    //
+    internal var writesVoices: Bool {
+        voices.count > 1 || staffCount > 1
+    }
+
+    // MARK: Internal Instance Methods
+
+    //
+    // For the formats that write each voice on its own (ABC, Guido): `part` as one part of one
+    // strand per voice of this layout, in order. Each voice part follows its strand's
+    // instrument table; the part's dynamics go to the first voice of the first strand that
+    // follows them, and a strand's own to its first voice; the part's pan, pedals and extras go
+    // to the first voice only; and every voice keeps the part's marks. The first voice takes
+    // the part's name, and a strand's first voice after it the strand's.
+    //
+    internal func voiceParts(of part: Part<BeatTime, Pitch>) -> [Part<BeatTime, Pitch>] {
+        let partDynamicsVoice = voices.firstIndex { part.strands[$0.strandIndex].dynamicMap == nil && $0.isFirstOfStrand }
+
+        return voices.enumerated().map { index, voice in
+            let strand = part.strands[voice.strandIndex]
+            let ownMap = voice.isFirstOfStrand ? strand.dynamicMap : nil
+            let name = index == 0 ? part.name : (voice.isFirstOfStrand ? strand.name : "")
+
+            return Part(name: name,
+                        noteTable: voice.noteTable,
+                        dynamicMap: ownMap ?? (index == partDynamicsVoice ? part.dynamicMap : DynamicMap()),
+                        instrumentTable: part.instrumentTable(for: strand),
+                        panMap: index == 0 ? part.panMap : PanMap(),
+                        pedals: index == 0 ? part.pedals : [:],
+                        markTable: part.markTable,
+                        interpretationRules: part.interpretationRules,
+                        extras: index == 0 ? part.extras : nil)
+        }
+    }
+
+    // MARK: Private Type Properties
+
+    private static let keyboardPrograms: Set<Int> = Set(1...9).union(17...24).union([47])
+
+    // MARK: Private Type Methods
+
+    private static func _clef(for pitches: [Pitch]) -> String {
+        let high = pitches.filter { $0 >= .c4 }.count
+
+        return pitches.isEmpty || high * 2 >= pitches.count ? "treble" : "bass"
+    }
+
+    private static func _isKeyboard(_ part: Part<BeatTime, Pitch>) -> Bool {
+        guard let entry = part.instrumentTable.first
+        else { return false }
+
+        let program = intValue(entry.extras, .midiProgram)
+            ?? entry.instrument.generalMIDIInstrument.map { Int($0.program.uintValue) }
+
+        return program.map(keyboardPrograms.contains) ?? false
+    }
+
+    //
+    // Each strand's staff, from 1, numbered without gaps in the order the hints give.
+    //
+    private static func _staves(of part: Part<BeatTime, Pitch>) -> [Int] {
+        let hints = part.strands.map { intValue($0.extras, .exportStaff).flatMap { $0 >= 1 ? $0 : nil } }
+        let isKeyboard = _isKeyboard(part)
+
+        guard hints.contains(where: { $0 != nil })
+        else {
+            return isKeyboard ? Array(1...part.strands.count) : Array(repeating: 1, count: part.strands.count)
+        }
+
+        let ranks = Dictionary(uniqueKeysWithValues: Set(hints.compactMap(\.self)).sorted().enumerated().map { ($1, $0 + 1) })
+        var nextStaff = ranks.count
+
+        return hints.map { hint in
+            if let hint, let rank = ranks[hint] {
+                return rank
+            }
+
+            guard isKeyboard
+            else { return 1 }
+
+            nextStaff += 1
+
+            return nextStaff
+        }
+    }
+
+    //
+    // A strand's notes split by their `exportVoice`, in voice order, or all of them as one voice
+    // when none has one. A strand of no notes is one empty voice.
+    //
+    private static func _voiceTables(of noteTable: NoteTable<BeatTime, Pitch>) -> [NoteTable<BeatTime, Pitch>] {
+        let numbers = noteTable.map { intValue($0.extras, .exportVoice) }
+        let distinct = Set(numbers.compactMap(\.self)).sorted()
+
+        guard distinct.count > 1
+        else { return [noteTable] }
+
+        let first = distinct[0]
+
+        return distinct.map { number in
+            var table = noteTable
+
+            for (note, noteNumber) in zip(noteTable, numbers) where (noteNumber ?? first) != number {
+                table.remove(noteID: note.noteID)
+            }
+
+            return table
+        }
+    }
+}
+
+// MARK: - Sendable
+
+extension ExportLayout: Sendable {
+}

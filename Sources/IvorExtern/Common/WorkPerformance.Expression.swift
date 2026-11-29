@@ -13,7 +13,9 @@ extension WorkPerformance {
 
     // MARK: Internal Nested Types
 
-    // How a part's dynamics reach its held notes, which velocity alone can't.
+    // How a dynamic map reaches the held notes that follow it on a channel —
+    // a part's, or one strand's, or the strands that share a channel (see
+    // `ChannelGroup`) — which velocity alone can't.
     //
     // Velocity and CC 11 both follow 40·log₁₀(x/127) dB, so their gains
     // multiply. Velocity goes on carrying the level at each attack; CC 11
@@ -29,24 +31,26 @@ extension WorkPerformance {
     // span where no note would drift by `minimumDrift` isn't worth it, and
     // leaves velocity to do the work alone.
     //
-    // A part whose map holds exact expression (an importer's
+    // A map that holds exact expression (an importer's
     // `expressionValue`) plays that instead, and its velocities stay as
     // they are.
     internal struct Expression {
 
         // MARK: Internal Initializers
 
-        internal init(part: Part<WallTime, NoteNumber>) {
-            let levels = part.dynamicMap.map { (time: $0.time.uintValue, level: $0.dynamic.doubleValue) }
+        internal init(dynamicMap: DynamicMap<WallTime>,
+                      noteTable: NoteTable<WallTime, NoteNumber>) {
+            let source = (dynamicMap: dynamicMap, noteTable: noteTable)
+            let levels = dynamicMap.map { (time: $0.time.uintValue, level: $0.dynamic.doubleValue) }
 
-            self.attacks = part.noteTable.map(\.attack.uintValue)
-            self.dynamicMap = part.dynamicMap
-            self.exactValues = part.dynamicMap.compactMap { entry in
+            self.attacks = noteTable.map(\.attack.uintValue)
+            self.dynamicMap = dynamicMap
+            self.exactValues = dynamicMap.compactMap { entry in
                 intValue(entry.extras, .expressionValue).map { (entry.time, UInt(clamping: $0)) }
             }
-            self.runs = Self._runs(of: part)
+            self.runs = Self._runs(of: source)
             self.steps = zip(levels, levels.dropFirst()).compactMap { $0.time == $1.time && $0.level != $1.level ? $0.time : nil }
-            self.spans = exactValues.isEmpty ? Self._spans(of: part, levels: levels, runs: runs) : []
+            self.spans = exactValues.isEmpty ? Self._spans(of: source, levels: levels, runs: runs) : []
         }
 
         // MARK: Private Nested Types
@@ -129,6 +133,10 @@ extension WorkPerformance.Expression {
         return MIDIData1Value(clamping: UInt(max(1, min(compensated, 127))))
     }
 
+    // MARK: Private Type Aliases
+
+    private typealias Source = (dynamicMap: DynamicMap<WallTime>, noteTable: NoteTable<WallTime, NoteNumber>)
+
     // MARK: Private Type Properties
 
     private static let gridInterval = 20_000      // 20 ms, which listening showed fine even for a fast hairpin
@@ -138,25 +146,25 @@ extension WorkPerformance.Expression {
 
     // MARK: Private Type Methods
 
-    private static func _drifts(_ part: Part<WallTime, NoteNumber>,
+    private static func _drifts(_ source: Source,
                                 _ levels: [(time: UInt, level: Double)],
                                 _ index: Int) -> Bool {
-        _drifts(part,
+        _drifts(source,
                 from: WallTime(levels[index].time),
                 through: WallTime(levels[index + 1].time))
     }
 
-    private static func _drifts(_ part: Part<WallTime, NoteNumber>,
+    private static func _drifts(_ source: Source,
                                 from start: WallTime,
                                 through end: WallTime) -> Bool {
-        part.noteTable.contains { note in
+        source.noteTable.contains { note in
             let from = max(note.attack, start)
             let through = min(note.release, end)
 
             guard from < through
             else { return false }
 
-            let ends = [part.dynamicMap[from].doubleValue, part.dynamicMap[through].doubleValue].map { max($0, minimumLevel) }
+            let ends = [source.dynamicMap[from].doubleValue, source.dynamicMap[through].doubleValue].map { max($0, minimumLevel) }
 
             return 40.0 * log10((ends.max() ?? 1) / (ends.min() ?? 1)) >= minimumDrift
         }
@@ -169,10 +177,10 @@ extension WorkPerformance.Expression {
 
     // The note table's stretches of unbroken sound. Notes that touch are one
     // run, since there is no silence to move the gain in.
-    private static func _runs(of part: Part<WallTime, NoteNumber>) -> [Run] {
+    private static func _runs(of source: Source) -> [Run] {
         var runs: [Run] = []
 
-        for note in part.noteTable.sorted(by: { $0.attack < $1.attack }) {
+        for note in source.noteTable.sorted(by: { $0.attack < $1.attack }) {
             let (attack, release) = (note.attack.uintValue, note.release.uintValue)
 
             if let last = runs.last, attack <= last.end {
@@ -200,7 +208,7 @@ extension WorkPerformance.Expression {
                     peak: levels.map(\.level).max() ?? 1)
     }
 
-    private static func _spans(of part: Part<WallTime, NoteNumber>,
+    private static func _spans(of source: Source,
                                levels: [(time: UInt, level: Double)],
                                runs: [Run]) -> [Span] {
         var spans: [Span] = []
@@ -211,10 +219,10 @@ extension WorkPerformance.Expression {
             else { index += 1; continue }
 
             var last = index + 1
-            var drifts = _drifts(part, levels, index)
+            var drifts = _drifts(source, levels, index)
 
             while last + 1 < levels.count, _isRamp(levels, last) {
-                drifts = drifts || _drifts(part, levels, last)
+                drifts = drifts || _drifts(source, levels, last)
                 last += 1
             }
 

@@ -60,7 +60,7 @@ internal func notes(in part: Part<BeatTime, Pitch>,
                     sourceLocation: SourceLocation = #_sourceLocation) -> [(attack: BeatTime, duration: BeatDuration, pitch: Pitch)] {
     var notes: [(attack: BeatTime, duration: BeatDuration, pitch: Pitch)] = []
 
-    for note in part.noteTable {
+    for note in part.mergedNoteTable {
         #expect(note.startPitch == note.endPitch,
                 sourceLocation: sourceLocation)
 
@@ -71,28 +71,28 @@ internal func notes(in part: Part<BeatTime, Pitch>,
 }
 
 internal func absoluteBeatParts(of work: Work) -> [Part<BeatTime, Frequency>]? {
-    guard case let .absoluteBeat(parts, _, _, _) = work.content
+    guard case let .absoluteBeat(parts, _, _, _) = work.content.cases
     else { return nil }
 
     return parts
 }
 
 internal func keyboardBeatParts(of work: Work) -> [Part<BeatTime, NoteNumber>]? {
-    guard case let .keyboardBeat(parts, _, _, _) = work.content
+    guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
     else { return nil }
 
     return parts
 }
 
 internal func keyboardWallParts(of work: Work) -> [Part<WallTime, NoteNumber>]? {
-    guard case let .keyboardWall(parts) = work.content
+    guard case let .keyboardWall(parts) = work.content.cases
     else { return nil }
 
     return parts
 }
 
 internal func standardBeatParts(of work: Work) -> [Part<BeatTime, Pitch>]? {
-    guard case let .standardBeat(parts, _, _, _) = work.content
+    guard case let .standardBeat(parts, _, _, _) = work.content.cases
     else { return nil }
 
     return parts
@@ -476,7 +476,7 @@ internal func roundTrip(_ work: Work,
                         fileFormat: FileFormat,
                         sourceLocation: SourceLocation = #_sourceLocation) throws -> Work {
     let file = try exporter.write(works: [work], as: fileFormat, options: .default, warnings: WarningCollector())
-    let works = try importer.read(from: file, as: fileFormat, warnings: WarningCollector())
+    let works = try importer.read(from: file, as: fileFormat, options: .default, warnings: WarningCollector())
 
     return try #require(works.first,
                         "Expected a recovered work",
@@ -744,7 +744,7 @@ internal func unnamedPartNames(_ track: SMFTrack) throws -> [String] {
                                tracks: [track])
     let work = try MIDI.Importer().convert(sequence)
 
-    guard case let .keyboardBeat(parts, _, _, _) = work.content
+    guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
     else { Issue.record("Expected keyboardBeat content"); return [] }
 
     return parts.map(\.name)
@@ -803,7 +803,7 @@ internal func attackWallTimes(of work: Work) throws -> [Double] {
     let converter = try TimeConverter(tempoMap: #require(work.tempoMap))
     var wallTimes: [Double] = []
 
-    for note in parts.first?.noteTable ?? NoteTable() {
+    for note in parts.first?.mergedNoteTable ?? NoteTable() {
         wallTimes.append(converter.wallTime(at: note.attack).doubleValue)
     }
 
@@ -1017,7 +1017,7 @@ internal func roundTripNoteExtras(_ extras: Extras,
     let part = try #require(standardBeatParts(of: recovered)?.first,
                             sourceLocation: sourceLocation)
 
-    return part.noteTable.map(\.extras).first.flatMap(\.self)
+    return part.mergedNoteTable.map(\.extras).first.flatMap(\.self)
 }
 
 // A note at octave 1 for tests that build `GMNSymbol`s by hand. A `nil`
@@ -1150,7 +1150,7 @@ internal func abcPedalPart(_ body: String) throws -> Part<BeatTime, Pitch> {
         \(body)
         """)
 
-    guard case let .standardBeat(parts, _, _, _) = work.content
+    guard case let .standardBeat(parts, _, _, _) = work.content.cases
     else { Issue.record("Expected standardBeat content"); throw CancellationError() }
 
     return try #require(parts.first)
@@ -1159,7 +1159,7 @@ internal func abcPedalPart(_ body: String) throws -> Part<BeatTime, Pitch> {
 internal func guidoPedalPart(_ gmn: String) throws -> Part<BeatTime, Pitch> {
     let work = try Guido.Importer().convert(Guido.Parser().parse(Data(gmn.utf8)))
 
-    guard case let .standardBeat(parts, _, _, _) = work.content
+    guard case let .standardBeat(parts, _, _, _) = work.content.cases
     else { Issue.record("Expected standardBeat content"); throw CancellationError() }
 
     return try #require(parts.first)
@@ -1185,7 +1185,7 @@ internal func midiImportedPedals(_ events: [(tick: UInt, controller: MIDIControl
                                tracks: [SMFTrack(events: smfEvents)])
     let work = try MIDI.Importer().convert(sequence)
 
-    guard case let .keyboardBeat(parts, _, _, _) = work.content
+    guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
     else { Issue.record("Expected keyboardBeat content"); return [:] }
 
     return try #require(parts.first).pedals
@@ -1236,7 +1236,7 @@ internal func musicXMLImportedParts(_ musicXML: String) throws -> [Part<BeatTime
                                              as: .musicXML)
     let work = try #require(works.first)
 
-    guard case let .standardBeat(parts, _, _, _) = work.content
+    guard case let .standardBeat(parts, _, _, _) = work.content.cases
     else { Issue.record("Expected standardBeat content"); return [] }
 
     return parts
@@ -1713,20 +1713,21 @@ internal func abcExportWarnings(_ work: Work) throws -> [ExternWarning] {
 }
 
 internal func firstPartOrnamentations(_ work: Work) throws -> [BeatNotes.Ornamentation?] {
-    try #require(standardBeatParts(of: work)?.first).noteTable.map(\.ornamentation)
+    try #require(standardBeatParts(of: work)?.first).mergedNoteTable.map(\.ornamentation)
 }
 
 internal func exportJohnnySonicScore(_ notes: [(attack: BeatTime, key: UInt, ornamentation: KeyNotes.Ornamentation?)],
                                      fermataMode: RenderingOptions.FermataMode = .tempoChanges) throws -> JohnnySonic.Score {
-    var part = Part<BeatTime, NoteNumber>(name: "P")
+    var noteTable = NoteTable<BeatTime, NoteNumber>()
 
     for note in notes {
-        try part.noteTable.insert(attack: note.attack,
-                                  duration: dur(1, 4),
-                                  pitch: NoteNumber(note.key),
-                                  ornamentation: note.ornamentation)
+        try noteTable.insert(attack: note.attack,
+                             duration: dur(1, 4),
+                             pitch: NoteNumber(note.key),
+                             ornamentation: note.ornamentation)
     }
 
+    let part = Part(name: "P", noteTable: noteTable)
     let work = Work(name: "Rendered", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
 
     return try JohnnySonic.Exporter().convert(work, fermataMode: fermataMode)
@@ -1753,15 +1754,16 @@ internal func johnnySonicTempoLines(_ score: JohnnySonic.Score) -> [DKMTempoLine
 
 internal func exportMIDISequence(_ notes: [(attack: BeatTime, key: UInt, ornamentation: KeyNotes.Ornamentation?)],
                                  fermataMode: RenderingOptions.FermataMode = .tempoChanges) throws -> MIDI.Sequence {
-    var part = Part<BeatTime, NoteNumber>(name: "P")
+    var noteTable = NoteTable<BeatTime, NoteNumber>()
 
     for note in notes {
-        try part.noteTable.insert(attack: note.attack,
-                                  duration: dur(1, 4),
-                                  pitch: NoteNumber(note.key),
-                                  ornamentation: note.ornamentation)
+        try noteTable.insert(attack: note.attack,
+                             duration: dur(1, 4),
+                             pitch: NoteNumber(note.key),
+                             ornamentation: note.ornamentation)
     }
 
+    let part = Part(name: "P", noteTable: noteTable)
     let work = Work(name: "Rendered", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
 
     return try MIDI.Exporter().convert(work, fermataMode: fermataMode)
@@ -1826,7 +1828,7 @@ internal func writeGuido(_ work: Work) throws -> String {
 }
 
 internal func guidoNotes(_ gmn: String) throws -> [BeatNotes.Note] {
-    try Array(guidoPart(gmn).noteTable)
+    try Array(guidoPart(gmn).mergedNoteTable)
 }
 
 internal func guidoPart(_ gmn: String) throws -> Part<BeatTime, Pitch> {
@@ -1837,13 +1839,16 @@ internal func guidoPart(_ gmn: String) throws -> Part<BeatTime, Pitch> {
 internal func renderedPerformance() throws -> WorkPerformance {
     let event = try #require(NoteTable<BeatTime, NoteNumber>.GraceFigure.Event(pitches: [NoteNumber(62)]))
     let figure = try #require(NoteTable<BeatTime, NoteNumber>.GraceFigure(events: [event]))
-    var part = Part<BeatTime, NoteNumber>(name: "P")
+    var noteTable = NoteTable<BeatTime, NoteNumber>()
 
-    part.noteTable.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(60))
-    try part.noteTable.insert(attack: beat(1, 4),
-                              duration: dur(1, 4),
-                              pitch: NoteNumber(62),
-                              ornamentation: .init(graceBefore: figure))
+    noteTable.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(60))
+    try noteTable.insert(attack: beat(1, 4),
+                         duration: dur(1, 4),
+                         pitch: NoteNumber(62),
+                         ornamentation: .init(graceBefore: figure))
+
+    var part = Part(name: "P", noteTable: noteTable)
+
     part.panMap.insert(time: .zero, pan: .left)
     part.panMap.insert(time: beat(1, 1), pan: .right)
 
@@ -2194,6 +2199,288 @@ internal func mxlNoteItems(_ items: [MXLMusicItem]) -> [ExportedMXLNote] {
                                step: step,
                                ties: tie.map(\.kind))
     }
+}
+
+// The parts of the first work in `abc`, read by the ABC importer.
+internal func abcParts(_ abc: String,
+                       options: ImportOptions = .default) throws -> [Part<BeatTime, Pitch>] {
+    let works = try ABC.Importer().read(from: FileWrapper(regularFileWithContents: Data(abc.utf8)),
+                                        as: .abc,
+                                        options: options)
+    let work = try #require(works.first)
+
+    return try #require(standardBeatParts(of: work))
+}
+
+// The one part of the first work in `abc`, requiring there be just one.
+internal func onlyABCPart(_ abc: String) throws -> Part<BeatTime, Pitch> {
+    let parts = try abcParts(abc)
+
+    try #require(parts.count == 1)
+
+    return parts[0]
+}
+
+// The parts of the work in `gmn`, read by the Guido importer.
+internal func guidoParts(_ gmn: String,
+                         options: ImportOptions = .default) throws -> [Part<BeatTime, Pitch>] {
+    let work = try Guido.Importer().convert(Guido.Parser().parse(Data(gmn.utf8)), options: options)
+
+    return try #require(standardBeatParts(of: work))
+}
+
+// The one part of the work in `gmn`, requiring there be just one.
+internal func onlyGuidoPart(_ gmn: String) throws -> Part<BeatTime, Pitch> {
+    let parts = try guidoParts(gmn)
+
+    try #require(parts.count == 1)
+
+    return parts[0]
+}
+
+// The parts of `sequence`, read by the MIDI importer.
+internal func midiParts(_ sequence: SMFSequence,
+                        options: ImportOptions = .default) throws -> [Part<BeatTime, NoteNumber>] {
+    try #require(keyboardBeatParts(of: MIDI.Importer().convert(sequence, options: options)))
+}
+
+// A format 1 sequence of an empty conductor track, then `tracks`.
+internal func midiSequence(_ tracks: [SMFTrack]) -> SMFSequence {
+    SMFSequence(format: .format1,
+                division: .metrical(SMFTickRate(480)),
+                tracks: [SMFTrack(events: [.meta(.zero, .endOfTrack)])] + tracks)
+}
+
+// A track of one quarter note on `channel`, named `name` (unless empty), with the sustain
+// pedal down over it if `sustain`.
+internal func midiTrack(_ name: String,
+                        channel: UInt,
+                        key: UInt,
+                        sustain: Bool = false) -> SMFTrack {
+    let midiChannel = MIDIChannel(clamping: channel)
+    var events: [SMFEvent] = []
+
+    if let text = SMFText(stringValue: name), !name.isEmpty {
+        events.append(.meta(.zero, .sequenceTrackName(text)))
+    }
+
+    if sustain {
+        events.append(.midi(.zero, .controlChange(midiChannel, .sustain, MIDIData1Value(127))))
+    }
+
+    events.append(.midi(.zero, .noteOn(midiChannel, MIDIData1Value(clamping: key), MIDIData1Value(100))))
+    events.append(.midi(SMFEventTime(480), .noteOff(midiChannel, MIDIData1Value(clamping: key), MIDIData1Value(64))))
+
+    if sustain {
+        events.append(.midi(SMFEventTime(480), .controlChange(midiChannel, .sustain, MIDIData1Value(0))))
+    }
+
+    events.append(.meta(SMFEventTime(480), .endOfTrack))
+
+    return SMFTrack(events: events)
+}
+
+// The first `<attributes>` of the first measure of the first part of `score`.
+internal func musicXMLFirstAttributes(_ score: MusicXML.Score) -> MXLAttributes? {
+    score.parts.first?.measures.first?.items.lazy.compactMap { item -> MXLAttributes? in
+        guard case let .attributes(attributes) = item
+        else { return nil }
+
+        return attributes
+    }.first
+}
+
+// The parts of the first work in `musicXML`, read by the MusicXML importer.
+internal func musicXMLParts(_ musicXML: String,
+                            options: ImportOptions = .default) throws -> [Part<BeatTime, Pitch>] {
+    let works = try MusicXML.Importer().read(from: FileWrapper(regularFileWithContents: Data(musicXML.utf8)),
+                                             as: .musicXML,
+                                             options: options)
+    let work = try #require(works.first)
+
+    return try #require(standardBeatParts(of: work))
+}
+
+// The one part of the first work in `musicXML`, requiring there be just one.
+internal func onlyMusicXMLPart(_ musicXML: String,
+                               options: ImportOptions = .default) throws -> Part<BeatTime, Pitch> {
+    let parts = try musicXMLParts(musicXML, options: options)
+
+    try #require(parts.count == 1)
+
+    return parts[0]
+}
+
+// Two strands with no layout hints, one high and one low, on `instrument`.
+internal func unhintedPart(instrument: String) -> Part<BeatTime, Pitch> {
+    var upper = NoteTable<BeatTime, Pitch>()
+    var lower = NoteTable<BeatTime, Pitch>()
+    var instrumentTable = InstrumentTable<BeatTime>()
+
+    upper.insert(attack: .zero, duration: dur(1), pitch: .e5)
+    lower.insert(attack: .zero, duration: dur(1), pitch: .c3)
+    instrumentTable.insert(time: .zero, instrument: Instrument(instrument))
+
+    return Part(name: "P",
+                strands: [Strand(noteTable: upper), Strand(noteTable: lower)],
+                instrumentTable: instrumentTable)
+}
+
+// A standard-beat work of `part` alone, in 4/4.
+internal func fourFourWork(_ part: Part<BeatTime, Pitch>) -> Work {
+    var meterTable = MeterTable()
+
+    _ = try? meterTable.insert(beatTime: .zero, meter: Meter(plain: "4/4").require())
+
+    return Work(name: "Strands", content: .standardBeat([part], TempoMap(), meterTable, KeyTable()))
+}
+
+// The channel `message` is on, or 0 if it is not a control change or a note message.
+internal func channelNumber(_ message: MIDIChannelMessage) -> UInt {
+    switch message {
+    case let .controlChange(channel, _, _),
+         let .noteOff(channel, _, _),
+         let .noteOn(channel, _, _):
+        channel.uintValue
+
+    default:
+        0
+    }
+}
+
+// The expression (CC 11 MSB) values `performance` sends on `channel`, in order.
+internal func channelExpressionValues(_ performance: WorkPerformance,
+                                      on channel: UInt) -> [UInt] {
+    performance.events.compactMap { event in
+        guard case let .controlChange(eventChannel, .expressionControllerMSB, value) = event.message,
+              eventChannel.uintValue == channel
+        else { return nil }
+
+        return value.uintValue
+    }
+}
+
+// The channel of each note-on `performance` sends, in order.
+internal func noteOnChannels(_ performance: WorkPerformance) -> [UInt] {
+    performance.events.compactMap { event in
+        guard case let .noteOn(channel, _, _) = event.message
+        else { return nil }
+
+        return channel.uintValue
+    }
+}
+
+// A wall-time note table of `notes`, each as (attack, duration) in seconds and a key.
+internal func wallNotes(_ notes: [(Double, Double, UInt)]) -> NoteTable<WallTime, NoteNumber> {
+    var noteTable = NoteTable<WallTime, NoteNumber>()
+
+    for (attack, duration, key) in notes {
+        noteTable.insert(attack: makeWallTime(attack),
+                         duration: makeWallDuration(duration),
+                         pitch: makeNoteNumber(key))
+    }
+
+    return noteTable
+}
+
+// A wall-time strand named `name` of `notes` (see `wallNotes(_:)`), with its own instrument
+// table on `instrument`.
+internal func wallStrand(_ name: String,
+                         _ notes: [(Double, Double, UInt)],
+                         instrument: Instrument) -> Strand<WallTime, NoteNumber> {
+    var instrumentTable = InstrumentTable<WallTime>()
+
+    instrumentTable.insert(time: .zero, instrument: instrument)
+
+    return Strand(name: name, noteTable: wallNotes(notes), instrumentTable: instrumentTable)
+}
+
+// A part at f on the vanilla instrument: its upper strand has a note at 0 and follows the
+// part; its lower strand has a note at a quarter, with its own dynamic map at p and its own
+// instrument table on a violin.
+internal func ownStrandBeatPart() -> Part<BeatTime, NoteNumber> {
+    var upper = NoteTable<BeatTime, NoteNumber>()
+    var lower = NoteTable<BeatTime, NoteNumber>()
+    var partDynamics = DynamicMap<BeatTime>()
+    var ownDynamics = DynamicMap<BeatTime>()
+    var ownInstruments = InstrumentTable<BeatTime>()
+
+    upper.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(72))
+    lower.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: NoteNumber(48))
+    partDynamics.insert(time: .zero, dynamic: .f)
+    ownDynamics.insert(time: .zero, dynamic: .p)
+    ownInstruments.insert(time: .zero, instrument: Instrument("Violin"))
+
+    return Part(name: "Piano",
+                strands: [Strand(noteTable: upper),
+                          Strand(noteTable: lower, instrumentTable: ownInstruments, dynamicMap: ownDynamics)],
+                dynamicMap: partDynamics)
+}
+
+// The wall-time counterpart of `ownStrandBeatPart()`, its lower strand's note at 1 second.
+internal func ownStrandWallPart() -> Part<WallTime, NoteNumber> {
+    var upper = NoteTable<WallTime, NoteNumber>()
+    var lower = NoteTable<WallTime, NoteNumber>()
+    var partDynamics = DynamicMap<WallTime>()
+    var ownDynamics = DynamicMap<WallTime>()
+    var ownInstruments = InstrumentTable<WallTime>()
+
+    upper.insert(attack: .zero, duration: makeWallDuration(0.5), pitch: makeNoteNumber(72))
+    lower.insert(attack: makeWallTime(1), duration: makeWallDuration(0.5), pitch: makeNoteNumber(48))
+    partDynamics.insert(time: .zero, dynamic: .f)
+    ownDynamics.insert(time: .zero, dynamic: .p)
+    ownInstruments.insert(time: .zero, instrument: Instrument("Violin"))
+
+    return Part(name: "Piano",
+                strands: [Strand(noteTable: upper),
+                          Strand(noteTable: lower, instrumentTable: ownInstruments, dynamicMap: ownDynamics)],
+                dynamicMap: partDynamics)
+}
+
+// A note table of `pitches` as quarter notes, one after another from 0, each with `extras`.
+internal func quarterNotes(_ pitches: [Pitch],
+                           extras: Extras? = nil) -> NoteTable<BeatTime, Pitch> {
+    var noteTable = NoteTable<BeatTime, Pitch>()
+
+    for (index, pitch) in pitches.enumerated() {
+        noteTable.insert(attack: beat(index, 4), duration: dur(1, 4), pitch: pitch, extras: extras)
+    }
+
+    return noteTable
+}
+
+// An `exportStaff` extra of `staff`, and an `exportClef` extra of `clef` if given.
+internal func staffExtras(_ staff: Int,
+                          clef: String? = nil) -> Extras {
+    Extras(elements: [Extra(name: Extra.exportStaff.name, values: [.int(staff)])]
+        + (clef.map { [Extra(name: Extra.exportClef.name, values: [.string($0)])] } ?? []))
+}
+
+// A keyboard-pitch note table of one quarter note on `key`, at 0.
+internal func keyboardQuarter(_ key: UInt) -> NoteTable<BeatTime, NoteNumber> {
+    var noteTable = NoteTable<BeatTime, NoteNumber>()
+
+    noteTable.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(key))
+
+    return noteTable
+}
+
+// A beat-time instrument table of a violin, from 0.
+internal func violinTable() -> InstrumentTable<BeatTime> {
+    var instrumentTable = InstrumentTable<BeatTime>()
+
+    instrumentTable.insert(time: .zero, instrument: Instrument("Violin"))
+
+    return instrumentTable
+}
+
+// A beat-time dynamic map of `dynamic`, from 0.
+internal func dynamicMap(_ dynamic: Dynamic) -> DynamicMap<BeatTime> {
+    var map = DynamicMap<BeatTime>()
+
+    map.insert(time: .zero, dynamic: dynamic)
+
+    return map
 }
 
 // swiftlint:enable file_length

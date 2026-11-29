@@ -126,6 +126,39 @@ internal func convertToDynamic(_ sound: MXLSound) -> Dynamic? {
     _convertToDynamic(percent: sound.dynamics)
 }
 
+// The `exportClef` name of a `<clef>`, or `nil` for one it has no name for
+// (a soprano or baritone C clef, say, or tablature).
+internal func convertToExportClef(_ clef: MXLClef.Content) -> String? {
+    let line = clef.line?.intValue
+    let octave = clef.octaveChange?.intValue ?? 0
+
+    switch (clef.sign, line, octave) {
+    case (.c, 3, 0):
+        return "alto"
+
+    case (.c, 4, 0):
+        return "tenor"
+
+    case (.f, 4, 0),
+         (.f, nil, 0):
+        return "bass"
+
+    case (.g, 2, -1),
+         (.g, nil, -1):
+        return "treble8vb"
+
+    case (.g, 2, 0),
+         (.g, nil, 0):
+        return "treble"
+
+    case (.percussion, _, _):
+        return "percussion"
+
+    default:
+        return nil
+    }
+}
+
 // A part's own first `<score-instrument>` name wins — the same "first/
 // default instrument only" reading `determinePartName` already gives a
 // multi-instrument part elsewhere — falling back to its first `<midi-
@@ -137,12 +170,18 @@ internal func convertToDynamic(_ sound: MXLSound) -> Dynamic? {
 // Change), which is the more descriptive of the two whenever both are
 // present. `nil` when none of a name, an unpitched note, or a program is
 // present, leaving the part's `InstrumentTable` empty.
-internal func convertToInstrument(_ scorePart: MusicXML.ScorePart) -> Instrument? {
-    if let name = scorePart.instrument.first?.name.nilIfEmpty {
+// `instrumentID` picks a `<score-instrument>` and its `<midi-instrument>`
+// by id; `nil` (or an id the part doesn't declare) takes the first.
+internal func convertToInstrument(_ scorePart: MusicXML.ScorePart,
+                                  instrumentID: String? = nil) -> Instrument? {
+    let scoreInstrument = instrumentID.flatMap { id in scorePart.instrument.first { $0.id == id } } ?? scorePart.instrument.first
+
+    if let name = scoreInstrument?.name.nilIfEmpty {
         return Instrument(stringValue: name)
     }
 
-    let midiInstrument = scorePart.group2.lazy.compactMap(\.midiInstrument).first
+    let midiInstruments = scorePart.group2.compactMap(\.midiInstrument)
+    let midiInstrument = instrumentID.flatMap { id in midiInstruments.first { $0.id == id } } ?? midiInstruments.first
 
     if let unpitched = midiInstrument?.midiUnpitched {
         return Instrument(stringValue: generalMIDIPercussionName(note: Int(unpitched.uintValue) - 1))
@@ -152,6 +191,32 @@ internal func convertToInstrument(_ scorePart: MusicXML.ScorePart) -> Instrument
     else { return nil }
 
     return Instrument(stringValue: GM1Instrument(program: program).name)
+}
+
+// The `<clef>` for an `exportClef` name, or `nil` for a name it doesn't know.
+internal func convertToMusicXMLClef(_ name: String) -> MXLClef.Content? {
+    switch name {
+    case "alto":
+        MXLClef.Content(sign: .c, line: MXLStaffLinePosition(intValue: 3))
+
+    case "bass":
+        MXLClef.Content(sign: .f, line: MXLStaffLinePosition(intValue: 4))
+
+    case "percussion":
+        MXLClef.Content(sign: .percussion)
+
+    case "tenor":
+        MXLClef.Content(sign: .c, line: MXLStaffLinePosition(intValue: 4))
+
+    case "treble":
+        MXLClef.Content(sign: .g, line: MXLStaffLinePosition(intValue: 2))
+
+    case "treble8vb":
+        MXLClef.Content(sign: .g, line: MXLStaffLinePosition(intValue: 2), octaveChange: MXLOctaveChange(intValue: -1))
+
+    default:
+        nil
+    }
 }
 
 // A `BeatDuration` (in whole notes) expressed in the work's own
@@ -533,16 +598,29 @@ internal func extractWedge(_ direction: MXLDirection) -> MXLWedge? {
 // later measure's hold the key signature that starts there, if any, and the
 // time signature, if its meter is written (see `exportBars(_:through:)`);
 // it has none if neither is.
+//
+// The first measure also declares the part's staves, braced, when it has
+// more than one, and each staff's clef (by `exportClef` name; see
+// `ExportLayout`), numbered when there are several.
 internal func makeMusicXMLMeasureAttributes(_ bar: ExportBar,
                                             isFirst: Bool,
                                             divisions: Int,
-                                            key: MXLKey?) -> MXLAttributes? {
+                                            key: MXLKey?,
+                                            clefs: [String] = []) -> MXLAttributes? {
     guard isFirst || bar.isMeterWritten || key != nil
     else { return nil }
+
+    let staffCount = clefs.count
+    let mxlClefs = isFirst ? clefs.enumerated().compactMap { index, name in
+        convertToMusicXMLClef(name).map { MXLClef(content: $0, number: staffCount > 1 ? MXLStaffNumber(uintValue: UInt(index + 1)) : nil) }
+    } : []
 
     return MXLAttributes(divisions: isFirst ? MXLPositiveDivisions(intValue: divisions).require() : nil,
                          key: key.map { [$0] } ?? [],
                          time: isFirst || bar.isMeterWritten ? [convertToMusicXMLTime(bar.meter, bar.extras)] : [],
+                         staves: isFirst && staffCount > 1 ? staffCount : nil,
+                         partSymbol: isFirst && staffCount > 1 ? MXLPartSymbol(value: .brace) : nil,
+                         clef: mxlClefs,
                          content: .transpose([]))
 }
 

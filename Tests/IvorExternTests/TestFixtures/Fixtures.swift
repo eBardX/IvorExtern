@@ -62,6 +62,27 @@ extension Fixtures {
         </score-partwise>
         """
 
+    // A piano tune of two voices braced as one part: `RH` (treble, named "Piano") over `LH`
+    // (bass), a bar of two quarters each.
+    static let pianoABC = """
+        X:1
+        T:Piano
+        %%score {RH | LH}
+        M:4/4
+        L:1/4
+        V:RH clef=treble name="Piano"
+        V:LH clef=bass
+        K:C
+        [V:RH] C D|
+        [V:LH] C, D,|
+        """
+
+    // A piano of two sequences on two staves (treble, bass) under a `curlyBrace` accolade.
+    static let pianoGuido = """
+        { [ \\instrument<"Piano"> \\accolade<id=1, range="1-2", type="curlyBrace"> \\staff<1> \\clef<"g2"> c2 d2 ],
+          [ \\staff<2> \\clef<"f4"> c0 d0 ] }
+        """
+
     // MARK: Internal Type Methods
 
     // One channel-1 track, 480 ticks per beat, with a note held from 0 to 2

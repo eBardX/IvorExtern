@@ -65,7 +65,7 @@ extension MusicXMLExporterOrnamentWriterTests {
         let work = try readMusicXMLDocument([musicXMLNoteItem("C", 4), grace, musicXMLNoteItem("E", 4)])
         let text = try writeMusicXML(work)
         let again = try readMusicXMLText(text)
-        let notes = try #require(standardBeatParts(of: again)?.first).noteTable
+        let notes = try #require(standardBeatParts(of: again)?.first).mergedNoteTable
 
         #expect(text.components(separatedBy: "<slur ").count == 3)
         #expect(notes.map { $0.ornamentation?.graceAfter?.pitches } == [[.d4], nil])
@@ -80,7 +80,7 @@ extension MusicXMLExporterOrnamentWriterTests {
         var part = Part<BeatTime, Pitch>(name: "P")
         let trill = try #require(BeatNotes.Ornament(sign: .trill, partner: .step(.above, written: nil)))
 
-        try part.noteTable.insert(attack: beat(1, 2), duration: dur(1, 1), pitch: .c4, ornamentation: .init(ornament: trill))
+        try part.strandNoteTable.insert(attack: beat(1, 2), duration: dur(1, 1), pitch: .c4, ornamentation: .init(ornament: trill))
 
         let work = try Work(name: "Metered",
                             content: .standardBeat([part], TempoMap(), meterTable([(.zero, "4/4")]), KeyTable()))
@@ -114,8 +114,8 @@ extension MusicXMLExporterOrnamentWriterTests {
                                                     partner: .step(.above, written: nil),
                                                     execution: .init(partnerRule: .diatonic, rate: .perSecond(rate))))
 
-        try part.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: .init(ornament: trill))
-        part.noteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .d4)
+        try part.strandNoteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: .init(ornament: trill))
+        part.strandNoteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .d4)
         part.markTable.insert(time: beat(1, 4), mark: .caesura(nil))
 
         let work = standardBeatWork(parts: [part])
@@ -125,20 +125,25 @@ extension MusicXMLExporterOrnamentWriterTests {
     }
 
     @Test
-    func warnings_splitRollAndUnsignedOrnament() throws {
-        var upper = Part<BeatTime, Pitch>(name: "Upper")
-        var lower = Part<BeatTime, Pitch>(name: "Lower")
+    func warnings_unsignedOrnament_rollsAreNeverSplit() throws {
+        var upper = BeatNotes()
+        var lower = BeatNotes()
         let roll = BeatNotes.Ornamentation(arpeggio: BeatNotes.Arpeggio(group: 1))
         let lowerTrill = try #require(BeatNotes.Ornament(partner: .step(.below, written: nil)))
 
-        try upper.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c5, ornamentation: roll)
-        try lower.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: roll)
-        try lower.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .e4, ornamentation: roll)
-        try lower.noteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .g4, ornamentation: .init(ornament: lowerTrill))
+        try upper.insert(attack: 0, duration: dur(1, 4), pitch: .c5, ornamentation: roll)
+        try lower.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: roll)
+        try lower.insert(attack: 0, duration: dur(1, 4), pitch: .e4, ornamentation: roll)
+        try lower.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .g4, ornamentation: .init(ornament: lowerTrill))
 
-        let warnings = try musicXMLExportWarnings(standardBeatWork(parts: [upper, lower]))
+        //
+        // Two parts each with a group 1 roll are two rolls, and one part's roll across its
+        // strands is written whole across its voices: MusicXML splits neither.
+        //
+        let parts = [Part(name: "Upper", noteTable: upper), Part(name: "Lower", noteTable: lower)]
+        let hands = Part(name: "Hands", strands: [Strand(noteTable: upper), Strand(noteTable: lower)])
 
-        #expect(warnings == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0),
-                             ExternWarning(kind: .splitArpeggio, count: 1, workIndex: 0)])
+        #expect(try musicXMLExportWarnings(standardBeatWork(parts: parts)) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0)])
+        #expect(try musicXMLExportWarnings(standardBeatWork(parts: [hands])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0)])
     }
 }

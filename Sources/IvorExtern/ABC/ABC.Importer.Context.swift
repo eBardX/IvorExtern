@@ -59,6 +59,13 @@ internal import XestiTools
 // event is pending. `nextArpeggioGroup` numbers each rolled chord, across
 // every voice of the tune (resolution 13 of the grace-notes plan).
 //
+// `&` overlays write further voices into a bar: `barStart` is where the
+// current bar began, `overlayIndex` which of the bar's voices is being read
+// (0 for the voice itself), `overlayMainEnd` where the voice's own notes
+// for the bar ended, and `overlays` each overlay voice's notes and held
+// ties (with the voice's own, while an overlay is read). An overlay voice
+// becomes a voice of its own on its voice's staff (see `overlayNoteTables`).
+//
 // `keyEvents` holds each `K:` field (header or inline) as it's met, with
 // the key `convertToKey(_:)` gives it — what `makeKeyTable(_:)` builds the
 // work's key table from. A key it can't represent is left out.
@@ -79,6 +86,7 @@ extension ABC.Importer {
         internal var activeClef: ABCClef?
         internal var barAccidentals: [ABCPitch.Letter: ABCPitch.Accidental] = [:]
         internal var barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)] = []
+        internal var barStart: BeatTime = .zero
         internal var currentBeatTime: BeatTime = .zero
         internal var dynamicEvents: [DynamicEvent] = []
         internal var hasExplicitUnitNoteLength = false
@@ -92,6 +100,9 @@ extension ABC.Importer {
         internal var meter: ABCTimeSignature?
         internal var nextArpeggioGroup: UInt = 1
         internal var noteTable: NoteTable<BeatTime, Pitch> = NoteTable()
+        internal var overlayIndex = 0
+        internal var overlayMainEnd: BeatTime?
+        internal var overlays: [Int: (noteTable: NoteTable<BeatTime, Pitch>, heldTies: HeldTies, tieArmed: Bool)] = [:]
         internal var pendingBrokenRhythmRight: (numerator: UInt, denominator: UInt)?
         internal var pendingCrescendo: (beatTime: BeatTime, dynamic: Dynamic)?
         internal var pendingDiminuendo: (beatTime: BeatTime, dynamic: Dynamic)?
@@ -112,10 +123,30 @@ extension ABC.Importer {
 
 extension ABC.Importer.Context {
 
+    // MARK: Internal Instance Properties
+
+    // The notes of each `&` overlay voice, in order, once the walk is done.
+    internal var overlayNoteTables: [NoteTable<BeatTime, Pitch>] {
+        overlays.keys.filter { $0 > 0 }.sorted().compactMap { overlays[$0]?.noteTable }
+    }
+
     // MARK: Internal Instance Methods
 
     internal mutating func advance(_ duration: BeatDuration) {
         currentBeatTime += duration
+    }
+
+    // Switches the notes being read to overlay `index` (0 for the voice's
+    // own), keeping each one's notes and held ties apart.
+    internal mutating func switchOverlay(to index: Int) {
+        overlays[overlayIndex] = (noteTable, heldTies, tieArmed)
+
+        let next = overlays[index] ?? (NoteTable(), HeldTies(), false)
+
+        noteTable = next.noteTable
+        heldTies = next.heldTies
+        tieArmed = next.tieArmed
+        overlayIndex = index
     }
 
     // MARK: Private Type Properties

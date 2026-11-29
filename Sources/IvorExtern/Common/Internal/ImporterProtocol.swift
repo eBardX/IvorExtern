@@ -7,6 +7,7 @@ internal protocol ImporterProtocol: Sendable {
 
     // MARK: Internal Instance Properties
 
+    var optionDefaults: [ImportOptions.Key: Bool] { get }
     var readableFileFormats: [FileFormat] { get }
     var supportedOptions: Set<ImportOptions.Key> { get }
 
@@ -14,5 +15,18 @@ internal protocol ImporterProtocol: Sendable {
 
     func read(from file: FileWrapper,
               as fileFormat: FileFormat,
+              options: ImportOptions,
               warnings: WarningCollector) throws -> [Work]
+}
+
+// MARK: -
+
+extension ImporterProtocol {
+
+    // MARK: Internal Instance Properties
+
+    // The on-or-off options that are on unless asked otherwise (see `ImportOptions.isOn`).
+    internal var optionDefaults: [ImportOptions.Key: Bool] {
+        [:]
+    }
 }

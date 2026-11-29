@@ -107,6 +107,27 @@ extension ImportFileFormatTests {
     }
 
     @Test
+    func read_emptyStaff_isKept_unlessDropEmptyStavesAndVoices() throws {
+        let musicXML = Fixtures.musicXMLScore(scoreParts: "<score-part id=\"P1\"><part-name>Piano</part-name></score-part>",
+                                              parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions><staves>2</staves></attributes>\
+            <note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><voice>1</voice><type>whole</type><staff>1</staff></note>\
+            <backup><duration>4</duration></backup>\
+            <note><rest/><duration>4</duration><voice>5</voice><type>whole</type><staff>2</staff></note></measure></part>
+            """)
+        let format = try #require(ImportFileFormat.importFileFormat(for: "musicxml"))
+        let file = FileWrapper(regularFileWithContents: Data(musicXML.utf8))
+        let keptWork = try #require(format.read(from: file).works.first)
+        let droppedWork = try #require(format.read(from: file, options: ImportOptions(dropEmptyStavesAndVoices: true)).works.first)
+        let kept = try #require(standardBeatParts(of: keptWork))
+        let dropped = try #require(standardBeatParts(of: droppedWork))
+
+        #expect(kept.first?.strands.count == 2)
+        #expect(kept.first?.strands[1].noteTable.isEmpty == true)
+        #expect(dropped.first?.strands.count == 1)
+    }
+
+    @Test
     func read_invalidFile_throwsReadFailure() throws {
         let fmt = try #require(ImportFileFormat.importFileFormat(for: "midi"))
         let file = FileWrapper(regularFileWithContents: Data("not a MIDI file".utf8))
@@ -158,11 +179,43 @@ extension ImportFileFormatTests {
     }
 
     @Test
+    func supportedOptions_abcAndGuido_joinBracedPartsByDefault() throws {
+        for tag in ["abc", "gmn"] {
+            let fmt = try #require(ImportFileFormat.importFileFormat(for: tag))
+
+            #expect(fmt.supportedOptions == [.dropEmptyStavesAndVoices, .joinBracedParts, .pedalSimplification, .strandsFromVoices])
+            #expect(fmt.defaultValue(for: .joinBracedParts) == true)
+            #expect(fmt.defaultValue(for: .strandsFromVoices) == false)
+        }
+    }
+
+    @Test
+    func supportedOptions_midi_joinTracksSharingChannelByDefault() throws {
+        let fmt = try #require(ImportFileFormat.importFileFormat(for: "midi"))
+
+        #expect(fmt.supportedOptions == [.dropEmptyStavesAndVoices, .joinTracksSharingChannel, .pedalSimplification])
+        #expect(fmt.defaultValue(for: .joinTracksSharingChannel) == true)
+        #expect(fmt.defaultValue(for: .joinBracedParts) == nil)
+    }
+
+    @Test
+    func supportedOptions_musicXML_strandOptions_defaultOff() throws {
+        let fmt = try #require(ImportFileFormat.importFileFormat(for: "musicxml"))
+
+        #expect(fmt.supportedOptions == [.dropEmptyStavesAndVoices, .joinBracedParts, .pedalSimplification, .strandsFromVoices])
+        #expect(fmt.defaultValue(for: .strandsFromVoices) == false)
+        #expect(fmt.defaultValue(for: .joinBracedParts) == false)
+        #expect(fmt.defaultValue(for: .dropEmptyStavesAndVoices) == false)
+        #expect(fmt.defaultValue(for: .joinTracksSharingChannel) == nil)
+        #expect(fmt.defaultValue(for: .pedalSimplification) == nil)
+    }
+
+    @Test
     func supportedOptions_pedalSimplification() throws {
         for tag in ["abc", "gmn", "midi", "musicxml"] {
             let fmt = try #require(ImportFileFormat.importFileFormat(for: tag))
 
-            #expect(fmt.supportedOptions == [.pedalSimplification])
+            #expect(fmt.supportedOptions.contains(.pedalSimplification))
         }
     }
 

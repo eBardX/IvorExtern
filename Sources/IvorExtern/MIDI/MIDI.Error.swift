@@ -25,7 +25,7 @@ extension MIDI {
         case multipleWorksNotSupported
         case noWorksToExport
         case parseFailure((any EnhancedError)?)
-        case tooManyParts(Int)
+        case tooManyChannels([String])
         case unexpectedNoteOff(channel: Channel, key: NoteNumber, time: EventTime)
         case unpairedNoteOn(channel: Channel, key: NoteNumber, time: EventTime)
         case unsupportedFileFormat(String)
@@ -97,8 +97,8 @@ extension MIDI.Error: EnhancedError {
         case .parseFailure:
             "Unable to parse SMF sequence"
 
-        case let .tooManyParts(count):
-            "Too many parts to export: \(count) (MIDI supports a maximum of 16 channels)"
+        case let .tooManyChannels(users):
+            "Too many channels to export: \(users.count) needed, by \(users.joined(separator: ", ")) (MIDI supports a maximum of 16)"
 
         case let .unexpectedNoteOff(channel, key, time):
             "Unexpected note-off on channel \(channel.uintValue) for key \(key.uintValue) at time \(time.uintValue) with no matching note-on"

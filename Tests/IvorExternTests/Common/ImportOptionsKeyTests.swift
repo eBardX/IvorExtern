@@ -11,7 +11,11 @@ struct ImportOptionsKeyTests {
 extension ImportOptionsKeyTests {
     @Test
     func allCases() {
-        #expect(ImportOptions.Key.allCases == [.pedalSimplification])
+        #expect(ImportOptions.Key.allCases == [.dropEmptyStavesAndVoices,
+                                               .joinBracedParts,
+                                               .joinTracksSharingChannel,
+                                               .pedalSimplification,
+                                               .strandsFromVoices])
     }
 
     @Test

@@ -18,8 +18,10 @@ internal import XestiTools
 // furthest position any voice reached during the current measure visit.
 //
 // `noteTables`/`pendingTies`/`voiceIDs` are keyed by the MusicXML `<voice>`
-// identifier (`nil` for a part's implicit, undeclared voice) — one Ivor `Part`
-// results per key, in first-appearance order. A tied note is not inserted
+// identifier (`nil` for a part's implicit, undeclared voice), in
+// first-appearance order; the importer makes them into the part's strands
+// (see `MusicXML.Importer._convert(_:groupName:strandsFromVoices:warnings:)`).
+// A tied note is not inserted
 // immediately: its entry in `pendingTies` accumulates duration until a
 // matching (by sounding pitch) tie-stop note closes it, or the voice ends,
 // mirroring the walker shape used by every other format's importer.
@@ -47,8 +49,17 @@ internal import XestiTools
 // `convertToKey(_:)` gives it — what `makeKeyTable(_:)` builds the work's
 // key table from. A key it can't represent is left out.
 //
-// `lastDirectionDynamic` is the dynamic level in effect as of the most
-// recently recorded `directionDynamicEvents` entry, used as a wedge's
+// `staffCount` is the most `<staves>` any `<attributes>` declared (1 if
+// none did), and `clefs` the first `<clef>` of each staff (by its `number`,
+// 1 if absent): what the importer lays the part's strands out by.
+// `voiceStaffCounts` counts, for each voice, its notes and rests on each
+// staff, so that a voice can be given the staff most of its notes are on
+// (its home staff); `voiceInstrumentCounts` counts the `<instrument>` each
+// of its notes names.
+//
+// `lastDirectionDynamics` is the dynamic level in effect, per `<staff>`
+// (`nil` for directions with none), as of the most recently recorded
+// `directionDynamicEvents` entry, used as a wedge's
 // implicit starting level and as the level a wedge shifts one step from
 // when it has no explicit target dynamic written after it — `<wedge>`
 // carries only a crescendo/diminuendo direction, not a level.
@@ -79,12 +90,13 @@ extension MusicXML.Importer {
         internal var activeDivisions: Int?
         internal var arpeggioGroups: [BeatTime: [UInt: ArpeggioGroup]] = [:]
         internal var barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)] = []
+        internal var clefs: [UInt: MXLClef.Content] = [:]
         internal var cursor: MusicXML.Duration = .zero
         internal var directionDynamicEvents: [DynamicEvent] = []
         internal var graceRuns: [String?: GraceRun] = [:]
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastChords: [String?: (duration: BeatDuration, tones: [ToneRef])] = [:]
-        internal var lastDirectionDynamic: Dynamic = .mp
+        internal var lastDirectionDynamics: [UInt?: Dynamic] = [:]
         internal var lastDuration: MusicXML.Duration = .zero
         internal var lastEvents: [String?: (attack: BeatTime, duration: BeatDuration)] = [:]
         internal var markTables: [String?: PartMarkTable<BeatTime>] = [:]
@@ -99,11 +111,14 @@ extension MusicXML.Importer {
         internal var pedalEvents: [(beatTime: BeatTime, pedal: Pedal, level: Pedal.Level)] = []
         internal var pendingTies: [String?: [IvorTuning.Pitch: PendingTie]] = [:]
         internal var pendingTremolos: [String?: PendingTremolo] = [:]
-        internal var pendingWedges: [MXLNumberLevel?: (beatTime: BeatTime, dynamic: Dynamic, kind: MXLWedge.Kind)] = [:]
+        internal var pendingWedges: [MXLNumberLevel?: MusicXML.Importer.PendingWedge] = [:]
+        internal var staffCount = 1
         internal var tempoEvents: [(beatTime: BeatTime, tempo: Tempo)] = []
         internal var times: [UInt?: MXLTime] = [:]
         internal var transposes: [UInt?: MXLTranspose] = [:]
         internal var voiceIDs: [String?] = []
+        internal var voiceInstrumentCounts: [String?: [String: Int]] = [:]
+        internal var voiceStaffCounts: [String?: [UInt: Int]] = [:]
         internal var warningCounts: [ExternWarning.Kind: Int] = [:]
         internal var wavyLines: [String?: [UInt: NoteTable<BeatTime, IvorTuning.Pitch>.Ornament]] = [:]
     }
@@ -128,6 +143,12 @@ extension MusicXML.Importer.Context {
         if measureAdvance < cursor {
             measureAdvance = cursor
         }
+    }
+
+    // The level in effect on `staff` as of the last dynamic recorded there,
+    // or else as of the last one without a staff.
+    internal func lastDirectionDynamic(on staff: UInt?) -> Dynamic {
+        lastDirectionDynamics[staff] ?? lastDirectionDynamics[nil] ?? .mp
     }
 
     // Registers `id` as a voice this part carries, in first-appearance order,
@@ -234,6 +255,17 @@ extension MusicXML.Importer.Context {
         }
 
         return pedals
+    }
+
+    // Counts a sounding note or rest of `voiceID` toward its home staff, and
+    // the instrument it names, if any.
+    internal mutating func recordPlacement(of note: MXLNote,
+                                           voiceID: String?) {
+        voiceStaffCounts[voiceID, default: [:]][note.staff?.uintValue ?? 1, default: 0] += 1
+
+        if let instrumentID = note.instrument.first?.id {
+            voiceInstrumentCounts[voiceID, default: [:]][instrumentID, default: 0] += 1
+        }
     }
 
     internal mutating func report(_ kind: ExternWarning.Kind) {

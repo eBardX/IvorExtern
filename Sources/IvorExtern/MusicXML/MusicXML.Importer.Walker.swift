@@ -116,7 +116,10 @@ extension MusicXML.Importer.Walker {
                                       directionDynamicEvents: context.directionDynamicEvents,
                                       keyEvents: context.keyEvents,
                                       panEvents: context.panEvents,
-                                      part: MusicXML.Part(part: scorePart, voices: Self._voices(from: context)),
+                                      part: MusicXML.Part(part: scorePart,
+                                                          voices: Self._voices(from: context),
+                                                          staffCount: context.staffCount,
+                                                          clefs: context.clefs),
                                       pedalEvents: context.pedalEvents,
                                       tempoEvents: context.tempoEvents,
                                       warningCounts: context.warningCounts))
@@ -145,6 +148,18 @@ extension MusicXML.Importer.Walker {
         }
 
         context.recordKeys(attributes.key)
+
+        if let staves = attributes.staves {
+            context.staffCount = max(context.staffCount, staves)
+        }
+
+        for clef in attributes.clef {
+            let staff = clef.number?.uintValue ?? 1
+
+            if context.clefs[staff] == nil {
+                context.clefs[staff] = clef.content
+            }
+        }
 
         if case let .transpose(transposes) = attributes.content {
             for transpose in transposes {
@@ -194,6 +209,7 @@ extension MusicXML.Importer.Walker {
     // is silently skipped: there is no span left to glide across.
     private static func _handleWedge(_ wedge: MXLWedge,
                                      at beatTime: BeatTime,
+                                     staff: UInt?,
                                      _ context: inout MusicXML.Importer.Context) {
         switch wedge.kind {
         case .continue:
@@ -201,9 +217,10 @@ extension MusicXML.Importer.Walker {
 
         case .crescendo,
              .diminuendo:
-            context.pendingWedges[wedge.number] = (beatTime: beatTime,
-                                                   dynamic: context.lastDirectionDynamic,
-                                                   kind: wedge.kind)
+            context.pendingWedges[wedge.number] = MusicXML.Importer.PendingWedge(beatTime: beatTime,
+                                                                                 dynamic: context.lastDirectionDynamic(on: staff),
+                                                                                 kind: wedge.kind,
+                                                                                 staff: staff)
 
         case .stop:
             guard let pending = context.pendingWedges.removeValue(forKey: wedge.number),
@@ -214,13 +231,21 @@ extension MusicXML.Importer.Walker {
 
             context.directionDynamicEvents.append(MusicXML.Importer.Context.DynamicEvent(beatTime: pending.beatTime,
                                                                                          dynamic: pending.dynamic,
-                                                                                         kind: .rampBoundary))
+                                                                                         kind: .rampBoundary,
+                                                                                         staff: pending.staff))
             context.directionDynamicEvents.append(MusicXML.Importer.Context.DynamicEvent(beatTime: beatTime,
                                                                                          dynamic: endDynamic,
-                                                                                         kind: .rampBoundary))
+                                                                                         kind: .rampBoundary,
+                                                                                         staff: pending.staff))
 
-            context.lastDirectionDynamic = endDynamic
+            context.lastDirectionDynamics[pending.staff] = endDynamic
         }
+    }
+
+    // The staff most of a voice's notes and rests are on, the lowest on a
+    // tie, or the first for a voice with none.
+    private static func _homeStaff(_ counts: [UInt: Int]) -> UInt {
+        counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? 1
     }
 
     private static func _ornamentExtra(_ content: MXLOrnaments.Content) -> Extra? {
@@ -242,13 +267,15 @@ extension MusicXML.Importer.Walker {
     private static func _recordDirectionDynamic(_ dynamic: Dynamic,
                                                 at beatTime: BeatTime,
                                                 mark: String? = nil,
+                                                staff: UInt? = nil,
                                                 _ context: inout MusicXML.Importer.Context) {
         context.directionDynamicEvents.append(MusicXML.Importer.Context.DynamicEvent(beatTime: beatTime,
                                                                                      dynamic: dynamic,
                                                                                      kind: .step,
-                                                                                     mark: mark))
+                                                                                     mark: mark,
+                                                                                     staff: staff))
 
-        context.lastDirectionDynamic = dynamic
+        context.lastDirectionDynamics[staff] = dynamic
     }
 
     // A chord tone's own `dynamics` is recorded exactly like its lead note's
@@ -349,7 +376,9 @@ extension MusicXML.Importer.Walker {
             MusicXML.Voice(id: id,
                            noteDynamicEvents: context.noteDynamicEvents[id] ?? [],
                            noteTable: context.noteTables[id] ?? NoteTable(),
-                           markTable: context.markTables[id] ?? PartMarkTable())
+                           markTable: context.markTables[id] ?? PartMarkTable(),
+                           homeStaff: Self._homeStaff(context.voiceStaffCounts[id] ?? [:]),
+                           instrumentCounts: context.voiceInstrumentCounts[id] ?? [:])
         }
     }
 
@@ -414,14 +443,16 @@ extension MusicXML.Importer.Walker {
             // like the note-level `dynamics` voices are preferred by
             // elsewhere — takes priority over this same direction's
             // visual-only `<dynamics>` mark.
+            let staff = direction.staff?.uintValue
+
             if let dynamic = direction.sound.flatMap(convertToDynamic) ?? convertToDynamic(direction) {
-                Self._recordDirectionDynamic(dynamic, at: beatTime, &context)
+                Self._recordDirectionDynamic(dynamic, at: beatTime, staff: staff, &context)
             } else if let mark = dynamicMarkText(direction) {
-                Self._recordDirectionDynamic(context.lastDirectionDynamic, at: beatTime, mark: mark, &context)
+                Self._recordDirectionDynamic(context.lastDirectionDynamic(on: staff), at: beatTime, mark: mark, staff: staff, &context)
             }
 
             if let wedge = extractWedge(direction) {
-                Self._handleWedge(wedge, at: beatTime, &context)
+                Self._handleWedge(wedge, at: beatTime, staff: staff, &context)
             }
 
             context.recordPedals(direction, at: beatTime)
@@ -505,6 +536,10 @@ extension MusicXML.Importer.Walker {
         }
 
         let voiceID = note.voice?.voice
+
+        if !isDropped {
+            context.recordPlacement(of: note, voiceID: voiceID)
+        }
 
         switch fullNote.content {
         case let .pitch(written):

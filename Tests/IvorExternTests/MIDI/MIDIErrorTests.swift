@@ -119,10 +119,10 @@ extension MIDIErrorTests {
     }
 
     @Test
-    func tooManyParts_message() {
-        let error = MIDI.Error.tooManyParts(17)
+    func tooManyChannels_message() {
+        let error = MIDI.Error.tooManyChannels(["Flute", "Organ (Great)", "Organ (Swell)"])
 
-        #expect(error.message == "Too many parts to export: 17 (MIDI supports a maximum of 16 channels)")
+        #expect(error.message == "Too many channels to export: 3 needed, by Flute, Organ (Great), Organ (Swell) (MIDI supports a maximum of 16)")
     }
 
     @Test

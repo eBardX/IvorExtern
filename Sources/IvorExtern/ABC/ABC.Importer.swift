@@ -22,9 +22,11 @@ extension ABC.Importer {
 
     // MARK: Internal Instance Methods
 
-    internal func convert(_ tunebook: ABC.Tunebook) throws(ABC.Error) -> [Work] {
+    internal func convert(_ tunebook: ABC.Tunebook,
+                          options: ImportOptions = .default,
+                          warnings: WarningCollector = WarningCollector()) throws(ABC.Error) -> [Work] {
         do {
-            return try Self._convert(tunebook)
+            return try Self._convert(tunebook, options: options, warnings: warnings)
         } catch let error as any EnhancedError {
             throw ABC.Error.convertFailure(error)
         } catch {
@@ -38,45 +40,113 @@ extension ABC.Importer {
                                         byVoice: [ABC.Voice.ID?: [ABCDirective]],
                                         header: [ABCDirective])
 
+    // MARK: Private Type Properties
+
+    // ABC's defaults for the on-or-off import options: a brace is the only
+    // sign of a keyboard, so braced voices join.
+    private static let optionDefaults: [ImportOptions.Key: Bool] = [.joinBracedParts: true]
+
     // MARK: Private Type Methods
 
+    // Each voice is read on its own, its `&` overlays as further voices on
+    // its staff, and the voices are then made into parts by the tune's first
+    // `%%score` (see `ABC.ScoreLayout` and `_groups`), each laid out by
+    // `joinedVoiceParts`. A voice alone on its staff, in a part of its own,
+    // is a part of one strand, as before.
     private static func _convert(_ tune: ABCTune,
                                  fileHeader: [ABCHeaderEntry],
-                                 version: ABCVersion?) throws(ABC.Error) -> Work {
+                                 version: ABCVersion?,
+                                 options: ImportOptions,
+                                 warnings: WarningCollector,
+                                 workIndex: Int) throws(ABC.Error) -> Work {
         let results = try Walker().walk(tune, fileHeader: fileHeader)
         let directives = _findMIDIDirectives(tune, fileHeader: fileHeader)
-        let parts = results.compactMap { result -> Part<BeatTime, Pitch>? in
+        var voices: [Part<BeatTime, Pitch>] = []
+        var clefs: [String?] = []
+        var identities: [ABC.Voice?] = []
+        var voiceIndices: [[Int]] = []
+        var voiceIDs: [String: Int] = [:]
+
+        for result in results {
             guard result.identity != nil || !_isEmptyImplicitVoice(result.context)
-            else { return nil }
+            else { continue }
 
             let (instrumentTable, extras) = _makeInstrumentTableAndExtras(voiceID: result.identity?.id,
                                                                           directives: directives)
+            var indices = [voices.count]
 
-            return Part(name: determinePartName(result.identity),
-                        noteTable: result.context.noteTable,
-                        dynamicMap: _makeDynamicMap(result.context.dynamicEvents),
-                        instrumentTable: instrumentTable,
-                        pedals: [.sustain: result.context.sustainTable],
-                        markTable: result.context.markTable,
-                        extras: extras)
+            voices.append(Part(name: determinePartName(result.identity),
+                               noteTable: result.context.noteTable,
+                               dynamicMap: _makeDynamicMap(result.context.dynamicEvents),
+                               instrumentTable: instrumentTable,
+                               pedals: [.sustain: result.context.sustainTable],
+                               markTable: result.context.markTable,
+                               extras: extras))
+            clefs.append(result.identity?.clef.flatMap(convertToExportClef))
+            identities.append(result.identity)
+
+            for overlay in result.context.overlayNoteTables {
+                indices.append(voices.count)
+                voices.append(Part(name: "", noteTable: overlay, instrumentTable: instrumentTable, extras: extras))
+                clefs.append(nil)
+                identities.append(nil)
+            }
+
+            if let id = result.identity?.id.stringValue {
+                voiceIDs[id] = voiceIndices.count
+            }
+
+            voiceIndices.append(indices)
+        }
+
+        let (layout, ignoredCount) = _scoreLayout(tune, fileHeader: fileHeader)
+
+        if ignoredCount > 0 {
+            warnings.add(.ignoredScoreLayout, count: ignoredCount, workIndex: workIndex)
+        }
+
+        let strandsFromVoices = options.isOn(.strandsFromVoices, defaults: optionDefaults)
+        let layoutParts = layout?.parts(joinsBraces: options.isOn(.joinBracedParts, defaults: optionDefaults)) ?? []
+        let parts = _groups(layoutParts, voiceIndices: voiceIndices, voiceIDs: voiceIDs).map { staves in
+            guard staves.count == 1, staves[0].count == 1
+            else {
+                let partName = voices[staves[0][0]].name
+                let strandNames = identities.map { determineStrandName($0, partName: partName) }
+
+                return joinedVoiceParts(voices,
+                                        staves: staves,
+                                        clefs: clefs,
+                                        strandNames: strandNames,
+                                        strandsFromVoices: strandsFromVoices)
+            }
+
+            var part = voices[staves[0][0]]
+
+            if let clef = clefs[staves[0][0]] {
+                part.modifyStrand(part.strandIDs[0]) { $0.extras = Extras(elements: [Extra(name: Extra.exportClef.name, values: [.string(clef)])]) }
+            }
+
+            return part
         }
         let tempoEvents = results.flatMap(\.context.tempoEvents)
 
-        return try Work(name: determineWorkName(tune),
-                        content: .standardBeat(fillEmptyPartNames(parts),
-                                               _makeTempoMap(tempoEvents),
-                                               _makeMeterTable(results),
-                                               _makeKeyTable(results)),
-                        info: _makeInfo(tune,
-                                        fileHeader: fileHeader,
-                                        version: version))
+        return Work(name: determineWorkName(tune),
+                    content: .standardBeat(fillEmptyPartNames(parts),
+                                           _makeTempoMap(tempoEvents),
+                                           _makeMeterTable(results),
+                                           _makeKeyTable(results)),
+                    info: _makeInfo(tune,
+                                    fileHeader: fileHeader,
+                                    version: version))
     }
 
     // Normalization rewrites the tunebook's version to the current one, so
     // the version the file declared is read off the parsed tunebook first:
     // `A:` means something different in an ABC 2.0 file (see
     // `_makeInfo`).
-    private static func _convert(_ tunebook: ABC.Tunebook) throws -> [Work] {
+    private static func _convert(_ tunebook: ABC.Tunebook,
+                                 options: ImportOptions,
+                                 warnings: WarningCollector) throws -> [Work] {
         let version = tunebook.version
         let (normalized, _) = ABC.Normalizer().normalize(tunebook)
         let (validated, issues) = try ABC.Validator().validate(normalized)
@@ -86,10 +156,13 @@ extension ABC.Importer {
 
         var works: [Work] = []
 
-        for tune in validated.tunes {
+        for (index, tune) in validated.tunes.enumerated() {
             try works.append(_convert(tune,
                                       fileHeader: validated.fileHeader,
-                                      version: version))
+                                      version: version,
+                                      options: options,
+                                      warnings: warnings,
+                                      workIndex: index))
         }
 
         return works
@@ -141,6 +214,32 @@ extension ABC.Importer {
     private static func _first<T>(in directives: [ABCDirective],
                                   _ convert: (ABCDirective) -> T?) -> T? {
         directives.lazy.compactMap(convert).first
+    }
+
+    // The parts, each as its staves, each as indices into the voices read
+    // (a voice's own index and its overlays'): those `layoutParts` lays out
+    // first, by voice ID, then every voice it doesn't name, on its own.
+    private static func _groups(_ layoutParts: [[[String]]],
+                                voiceIndices: [[Int]],
+                                voiceIDs: [String: Int]) -> [[[Int]]] {
+        var used: Set<Int> = []
+        var groups: [[[Int]]] = []
+
+        for staves in layoutParts {
+            let resolved = staves.map { ids in
+                ids.compactMap { voiceIDs[$0] }.filter { used.insert($0).inserted }.flatMap { voiceIndices[$0] }
+            }.filter { !$0.isEmpty }
+
+            if !resolved.isEmpty {
+                groups.append(resolved)
+            }
+        }
+
+        for (voice, indices) in voiceIndices.enumerated() where !used.contains(voice) {
+            groups.append([indices])
+        }
+
+        return groups
     }
 
     // `ABC.Importer.Walker._routed` always seeds an accumulator for the
@@ -435,6 +534,23 @@ extension ABC.Importer {
         return tempoMap
     }
 
+    // The tune's first `%%score` (or `%%staves`) layout, and how many later
+    // ones are ignored.
+    private static func _scoreLayout(_ tune: ABCTune,
+                                     fileHeader: [ABCHeaderEntry]) -> (ABC.ScoreLayout?, Int) {
+        let headerDirectives = (fileHeader + tune.header).compactMap { entry -> ABCDirective? in
+            if case let .directive(directive) = entry { directive } else { nil }
+        }
+        let bodyDirectives = tune.body.compactMap { entry -> ABCDirective? in
+            if case let .directive(directive) = entry { directive } else { nil }
+        }
+        let layouts = (headerDirectives + bodyDirectives).filter {
+            ["score", "staves"].contains($0.name.stringValue.lowercased())
+        }
+
+        return (layouts.first.flatMap { ABC.ScoreLayout($0.value) }, max(0, layouts.count - 1))
+    }
+
     // The rest of `value` after `prefix` and the whitespace following it,
     // or `nil` if `value` doesn't start with `prefix` as a whole word.
     private static func _strippingPrefix(_ prefix: String,
@@ -457,18 +573,26 @@ extension ABC.Importer: ImporterProtocol {
 
     // MARK: Internal Instance Properties
 
+    internal var optionDefaults: [ImportOptions.Key: Bool] {
+        Self.optionDefaults
+    }
+
     internal var readableFileFormats: [FileFormat] {
         [.abc]
     }
 
     internal var supportedOptions: Set<ImportOptions.Key> {
-        [.pedalSimplification]
+        [.dropEmptyStavesAndVoices,
+         .joinBracedParts,
+         .pedalSimplification,
+         .strandsFromVoices]
     }
 
     // MARK: Internal Instance Methods
 
     internal func read(from file: FileWrapper,
                        as fileFormat: FileFormat,
+                       options: ImportOptions = .default,
                        warnings: WarningCollector = WarningCollector()) throws(ABC.Error) -> [Work] {
         switch fileFormat {
         case .abc:
@@ -477,7 +601,7 @@ extension ABC.Importer: ImporterProtocol {
 
             let tunebook = try ABC.Parser().parse(data)
 
-            return try convert(tunebook)
+            return try convert(tunebook, options: options, warnings: warnings)
 
         default:
             throw ABC.Error.unsupportedFileFormat(fileFormat.displayName)

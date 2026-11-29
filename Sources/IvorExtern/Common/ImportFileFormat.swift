@@ -104,6 +104,21 @@ extension ImportFileFormat {
         fileFormat.filenameExtensions.contains(tag) || fileFormat.mimeTypes.contains(tag)
     }
 
+    /// Returns the value an on-or-off import option takes in this format when it’s left `nil`,
+    /// or `nil` if this format doesn’t use it (see ``supportedOptions``) or it isn’t on or off.
+    ///
+    /// - Parameter key:    The option.
+    ///
+    /// - Returns:  This format’s default for the option, or `nil` if this format doesn’t use
+    ///             it or it isn’t on or off.
+    public func defaultValue(for key: ImportOptions.Key) -> Bool? {
+        guard key != .pedalSimplification,
+              importer.supportedOptions.contains(key)
+        else { return nil }
+
+        return importer.optionDefaults[key] ?? false
+    }
+
     /// Reads works from the given file wrapper in this import format.
     ///
     /// - Parameter file:       The file wrapper to read from.
@@ -120,9 +135,15 @@ extension ImportFileFormat {
         let warnings = WarningCollector()
 
         do {
-            let works = try importer.read(from: file,
+            var works = try importer.read(from: file,
                                           as: fileFormat,
+                                          options: options,
                                           warnings: warnings)
+
+            if importer.supportedOptions.contains(.dropEmptyStavesAndVoices),
+               options.isOn(.dropEmptyStavesAndVoices, defaults: importer.optionDefaults) {
+                works = try works.map(droppingEmptyStrands)
+            }
 
             guard let mode = options.pedalSimplification,
                   importer.supportedOptions.contains(.pedalSimplification)

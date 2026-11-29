@@ -25,9 +25,11 @@ extension MIDI.Importer {
 
     // MARK: Internal Instance Methods
 
-    internal func convert(_ sequence: MIDI.Sequence) throws(MIDI.Error) -> Work {
+    internal func convert(_ sequence: MIDI.Sequence,
+                          options: ImportOptions = .default) throws(MIDI.Error) -> Work {
         do {
-            return try Self._convert(sequence)
+            return try Self._convert(sequence,
+                                     joinsTracks: options.isOn(.joinTracksSharingChannel, defaults: Self.optionDefaults))
         } catch let error as any EnhancedError {
             throw MIDI.Error.convertFailure(error)
         } catch {
@@ -40,6 +42,12 @@ extension MIDI.Importer {
     // A voice, plus what it shares with every other voice split from the
     // same track: the track's Instrument Name events.
     private typealias TrackVoice = (voice: MIDI.Voice, instrumentNameEvents: [SMFEvent])
+
+    // MARK: Private Type Properties
+
+    // MIDI's defaults for the on-or-off import options: a channel is one
+    // sound, so the tracks that play on it are one part.
+    private static let optionDefaults: [ImportOptions.Key: Bool] = [.joinTracksSharingChannel: true]
 
     // MARK: Private Type Methods
 
@@ -73,7 +81,8 @@ extension MIDI.Importer {
         }
     }
 
-    private static func _convert(_ sequence: MIDI.Sequence) throws -> Work {
+    private static func _convert(_ sequence: MIDI.Sequence,
+                                 joinsTracks: Bool) throws -> Work {
         let (normalized, _) = MIDI.Normalizer().normalize(sequence)
         let (validated, issues) = try MIDI.Validator().validate(normalized)
 
@@ -87,7 +96,8 @@ extension MIDI.Importer {
                         content: _convert(voices,
                                           timeline,
                                           _keyEvents(validated.tracks),
-                                          validated.division),
+                                          validated.division,
+                                          joinsTracks),
                         smpteStartTime: _makeStartTime(timeline,
                                                        validated.division),
                         info: _makeInfo(validated),
@@ -201,18 +211,21 @@ extension MIDI.Importer {
     private static func _convert(_ voices: [TrackVoice],
                                  _ timeline: [MIDI.Event],
                                  _ keyEvents: [MIDI.Event],
-                                 _ division: MIDI.Division) throws(MIDI.Error) -> Work.Content {
+                                 _ division: MIDI.Division,
+                                 _ joinsTracks: Bool) throws(MIDI.Error) -> Work.Content {
         if case let .timeCode(timeCode) = division,
            !timeline.contains(where: { if case .meta(_, .tempo) = $0 { true } else { false } }) {
             return .keyboardWall(_convert(voices,
-                                          MIDI.WallMap(timeCode: timeCode)))
+                                          MIDI.WallMap(timeCode: timeCode),
+                                          joinsTracks: joinsTracks))
         }
 
         let beatMap = try _makeBeatMap(division,
                                        timeline)
 
         return .keyboardBeat(_convert(voices,
-                                      beatMap),
+                                      beatMap,
+                                      joinsTracks: joinsTracks),
                              _convert(timeline,
                                       beatMap),
                              _makeMeterTable(timeline,
@@ -221,9 +234,69 @@ extension MIDI.Importer {
                                            beatMap))
     }
 
+    // A part per channel, a strand per track that plays on it, in track
+    // order (with `joinsTracks`; without, a part per track and channel).
+    // A channel is one sound, so its controllers, from every track, go to
+    // the part: the part's tables are read from all of them together, in
+    // time order, while each strand keeps its own notes, velocities and
+    // all. The part takes the words its tracks' names start with, and each
+    // strand what follows them (see `_groupNames`).
     private static func _convert<TimeMap: MIDI.ImportTimeMap>(_ voices: [TrackVoice],
-                                                              _ timeMap: TimeMap) -> [Part<TimeMap.TimeType, NoteNumber>] {
-        voices.map { _convert($0.voice, $0.instrumentNameEvents, timeMap) }
+                                                              _ timeMap: TimeMap,
+                                                              joinsTracks: Bool) -> [Part<TimeMap.TimeType, NoteNumber>] {
+        guard joinsTracks
+        else { return voices.map { _convert($0.voice, $0.instrumentNameEvents, timeMap) } }
+
+        var channels: [MIDI.Channel] = []
+        var groups: [MIDI.Channel: [TrackVoice]] = [:]
+
+        for voice in voices {
+            if groups[voice.voice.channel] == nil {
+                channels.append(voice.voice.channel)
+            }
+
+            groups[voice.voice.channel, default: []].append(voice)
+        }
+
+        return channels.compactMap { channel in
+            guard let group = groups[channel]
+            else { return nil }
+
+            guard group.count > 1
+            else { return _convert(group[0].voice, group[0].instrumentNameEvents, timeMap) }
+
+            let (partName, strandNames) = groupNames(group.map(\.voice.name))
+
+            func merged(_ events: KeyPath<MIDI.Voice, [SMFEvent]>) -> [SMFEvent] {
+                group.flatMap { $0.voice[keyPath: events] }
+                    .enumerated()
+                    .sorted { ($0.element.eventTime, $0.offset) < ($1.element.eventTime, $1.offset) }
+                    .map(\.element)
+            }
+
+            let channelVoice = MIDI.Voice(bankSelectEvents: merged(\.bankSelectEvents),
+                                          channel: channel,
+                                          expressionEvents: merged(\.expressionEvents),
+                                          name: partName,
+                                          notes: [],
+                                          panEvents: merged(\.panEvents),
+                                          pedalEvents: merged(\.pedalEvents),
+                                          programChangeEvents: merged(\.programChangeEvents),
+                                          volumeEvents: merged(\.volumeEvents))
+            let tables = _convert(channelVoice, group.flatMap(\.instrumentNameEvents), timeMap)
+            let strands = zip(group, strandNames).map { trackVoice, name in
+                Strand(name: name,
+                       noteTable: _convert(trackVoice.voice, [], timeMap).mergedNoteTable)
+            }
+
+            return Part(name: tables.name,
+                        strands: strands,
+                        dynamicMap: tables.dynamicMap,
+                        instrumentTable: tables.instrumentTable,
+                        panMap: tables.panMap,
+                        pedals: tables.pedals,
+                        extras: tables.extras)
+        }
     }
 
     // The key signature meta events of the conductor track — the first
@@ -500,32 +573,11 @@ extension MIDI.Importer {
         return try pairer.makeVoice(name: name)
     }
 
-    // A track's own name is used as-is when it carries a single channel —
-    // the common case, and the one-part-per-track convention
-    // `MIDI.Exporter` itself writes — and disambiguated with the channel
-    // number only when a track packs more than one channel into itself,
-    // mirroring `MusicXML.Importer`'s own `_makePartName`. An unnamed
-    // track's voices stay unnamed here, left for `_makeUnnamedPartName`
-    // once their instrument tables are known.
-    private static func _makeVoiceName(trackName: String?,
-                                       channel: MIDI.Channel,
-                                       isMultiChannel: Bool) -> String {
-        guard let trackName, !trackName.isEmpty
-        else { return "" }
-
-        guard isMultiChannel
-        else { return trackName }
-
-        return "\(trackName), Channel \(channel.uintValue)"
-    }
-
     // One `MIDI.Voice` per (track, channel) pair actually used — not just
-    // per channel — so a Standard MIDI File that puts each part on its own
-    // track, all sharing one channel (the common single-instrument
-    // convention this importer's own `MIDI.Exporter` writes), comes back
-    // as one part per track instead of collapsing every same-channel track
-    // into one. A track using more than one channel still splits per
-    // channel within itself, same as before; a track with no channel
+    // per channel — so that each track on a channel can become a strand of
+    // that channel's part (see `_convert(_:_:joinsTracks:)`), or, without
+    // Join Tracks Sharing a Channel, a part of its own. A track using more
+    // than one channel splits per channel within itself; a track with no channel
     // events at all (a tempo/name-only track) contributes no voice.
     // Instrument Name meta events aren't channel-scoped — unlike Program
     // Change, MIDI has nowhere to attach one to a single channel within a
@@ -559,9 +611,9 @@ extension MIDI.Importer {
 
             for channel in channelEvents.keys.sorted() {
                 let voice = try _makeVoice(channel: channel,
-                                           name: _makeVoiceName(trackName: trackName,
-                                                                channel: channel,
-                                                                isMultiChannel: isMultiChannel),
+                                           name: makeVoiceName(trackName: trackName,
+                                                               channel: channel,
+                                                               isMultiChannel: isMultiChannel),
                                            events: channelEvents[channel] ?? [])
 
                 voices.append((voice, instrumentNameEvents))
@@ -632,18 +684,25 @@ extension MIDI.Importer: ImporterProtocol {
 
     // MARK: Internal Instance Properties
 
+    internal var optionDefaults: [ImportOptions.Key: Bool] {
+        Self.optionDefaults
+    }
+
     internal var readableFileFormats: [FileFormat] {
         [.midi]
     }
 
     internal var supportedOptions: Set<ImportOptions.Key> {
-        [.pedalSimplification]
+        [.dropEmptyStavesAndVoices,
+         .joinTracksSharingChannel,
+         .pedalSimplification]
     }
 
     // MARK: Internal Instance Methods
 
     internal func read(from file: FileWrapper,
                        as fileFormat: FileFormat,
+                       options: ImportOptions = .default,
                        warnings: WarningCollector = WarningCollector()) throws(MIDI.Error) -> [Work] {
         switch fileFormat {
         case .midi:
@@ -651,7 +710,7 @@ extension MIDI.Importer: ImporterProtocol {
             else { throw MIDI.Error.parseFailure(nil) }
 
             let sequence = try MIDI.Parser().parse(data)
-            let work = try convert(sequence)
+            let work = try convert(sequence, options: options)
 
             return [work]
 

@@ -244,7 +244,7 @@ extension GuidoImporterWalkerTests {
     func walk_fermataTag_onABarLine_staysOffTheNextNote() throws {
         let work = try readGuido(#"[ c1/4 d e f \fermata(\bar) g ]"#)
         let part = try #require(standardBeatParts(of: work)?.first)
-        let notes = Array(part.noteTable)
+        let notes = Array(part.mergedNoteTable)
 
         #expect(notes.count == 5)
         #expect(notes[4].ornamentation?.fermata == nil)
@@ -256,7 +256,7 @@ extension GuidoImporterWalkerTests {
     func walk_fermataTag_onARest_staysOffTheNextNote() throws {
         let work = try readGuido(#"[ c1/4 \fermata(_/4) d e ]"#)
         let part = try #require(standardBeatParts(of: work)?.first)
-        let notes = Array(part.noteTable)
+        let notes = Array(part.mergedNoteTable)
 
         #expect(notes.count == 3)
         #expect(notes[1].ornamentation?.fermata == nil)

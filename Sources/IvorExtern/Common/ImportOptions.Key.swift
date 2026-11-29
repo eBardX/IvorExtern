@@ -6,8 +6,20 @@ extension ImportOptions {
 
     /// An import option that a format can use (see ``ImportFileFormat/supportedOptions``).
     public enum Key {
+        /// The ``ImportOptions/dropEmptyStavesAndVoices`` option.
+        case dropEmptyStavesAndVoices
+
+        /// The ``ImportOptions/joinBracedParts`` option.
+        case joinBracedParts
+
+        /// The ``ImportOptions/joinTracksSharingChannel`` option.
+        case joinTracksSharingChannel
+
         /// The ``ImportOptions/pedalSimplification`` option.
         case pedalSimplification
+
+        /// The ``ImportOptions/strandsFromVoices`` option.
+        case strandsFromVoices
     }
 }
 

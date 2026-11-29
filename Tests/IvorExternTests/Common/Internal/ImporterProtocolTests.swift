@@ -17,6 +17,7 @@ extension ImporterProtocolTests {
         let file = FileWrapper(regularFileWithContents: Data("X:1\nT:Tune\nK:C\nC D E F|\n".utf8))
         let works = try importer.read(from: file,
                                       as: .abc,
+                                      options: .default,
                                       warnings: WarningCollector())
 
         #expect(works.map(\.name) == ["Tune"])
@@ -30,6 +31,7 @@ extension ImporterProtocolTests {
         #expect(throws: (any Error).self) {
             try importer.read(from: file,
                               as: .gmn,
+                              options: .default,
                               warnings: WarningCollector())
         }
     }

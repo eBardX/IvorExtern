@@ -152,6 +152,31 @@ extension MusicXMLExporterTests {
     }
 
     @Test
+    func convert_emptyStrand_keepsItsStaffWithRests() throws {
+        var lowerExtras = Extras(elements: [Extra(name: Extra.exportStaff.name, values: [.int(2)])])
+        var upper = NoteTable<BeatTime, Pitch>()
+
+        upper.insert(attack: .zero, duration: dur(1), pitch: .e5)
+        lowerExtras = Extras(elements: lowerExtras.elements + [Extra(name: Extra.exportClef.name, values: [.string("bass")])])
+
+        let part = Part(name: "Piano",
+                        strands: [Strand(noteTable: upper, extras: Extras(elements: [Extra(name: Extra.exportStaff.name, values: [.int(1)])])),
+                                  Strand(extras: lowerExtras)])
+        let score = try MusicXML.Exporter().convert(fourFourWork(part))
+        let lowerNotes = notes(in: score).filter { $0.staff?.uintValue == 2 }
+
+        #expect(musicXMLFirstAttributes(score)?.staves == 2)
+        #expect(!lowerNotes.isEmpty)
+        #expect(lowerNotes.allSatisfy { note in
+            guard case let .regularNote(fullNote, _, _) = note.content,
+                  case .rest = fullNote.content
+            else { return false }
+
+            return true
+        })
+    }
+
+    @Test
     func convert_emptyWork_producesNoParts() throws {
         let work = standardBeatWork(parts: [])
         let score = try MusicXML.Exporter().convert(work)
@@ -511,6 +536,59 @@ extension MusicXMLExporterTests {
         #expect(directions.allSatisfy { $0.damper == nil })
     }
 
+    @Test(arguments: [(Fixtures.pianoMusicXML, 2, 2),
+                      (Fixtures.organMusicXML, 3, 3),
+                      (Fixtures.flutesMusicXML, 1, 2),
+                      (Fixtures.fugueMusicXML, 2, 3)])
+    func convert_roundTrip_keepsTheScorePartStavesClefsAndVoices(musicXML: String,
+                                                                 staves: Int,
+                                                                 voices: Int) throws {
+        let original = try onlyMusicXMLPart(musicXML)
+        let score = try MusicXML.Exporter().convert(fourFourWork(original))
+        let attributes = try #require(musicXMLFirstAttributes(score))
+        let voiceIDs = Set(notes(in: score).compactMap(\.voice?.voice))
+        let backups = items(in: score).filter { if case .backup = $0 { true } else { false } }
+        let reimported = try onlyMusicXMLPart(writeMusicXML(fourFourWork(original)))
+
+        #expect(score.parts.count == 1)
+        #expect((attributes.staves ?? 1) == staves)
+        #expect(attributes.clef.count == staves)
+        #expect((attributes.partSymbol != nil) == (staves > 1))
+        #expect(voiceIDs.count == voices)
+        #expect(backups.count == voices - 1)
+        #expect(reimported.strands.count == original.strands.count)
+        #expect(reimported.strands.map { intValue($0.extras, .exportStaff) } == original.strands.map { intValue($0.extras, .exportStaff) })
+        #expect(reimported.strands.map { stringValue($0.extras, .exportClef) } == original.strands.map { stringValue($0.extras, .exportClef) })
+        #expect(reimported.strands.map { $0.noteTable.map(\.startPitch) } == original.strands.map { $0.noteTable.map(\.startPitch) })
+        #expect(reimported.strands.map { $0.noteTable.map { intValue($0.extras, .exportVoice) } }
+            == original.strands.map { $0.noteTable.map { intValue($0.extras, .exportVoice) } })
+        #expect(reimported.pedals.mapValues { $0.map(\.level) } == original.pedals.mapValues { $0.map(\.level) })
+        #expect(reimported.pedals.mapValues { $0.map(\.time) } == original.pedals.mapValues { $0.map(\.time) })
+    }
+
+    @Test
+    func convert_roundTrip_ownDynamicsStayOnTheirStaff() throws {
+        let original = try onlyMusicXMLPart(Fixtures.pianoMusicXML(lowerDynamic: "f"))
+        let reimported = try onlyMusicXMLPart(writeMusicXML(fourFourWork(original)))
+
+        #expect(reimported.dynamicMap.map(\.dynamic) == [.p])
+        #expect(reimported.strands[0].dynamicMap == nil)
+        #expect(reimported.strands[1].dynamicMap?[.zero] == .f)
+    }
+
+    @Test
+    func convert_severalStaves_writesPedalsOnce() throws {
+        let score = try MusicXML.Exporter().convert(fourFourWork(onlyMusicXMLPart(Fixtures.organMusicXML)))
+        let pedalDirections = items(in: score).filter { item in
+            guard case let .direction(direction) = item
+            else { return false }
+
+            return direction.kind.contains { if case .pedal = $0.content { true } else { false } }
+        }
+
+        #expect(pedalDirections.count == 2)
+    }
+
     @Test
     func convert_shortFinalMeasure_isRestFilled() throws {
         var table = NoteTable<BeatTime, Pitch>()
@@ -610,6 +688,27 @@ extension MusicXMLExporterTests {
     }
 
     @Test
+    func convert_withoutHints_keyboardGetsAStaffPerStrand_clefsFromPitches() throws {
+        let score = try MusicXML.Exporter().convert(fourFourWork(unhintedPart(instrument: "Acoustic Grand Piano")))
+        let attributes = try #require(musicXMLFirstAttributes(score))
+
+        #expect(attributes.staves == 2)
+        #expect(attributes.partSymbol?.value == .brace)
+        #expect(attributes.clef.map(\.content.sign) == [.g, .f])
+        #expect(notes(in: score).compactMap(\.staff?.uintValue) == [1, 2])
+    }
+
+    @Test
+    func convert_withoutHints_otherInstrumentsShareOneStaff() throws {
+        let score = try MusicXML.Exporter().convert(fourFourWork(unhintedPart(instrument: "Flute")))
+        let attributes = try #require(musicXMLFirstAttributes(score))
+
+        #expect(attributes.staves == nil)
+        #expect(attributes.clef.count == 1)
+        #expect(notes(in: score).compactMap(\.voice?.voice) == ["1", "2"])
+    }
+
+    @Test
     func convert_wrongPitchNotation_throwsUnsupportedPitchNotation() {
         let work = Work(name: "Test", content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()))
 
@@ -643,7 +742,7 @@ extension MusicXMLExporterTests {
 
         var flags: [(accent: Bool, slurStart: String?, slurEnd: String?)] = []
 
-        for note in recoveredPart.noteTable {
+        for note in recoveredPart.mergedNoteTable {
             flags.append((hasFlag(note.extras, .accent), stringValue(note.extras, .slurStart), stringValue(note.extras, .slurEnd)))
         }
 
@@ -670,7 +769,7 @@ extension MusicXMLExporterTests {
                                       fileFormat: .musicXML)
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -702,7 +801,7 @@ extension MusicXMLExporterTests {
                                       fileFormat: .mxl)
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -841,8 +940,8 @@ extension MusicXMLExporterTests {
         let lead = try #require(recoveredParts.first { $0.name == "Lead" })
         let bass = try #require(recoveredParts.first { $0.name == "Bass" })
 
-        expectNoteTablesMatch(lead.noteTable, table1)
-        expectNoteTablesMatch(bass.noteTable, table2)
+        expectNoteTablesMatch(lead.mergedNoteTable, table1)
+        expectNoteTablesMatch(bass.mergedNoteTable, table2)
     }
 
     @Test
@@ -863,7 +962,7 @@ extension MusicXMLExporterTests {
         // The tied halves recombine on import into a single note spanning
         // the original attack and duration — barring is a synthesized
         // export-side detail, not part of the model.
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -883,7 +982,7 @@ extension MusicXMLExporterTests {
                                       fileFormat: .musicXML)
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -914,7 +1013,7 @@ extension MusicXMLExporterTests {
                                       fileFormat: .musicXML)
         let part = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(part.noteTable, table)
+        expectNoteTablesMatch(part.mergedNoteTable, table)
     }
 
     @Test
@@ -931,7 +1030,7 @@ extension MusicXMLExporterTests {
                                       fileFormat: .musicXML)
         let part = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(part.noteTable, table)
+        expectNoteTablesMatch(part.mergedNoteTable, table)
     }
 
     @Test(arguments: OverlapCase.allCases)
@@ -942,8 +1041,8 @@ extension MusicXMLExporterTests {
                                       importer: MusicXML.Importer(),
                                       fileFormat: .musicXML)
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: recovered)?.first).noteTable,
-                                  #require(standardBeatParts(of: work)?.first).noteTable)
+        try expectNoteTablesMatch(#require(standardBeatParts(of: recovered)?.first).mergedNoteTable,
+                                  #require(standardBeatParts(of: work)?.first).mergedNoteTable)
     }
 
     // MusicXML declares elevation once per part, so it applies to every
@@ -1088,7 +1187,7 @@ extension MusicXMLExporterTests {
 
         var recoveredVelocities: [Int?] = []
 
-        for note in recoveredPart.noteTable {
+        for note in recoveredPart.mergedNoteTable {
             recoveredVelocities.append(intValue(note.extras, .releaseVelocity))
         }
 
@@ -1176,7 +1275,7 @@ extension MusicXMLExporterTests {
                                       fileFormat: .musicXML)
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     // MusicXML's `<inverted-mordent>` (no vertical stroke) is the upper

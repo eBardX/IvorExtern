@@ -54,6 +54,24 @@ internal func normalizeName(_ name: String) -> String {
         .joined(separator: " ")
 }
 
+// Every note of `part`, from every strand, in time order, each with the
+// strand it belongs to, so that a caller can read the dynamic map and
+// instrument table that strand follows (`part.dynamicMap(for:)` and
+// `part.instrumentTable(for:)`).
+internal func strandedNotes<T, P>(of part: Part<T, P>) -> [(note: NoteTable<T, P>.Element, strand: Strand<T, P>)] {
+    var strandIndices: [NoteID: Int] = [:]
+
+    for (index, strand) in part.strands.enumerated() {
+        for note in strand.noteTable {
+            strandIndices[note.noteID] = index
+        }
+    }
+
+    return part.mergedNoteTable.map { note in
+        (note, part.strands[strandIndices[note.noteID] ?? 0])
+    }
+}
+
 // MARK: Private Functions
 
 private func _fallbackPartName(_ index: Int) -> String {

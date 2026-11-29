@@ -2,12 +2,12 @@
 
 internal import Foundation
 internal import IvorModel
+internal import IvorTiming
+internal import IvorTuning
 
 private import IvorMIDI
 private import IvorSMF
 private import IvorSMPTE
-private import IvorTiming
-private import IvorTuning
 private import XestiNumbers
 private import XestiTools
 
@@ -22,6 +22,10 @@ extension MIDI {
 // MARK: -
 
 extension MIDI.Exporter {
+
+    // MARK: Internal Type Aliases
+
+    internal typealias PartGroups<T: TimeProtocol> = [(part: Part<T, NoteNumber>, groups: [ChannelGroup<T, NoteNumber>])]
 
     // MARK: Internal Instance Methods
 
@@ -61,23 +65,30 @@ extension MIDI.Exporter {
 
     // MARK: Private Type Methods
 
-    // Assigns each part a distinct MIDI channel in 1...16, preserving the
-    // origin channel a part's own `midiChannel` extra names (see
-    // `Extra+Ivor.swift`), so that, for example, a file using channels
-    // {1, 5, 9} round-trips back to {1, 5, 9} rather than collapsing to
-    // {1, 2, 3} and corrupting the GM channel-10-is-percussion convention.
+    // Assigns each channel group of each part (see `ChannelGroup`) a
+    // distinct MIDI channel in 1...16, preserving the origin channel a
+    // part's own `midiChannel` extra names (see `Extra+Ivor.swift`), so
+    // that, for example, a file using channels {1, 5, 9} round-trips back
+    // to {1, 5, 9} rather than collapsing to {1, 2, 3} and corrupting the GM
+    // channel-10-is-percussion convention.
     //
     // Pass 1: a part whose `midiChannel` extra is in 1...16 claims that
-    // channel; on a duplicate claim the first part in array order keeps it,
-    // and later claimants fall through to pass 2. Pass 2: every unclaimed
-    // part takes the lowest unclaimed channel, in array order. More than 16
-    // parts, or an exhausted pool, throws `tooManyParts`.
-    private static func _assignChannels(_ parts: [Part<some TimeProtocol, NoteNumber>]) throws(MIDI.Error) -> [MIDI.Channel] {
+    // channel for its first group; on a duplicate claim the first part in
+    // array order keeps it, and later claimants fall through to pass 2.
+    // Pass 2: every unclaimed group takes the lowest unclaimed channel, in
+    // array order. More than 16 groups throws `tooManyChannels`, naming
+    // every part and strand that needs one.
+    private static func _assignChannels(_ partGroups: PartGroups<some Any>) throws(MIDI.Error) -> [[MIDI.Channel]] {
+        let groupCount = partGroups.reduce(0) { $0 + $1.groups.count }
+
+        guard groupCount <= 16
+        else { throw MIDI.Error.tooManyChannels(channelUsers(partGroups)) }
+
         var claimedChannels: [Int: Int] = [:] // part index -> channel number
         var usedChannels: Set<Int> = []
 
-        for (index, part) in parts.enumerated() {
-            guard let number = _preferredChannel(part),
+        for (index, entry) in partGroups.enumerated() {
+            guard let number = _preferredChannel(entry.part),
                   (1...16).contains(number),
                   !usedChannels.contains(number)
             else { continue }
@@ -87,31 +98,32 @@ extension MIDI.Exporter {
         }
 
         var nextChannel = 1
-        var channelNumbers: [Int] = []
+        var channels: [[MIDI.Channel]] = []
 
-        for index in parts.indices {
-            if let number = claimedChannels[index] {
-                channelNumbers.append(number)
-            } else {
-                while usedChannels.contains(nextChannel) {
-                    nextChannel += 1
+        for (index, entry) in partGroups.enumerated() {
+            var partChannels: [MIDI.Channel] = []
+
+            for groupIndex in entry.groups.indices {
+                var number: Int
+
+                if groupIndex == 0, let claimed = claimedChannels[index] {
+                    number = claimed
+                } else {
+                    while usedChannels.contains(nextChannel) {
+                        nextChannel += 1
+                    }
+
+                    number = nextChannel
+                    usedChannels.insert(nextChannel)
                 }
 
-                guard nextChannel <= 16
-                else { throw MIDI.Error.tooManyParts(parts.count) }
+                guard let channel = MIDI.Channel(uintValue: UInt(number))
+                else { throw MIDI.Error.tooManyChannels(channelUsers(partGroups)) }
 
-                channelNumbers.append(nextChannel)
-                usedChannels.insert(nextChannel)
+                partChannels.append(channel)
             }
-        }
 
-        var channels: [MIDI.Channel] = []
-
-        for number in channelNumbers {
-            guard let channel = MIDI.Channel(uintValue: UInt(number))
-            else { throw MIDI.Error.tooManyParts(parts.count) }
-
-            channels.append(channel)
+            channels.append(partChannels)
         }
 
         return channels
@@ -177,67 +189,68 @@ extension MIDI.Exporter {
         return MIDI.Track(events: events)
     }
 
+    // A part's tracks: one per strand, in score order, each named "part
+    // name, strand name", or the part name alone for an unnamed strand (or
+    // a part of one strand), so that import, which makes the tracks on a
+    // channel one part, recovers the part and its strands. The first track
+    // carries the part's pan and pedals, on every channel its groups play
+    // on; a group's first strand's track carries the group's instruments and
+    // expression on its channel; and each track carries its strand's notes,
+    // on its group's channel.
     private static func _convert<TickMap: MIDI.ExportTimeMap>(part: Part<TickMap.TimeType, NoteNumber>,
-                                                              channel: MIDI.Channel,
-                                                              tickMap: TickMap) throws(MIDI.Error) -> MIDI.Track {
-        var events: [MIDI.Event] = []
+                                                              groups: [ChannelGroup<TickMap.TimeType, NoteNumber>],
+                                                              channels: [MIDI.Channel],
+                                                              tickMap: TickMap) throws(MIDI.Error) -> [MIDI.Track] {
+        var tracks: [MIDI.Track] = []
 
-        if let trackName = convertToMIDIText(part.name) {
-            events.append(.meta(.zero, .sequenceTrackName(trackName)))
-        }
+        for (strandIndex, strand) in part.strands.enumerated() {
+            let groupIndex = groups.firstIndex { $0.strandIndices.contains(strandIndex) } ?? 0
+            let group = groups[groupIndex]
+            let channel = channels[groupIndex]
+            let name = part.strands.count == 1 || strand.name.isEmpty ? part.name : part.name + ", " + strand.name
+            var events: [MIDI.Event] = []
 
-        events += _panEvents(part.panMap, channel: channel, tickMap: tickMap)
-
-        events += _instrumentEvents(part.instrumentTable, channel: channel, tickMap: tickMap)
-
-        events += _expressionEvents(part.dynamicMap, channel: channel, tickMap: tickMap)
-
-        events += _pedalEvents(part.pedals, channel: channel, tickMap: tickMap)
-
-        // Note-off velocity is the note's `releaseVelocity`, if it has
-        // one, or else 64, which MIDI prescribes for a release velocity
-        // nobody measured (see `Context.handleNote`). The dynamic at the
-        // release time isn't a stand-in: that's a loudness, not how fast the
-        // key came up.
-        for note in part.noteTable {
-            let attTime = note.attack
-            let relTime = try tickMap.releaseTime(attack: attTime,
-                                                  duration: note.duration)
-
-            guard let noteNumber = convertToMIDINoteNumber(note.startPitch)
-            else { throw MIDI.Error.invalidNoteNumber(note.startPitch) }
-
-            if let attEventTime = tickMap.eventTime(at: attTime),
-               let relEventTime = tickMap.eventTime(at: relTime) {
-                let attKeyVelocity = exactKeyVelocity(note.extras)
-                    ?? convertToMIDIKeyVelocity(part.dynamicMap[attTime])
-                    ?? defaultKeyVelocity
-                let relKeyVelocity = intValue(note.extras, .releaseVelocity)
-                    .flatMap { MIDI.KeyVelocity(uintValue: UInt(clamping: $0)) }
-                    ?? defaultKeyVelocity
-
-                events.append(.midi(attEventTime, .noteOn(channel, noteNumber, attKeyVelocity)))
-
-                if let value = intValue(note.extras, .midiKeyPressure).flatMap(UInt.init(exactly:)).flatMap(MIDIData1Value.init(uintValue:)) {
-                    events.append(.midi(attEventTime, .polyphonicPressure(channel, noteNumber, value)))
-                }
-
-                events.append(.midi(relEventTime, .noteOff(channel, noteNumber, relKeyVelocity)))
+            if let trackName = convertToMIDIText(name) {
+                events.append(.meta(.zero, .sequenceTrackName(trackName)))
             }
+
+            if strandIndex == 0 {
+                for channel in channels {
+                    events += _panEvents(part.panMap, channel: channel, tickMap: tickMap)
+                }
+            }
+
+            for (index, other) in groups.enumerated() where (other.strandIndices.first ?? 0) == strandIndex {
+                events += _instrumentEvents(other.instrumentTable, channel: channels[index], tickMap: tickMap)
+
+                events += _expressionEvents(other.dynamicMap, channel: channels[index], tickMap: tickMap)
+            }
+
+            if strandIndex == 0 {
+                for channel in channels {
+                    events += _pedalEvents(part.pedals, channel: channel, tickMap: tickMap)
+                }
+            }
+
+            events += try _noteEvents(strand.noteTable, dynamicMap: group.dynamicMap, channel: channel, tickMap: tickMap)
+
+            tracks.append(MIDI.Track(events: events))
         }
 
-        return MIDI.Track(events: events)
+        return tracks
     }
 
     private static func _convert<TickMap: MIDI.ExportTimeMap>(parts: [Part<TickMap.TimeType, NoteNumber>],
                                                               tickMap: TickMap) throws(MIDI.Error) -> [MIDI.Track] {
-        let channels = try _assignChannels(parts)
+        let partGroups = parts.map { (part: $0, groups: ChannelGroup.groups(of: $0)) }
+        let channels = try _assignChannels(partGroups)
         var tracks: [MIDI.Track] = []
 
-        for (part, channel) in zip(parts, channels) {
-            try tracks.append(_convert(part: part,
-                                       channel: channel,
-                                       tickMap: tickMap))
+        for (entry, partChannels) in zip(partGroups, channels) {
+            try tracks += _convert(part: entry.part,
+                                   groups: entry.groups,
+                                   channels: partChannels,
+                                   tickMap: tickMap)
         }
 
         return tracks
@@ -249,7 +262,7 @@ extension MIDI.Exporter {
                                  exportTimeCode: MIDI.TimeCode) throws(MIDI.Error) -> MIDI.Sequence {
         let timeCode = determineTimeCode(work)
 
-        switch work.content {
+        switch work.content.cases {
         case let .keyboardBeat(parts, tempoMap, meterTable, keyTable):
             return try _convert(work: work,
                                 parts: parts,
@@ -490,6 +503,47 @@ extension MIDI.Exporter {
 
             if let marker = makeMeterMarker(entry.meter) {
                 events.append(.meta(eventTime, .marker(marker)))
+            }
+        }
+
+        return events
+    }
+
+    private static func _noteEvents<TickMap: MIDI.ExportTimeMap>(_ noteTable: NoteTable<TickMap.TimeType, NoteNumber>,
+                                                                 dynamicMap: DynamicMap<TickMap.TimeType>,
+                                                                 channel: MIDI.Channel,
+                                                                 tickMap: TickMap) throws(MIDI.Error) -> [MIDI.Event] {
+        var events: [MIDI.Event] = []
+
+        // Note-off velocity is the note's `releaseVelocity`, if it has
+        // one, or else 64, which MIDI prescribes for a release velocity
+        // nobody measured (see `Context.handleNote`). The dynamic at the
+        // release time isn't a stand-in: that's a loudness, not how fast the
+        // key came up.
+        for note in noteTable {
+            let attTime = note.attack
+            let relTime = try tickMap.releaseTime(attack: attTime,
+                                                  duration: note.duration)
+
+            guard let noteNumber = convertToMIDINoteNumber(note.startPitch)
+            else { throw MIDI.Error.invalidNoteNumber(note.startPitch) }
+
+            if let attEventTime = tickMap.eventTime(at: attTime),
+               let relEventTime = tickMap.eventTime(at: relTime) {
+                let attKeyVelocity = exactKeyVelocity(note.extras)
+                    ?? convertToMIDIKeyVelocity(dynamicMap[attTime])
+                    ?? defaultKeyVelocity
+                let relKeyVelocity = intValue(note.extras, .releaseVelocity)
+                    .flatMap { MIDI.KeyVelocity(uintValue: UInt(clamping: $0)) }
+                    ?? defaultKeyVelocity
+
+                events.append(.midi(attEventTime, .noteOn(channel, noteNumber, attKeyVelocity)))
+
+                if let value = intValue(note.extras, .midiKeyPressure).flatMap(UInt.init(exactly:)).flatMap(MIDIData1Value.init(uintValue:)) {
+                    events.append(.midi(attEventTime, .polyphonicPressure(channel, noteNumber, value)))
+                }
+
+                events.append(.midi(relEventTime, .noteOff(channel, noteNumber, relKeyVelocity)))
             }
         }
 

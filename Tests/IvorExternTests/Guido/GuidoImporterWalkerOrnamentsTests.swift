@@ -23,8 +23,8 @@ extension GuidoImporterWalkerOrnamentsTests {
               [ \arpeggio({c0/2, e}) ] }
             """#)
         let parts = try #require(standardBeatParts(of: work))
-        let groups = parts.map { $0.noteTable.map { $0.ornamentation?.arpeggio?.group.uintValue } }
-        let directions = parts[0].noteTable.map { $0.ornamentation?.arpeggio?.direction }
+        let groups = parts.map { $0.mergedNoteTable.map { $0.ornamentation?.arpeggio?.group.uintValue } }
+        let directions = parts[0].mergedNoteTable.map { $0.ornamentation?.arpeggio?.direction }
 
         #expect(groups[0] == [1, 1, 1, 2, 2])
         #expect(groups[1] == [3, 3])
@@ -35,7 +35,7 @@ extension GuidoImporterWalkerOrnamentsTests {
     func fermata_bodilessAtTheStart_waitsForTheRestAfterIt() throws {
         let part = try guidoPart(#"[ \fermata _/4 c1/4 ]"#)
 
-        #expect(part.noteTable.first?.ornamentation == nil)
+        #expect(part.mergedNoteTable.first?.ornamentation == nil)
         #expect(part.markTable.map(\.time) == [.zero])
     }
 
@@ -43,7 +43,7 @@ extension GuidoImporterWalkerOrnamentsTests {
     func fermata_bodilessBetweenNotes_marksTheNoteBefore() throws {
         let part = try guidoPart(#"[ c1/4 \fermata d e ]"#)
 
-        #expect(part.noteTable.allSatisfy { $0.ornamentation?.fermata == nil })
+        #expect(part.mergedNoteTable.allSatisfy { $0.ornamentation?.fermata == nil })
         #expect(part.markTable.map(\.time) == [.zero])
         #expect(try part.markTable.map(\.mark) == [.fermata(Fermata(), span: #require(PositiveDuration(dur(1, 4))))])
     }
@@ -150,7 +150,7 @@ extension GuidoImporterWalkerOrnamentsTests {
         let warnings = WarningCollector()
         let file = FileWrapper(regularFileWithContents: Data(#"[ \trill<note="b", detune=0.5>(a1/4) ]"#.utf8))
         let work = try #require(Guido.Importer().read(from: file, as: .gmn, warnings: warnings).first)
-        let notes = try #require(standardBeatParts(of: work)?.first).noteTable
+        let notes = try #require(standardBeatParts(of: work)?.first).mergedNoteTable
 
         #expect(notes.first?.ornamentation?.ornament?.partner == .step(.above, written: nil))
         #expect(warnings.warnings == [ExternWarning(kind: .droppedExecution, count: 1, workIndex: 0)])

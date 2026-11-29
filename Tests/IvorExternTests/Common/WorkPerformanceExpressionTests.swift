@@ -22,7 +22,7 @@ extension WorkPerformanceExpressionTests {
         part.dynamicMap.insert(time: .zero, dynamic: .p)
         part.dynamicMap.insert(time: makeWallTime(6), dynamic: .f)
 
-        let events = WorkPerformance.Expression(part: part).events(on: [1])
+        let events = WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).events(on: [1])
 
         #expect(events.first?.time == .zero)
         #expect(events.first?.message == .controlChange(1, .expressionControllerMSB, 73))
@@ -38,7 +38,7 @@ extension WorkPerformanceExpressionTests {
                                dynamic: .p,
                                extras: Extras(elements: [Extra(name: Extra.expressionValue.name, values: [.int(90 * 128 + 5)])]))
 
-        let events = WorkPerformance.Expression(part: part).events(on: [1])
+        let events = WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).events(on: [1])
 
         #expect(events == [WorkPerformance.Event(time: .zero, message: .controlChange(1, .expressionControllerMSB, 90)),
                            WorkPerformance.Event(time: .zero, message: .controlChange(1, .expressionControllerLSB, 5))])
@@ -53,7 +53,7 @@ extension WorkPerformanceExpressionTests {
                                dynamic: .p,
                                extras: Extras(elements: [Extra(name: Extra.expressionValue.name, values: [.int(90 * 128 + 5)])]))
 
-        let events = WorkPerformance.Expression(part: part).events(on: [1])
+        let events = WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).events(on: [1])
 
         #expect(events == [WorkPerformance.Event(time: .zero, message: .controlChange(1, .expressionControllerMSB, 127)),
                            WorkPerformance.Event(time: time, message: .controlChange(1, .expressionControllerMSB, 90)),
@@ -64,7 +64,7 @@ extension WorkPerformanceExpressionTests {
     func events_noChannels_isEmpty() throws {
         let part = try #require(makeKeyboardWallParts([[(0, 1, 60)]]).first)
 
-        #expect(WorkPerformance.Expression(part: part).events(on: []).isEmpty)
+        #expect(WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).events(on: []).isEmpty)
     }
 
     @Test
@@ -74,7 +74,7 @@ extension WorkPerformanceExpressionTests {
         part.dynamicMap.insert(time: makeWallTime(2), dynamic: .p)
         part.dynamicMap.insert(time: makeWallTime(4), dynamic: .f)
 
-        let events = WorkPerformance.Expression(part: part).events(on: [1])
+        let events = WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).events(on: [1])
 
         #expect(events == [WorkPerformance.Event(time: .zero, message: .controlChange(1, .expressionControllerMSB, 127))])
     }
@@ -86,7 +86,7 @@ extension WorkPerformanceExpressionTests {
         try part.dynamicMap.insert(time: .zero, dynamic: #require(Dynamic(numberValue: Number(0.5))))
         try part.dynamicMap.insert(time: makeWallTime(6), dynamic: #require(Dynamic(numberValue: Number(0.51))))
 
-        let events = WorkPerformance.Expression(part: part).events(on: [1])
+        let events = WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).events(on: [1])
 
         #expect(events == [WorkPerformance.Event(time: .zero, message: .controlChange(1, .expressionControllerMSB, 127))])
     }
@@ -95,7 +95,7 @@ extension WorkPerformanceExpressionTests {
     func events_severalChannels_sendsOnEach() throws {
         let part = try #require(makeKeyboardWallParts([[(0, 1, 60)]]).first)
 
-        let events = WorkPerformance.Expression(part: part).events(on: [1, 2])
+        let events = WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).events(on: [1, 2])
 
         #expect(events == [WorkPerformance.Event(time: .zero, message: .controlChange(1, .expressionControllerMSB, 127)),
                            WorkPerformance.Event(time: .zero, message: .controlChange(2, .expressionControllerMSB, 127))])
@@ -105,14 +105,17 @@ extension WorkPerformanceExpressionTests {
     func gridTimes_noNotes_isEmpty() throws {
         let part = try #require(makeKeyboardWallParts([[]]).first)
 
-        #expect(WorkPerformance.Expression(part: part).gridTimes(from: .zero, through: makeWallTime(1)).isEmpty)
+        let expression = WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable)
+
+        #expect(expression.gridTimes(from: .zero, through: makeWallTime(1)).isEmpty)
     }
 
     @Test
     func gridTimes_onlyWhileANoteSounds() throws {
         let part = try #require(makeKeyboardWallParts([[(1, 1, 60)]]).first)
 
-        let times = WorkPerformance.Expression(part: part).gridTimes(from: .zero, through: makeWallTime(3))
+        let expression = WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable)
+        let times = expression.gridTimes(from: .zero, through: makeWallTime(3))
 
         #expect(times.count == 50)
         #expect(times.first == makeWallTime(1))
@@ -128,7 +131,7 @@ extension WorkPerformanceExpressionTests {
                                extras: Extras(elements: [Extra(name: Extra.expressionValue.name, values: [.int(1_000)])]))
         part.dynamicMap.insert(time: makeWallTime(6), dynamic: .f)
 
-        #expect(WorkPerformance.Expression(part: part).velocity(51, at: .zero) == 51)
+        #expect(WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).velocity(51, at: .zero) == 51)
     }
 
     @Test
@@ -138,7 +141,7 @@ extension WorkPerformanceExpressionTests {
         part.dynamicMap.insert(time: .zero, dynamic: .p)
         part.dynamicMap.insert(time: makeWallTime(6), dynamic: .f)
 
-        #expect(WorkPerformance.Expression(part: part).velocity(51, at: .zero) == 89)
+        #expect(WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).velocity(51, at: .zero) == 89)
     }
 
     @Test
@@ -148,13 +151,13 @@ extension WorkPerformanceExpressionTests {
         part.dynamicMap.insert(time: .zero, dynamic: .p)
         part.dynamicMap.insert(time: makeWallTime(6), dynamic: .f)
 
-        #expect(WorkPerformance.Expression(part: part).velocity(127, at: .zero) == 127)
+        #expect(WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).velocity(127, at: .zero) == 127)
     }
 
     @Test
     func velocity_noSpans_isUnchanged() throws {
         let part = try #require(makeKeyboardWallParts([[(0, 1, 60)]]).first)
 
-        #expect(WorkPerformance.Expression(part: part).velocity(51, at: .zero) == 51)
+        #expect(WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).velocity(51, at: .zero) == 51)
     }
 }

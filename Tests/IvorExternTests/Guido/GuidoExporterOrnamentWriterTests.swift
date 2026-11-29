@@ -47,7 +47,7 @@ extension GuidoExporterOrnamentWriterTests {
         #expect(text.contains(#"\fermata(_*1/4)"#))
         #expect(text.contains(#"\fermata(|)"#))
         #expect(part.markTable.map(\.time) == [beat(1, 4), beat(1, 1)])
-        #expect(part.noteTable.map { $0.ornamentation?.fermata?.shape } == [nil, nil, nil, nil, nil, .long])
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.fermata?.shape } == [nil, nil, nil, nil, nil, .long])
     }
 
     @Test
@@ -57,7 +57,7 @@ extension GuidoExporterOrnamentWriterTests {
 
         #expect(text.contains(#"\tremolo<"//",32,"g1">(c1*1/8)"#))
         #expect(try firstPartOrnamentations(readGuido(text)) == firstPartOrnamentations(work))
-        #expect(try standardBeatParts(of: readGuido(text))?.first?.noteTable.map(\.duration) == [dur(1, 4), dur(1, 4)])
+        #expect(try standardBeatParts(of: readGuido(text))?.first?.mergedNoteTable.map(\.duration) == [dur(1, 4), dur(1, 4)])
     }
 
     @Test
@@ -67,8 +67,8 @@ extension GuidoExporterOrnamentWriterTests {
                                                     partner: .step(.above, written: nil),
                                                     execution: .init(startNote: .partner)))
 
-        try part.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: .init(ornament: trill))
-        part.noteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .d4)
+        try part.strandNoteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: .init(ornament: trill))
+        part.strandNoteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .d4)
         part.markTable.insert(time: beat(1, 8), mark: .caesura(nil))
         try part.markTable.insert(time: beat(1, 8), mark: .fermata(Fermata(), span: #require(PositiveDuration(dur(1, 16)))))
 
@@ -83,13 +83,13 @@ extension GuidoExporterOrnamentWriterTests {
         let event = try #require(BeatNotes.GraceFigure.Event(pitches: [.d4]))
         let figure = try #require(BeatNotes.GraceFigure(events: [event], isSlashed: true))
 
-        try part.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: .init(graceAfter: figure))
-        part.noteTable.insert(attack: beat(1, 2), duration: dur(1, 4), pitch: .e4)
+        try part.strandNoteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: .init(graceAfter: figure))
+        part.strandNoteTable.insert(attack: beat(1, 2), duration: dur(1, 4), pitch: .e4)
 
         let work = standardBeatWork(parts: [part])
         let again = try #require(standardBeatParts(of: readGuido(writeGuido(work)))?.first)
 
-        #expect(again.noteTable.map { $0.ornamentation?.graceBefore?.pitches } == [nil, [.d4]])
+        #expect(again.mergedNoteTable.map { $0.ornamentation?.graceBefore?.pitches } == [nil, [.d4]])
         #expect(try guidoExportWarnings(work) == [ExternWarning(kind: .droppedSlash, count: 1, workIndex: 0),
                                                   ExternWarning(kind: .movedFigureAfterNote, count: 1, workIndex: 0)])
     }
@@ -102,7 +102,7 @@ extension GuidoExporterOrnamentWriterTests {
                                                     partner: .step(.above, written: nil),
                                                     execution: .init(rate: .perSecond(rate))))
 
-        try part.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: .init(ornament: trill))
+        try part.strandNoteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: .init(ornament: trill))
 
         let work = standardBeatWork(parts: [part])
 
@@ -112,17 +112,22 @@ extension GuidoExporterOrnamentWriterTests {
 
     @Test
     func warnings_splitRollAndUnsignedOrnament() throws {
-        var upper = Part<BeatTime, Pitch>(name: "Upper")
-        var lower = Part<BeatTime, Pitch>(name: "Lower")
+        var upper = BeatNotes()
+        var lower = BeatNotes()
         let roll = BeatNotes.Ornamentation(arpeggio: BeatNotes.Arpeggio(group: 1))
         let lowerTrill = try #require(BeatNotes.Ornament(partner: .step(.below, written: nil)))
 
-        try upper.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c5, ornamentation: roll)
-        try lower.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: roll)
-        try lower.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .e4, ornamentation: roll)
-        try lower.noteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .g4, ornamentation: .init(ornament: lowerTrill))
+        //
+        // One part's roll across its two strands, which Guido writes as two sequences.
+        //
+        try upper.insert(attack: 0, duration: dur(1, 4), pitch: .c5, ornamentation: roll)
+        try lower.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: roll)
+        try lower.insert(attack: 0, duration: dur(1, 4), pitch: .e4, ornamentation: roll)
+        try lower.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .g4, ornamentation: .init(ornament: lowerTrill))
 
-        #expect(try guidoExportWarnings(standardBeatWork(parts: [upper, lower])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0),
-                                                                                     ExternWarning(kind: .splitArpeggio, count: 1, workIndex: 0)])
+        let part = Part(name: "Hands", strands: [Strand(name: "Upper", noteTable: upper), Strand(name: "Lower", noteTable: lower)])
+
+        #expect(try guidoExportWarnings(standardBeatWork(parts: [part])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0),
+                                                                             ExternWarning(kind: .splitArpeggio, count: 1, workIndex: 0)])
     }
 }

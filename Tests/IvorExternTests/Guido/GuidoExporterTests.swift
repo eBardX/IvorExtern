@@ -175,7 +175,7 @@ extension GuidoExporterTests {
         let score = try Guido.Exporter().convert(standardBeatWork(parts: parts))
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(imported, _, _, _) = work.content
+        guard case let .standardBeat(imported, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(imported.map(\.name) == ["Voice 1", "Bass"])
@@ -434,7 +434,7 @@ extension GuidoExporterTests {
 
         var flags: [(accent: Bool, slurStart: String?, slurEnd: String?)] = []
 
-        for note in recoveredPart.noteTable {
+        for note in recoveredPart.mergedNoteTable {
             flags.append((hasFlag(note.extras, .accent), stringValue(note.extras, .slurStart), stringValue(note.extras, .slurEnd)))
         }
 
@@ -461,7 +461,7 @@ extension GuidoExporterTests {
                                       fileFormat: .gmn)
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -617,8 +617,8 @@ extension GuidoExporterTests {
         let lead = try #require(recoveredParts.first { $0.name == "Lead" })
         let bass = try #require(recoveredParts.first { $0.name == "Bass" })
 
-        expectNoteTablesMatch(lead.noteTable, table1)
-        expectNoteTablesMatch(bass.noteTable, table2)
+        expectNoteTablesMatch(lead.mergedNoteTable, table1)
+        expectNoteTablesMatch(bass.mergedNoteTable, table2)
     }
 
     @Test
@@ -639,7 +639,7 @@ extension GuidoExporterTests {
         // The tied halves recombine on import into a single note spanning
         // the original attack and duration — barring is a synthesized
         // export-side detail, not part of the model.
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -659,7 +659,7 @@ extension GuidoExporterTests {
                                       fileFormat: .gmn)
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -690,7 +690,7 @@ extension GuidoExporterTests {
                                       fileFormat: .gmn)
         let part = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(part.noteTable, table)
+        expectNoteTablesMatch(part.mergedNoteTable, table)
     }
 
     @Test
@@ -707,7 +707,7 @@ extension GuidoExporterTests {
                                       fileFormat: .gmn)
         let part = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(part.noteTable, table)
+        expectNoteTablesMatch(part.mergedNoteTable, table)
     }
 
     @Test(arguments: OverlapCase.allCases)
@@ -718,8 +718,8 @@ extension GuidoExporterTests {
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: recovered)?.first).noteTable,
-                                  #require(standardBeatParts(of: work)?.first).noteTable)
+        try expectNoteTablesMatch(#require(standardBeatParts(of: recovered)?.first).mergedNoteTable,
+                                  #require(standardBeatParts(of: work)?.first).mergedNoteTable)
     }
 
     @Test
@@ -765,7 +765,7 @@ extension GuidoExporterTests {
 
         var flags: [(pizzicato: Bool, articulation: String?)] = []
 
-        for note in recoveredPart.noteTable {
+        for note in recoveredPart.mergedNoteTable {
             flags.append((hasFlag(note.extras, .pizzicato), stringValue(note.extras, .articulation)))
         }
 
@@ -853,7 +853,7 @@ extension GuidoExporterTests {
                                       fileFormat: .gmn)
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test

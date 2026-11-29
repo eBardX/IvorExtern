@@ -24,15 +24,20 @@ extension WorkPerformance {
 
         /// Creates an `Event` instance with the provided time and message.
         ///
-        /// - Parameter time:       The time in the work.
-        /// - Parameter message:    The message to send then.
-        /// - Parameter partIndex:  The index of the part whose note this
-        ///                         is, or `nil` if it isn’t a note.
+        /// - Parameter time:           The time in the work.
+        /// - Parameter message:        The message to send then.
+        /// - Parameter partIndex:      The index of the part whose note this
+        ///                             is, or `nil` if it isn’t a note.
+        /// - Parameter strandIndex:    The index, within its part, of the
+        ///                             strand whose note this is, or `nil`
+        ///                             if it isn’t a note.
         public init(time: WallTime,
                     message: MIDIChannelMessage,
-                    partIndex: Int? = nil) {
+                    partIndex: Int? = nil,
+                    strandIndex: Int? = nil) {
             self.message = message
             self.partIndex = partIndex
+            self.strandIndex = strandIndex
             self.time = time
         }
 
@@ -48,6 +53,13 @@ extension WorkPerformance {
         /// it is. Everything else on a channel belongs to the channel, not
         /// to a part.
         public let partIndex: Int?
+
+        /// The index, within its part and in score order, of the strand
+        /// whose note this is, or `nil` if it isn’t a note.
+        ///
+        /// Strands of a part often share a channel, so a mixer that mutes
+        /// one strand — the left hand, say — mutes its notes by this.
+        public let strandIndex: Int?
 
         /// The time in the work.
         public let time: WallTime

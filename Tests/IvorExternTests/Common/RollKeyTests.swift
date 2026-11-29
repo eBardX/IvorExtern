@@ -16,28 +16,30 @@ struct RollKeyTests {
 extension RollKeyTests {
     @Test
     func sharedRolls_givesEachRollInSeveralPartsItsFirstPart() throws {
-        var upper = Part<BeatTime, Pitch>(name: "Upper")
-        var lower = Part<BeatTime, Pitch>(name: "Lower")
+        var upper = BeatNotes()
+        var lower = BeatNotes()
         let shared = BeatNotes.Ornamentation(arpeggio: BeatNotes.Arpeggio(group: 1))
         let own = BeatNotes.Ornamentation(arpeggio: BeatNotes.Arpeggio(group: 2))
 
-        try upper.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c5, ornamentation: shared)
-        try lower.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: shared)
-        try lower.noteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .e4, ornamentation: own)
-        try lower.noteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .g4, ornamentation: own)
+        try upper.insert(attack: 0, duration: dur(1, 4), pitch: .c5, ornamentation: shared)
+        try lower.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: shared)
+        try lower.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .e4, ornamentation: own)
+        try lower.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .g4, ornamentation: own)
 
-        #expect(RollKey.sharedRolls([upper, lower]) == [RollKey(attack: 0, group: 1): 0])
+        let parts = [Part(name: "Upper", noteTable: upper), Part(name: "Lower", noteTable: lower)]
+
+        #expect(RollKey.sharedRolls(parts) == [RollKey(attack: 0, group: 1): 0])
     }
 
     @Test
     func sharedRolls_sameGroupAtAnotherAttack_isAnotherRoll() throws {
-        var upper = Part<BeatTime, Pitch>(name: "Upper")
-        var lower = Part<BeatTime, Pitch>(name: "Lower")
+        var upper = BeatNotes()
+        var lower = BeatNotes()
         let roll = BeatNotes.Ornamentation(arpeggio: BeatNotes.Arpeggio(group: 1))
 
-        try upper.noteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c5, ornamentation: roll)
-        try lower.noteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .c4, ornamentation: roll)
+        try upper.insert(attack: 0, duration: dur(1, 4), pitch: .c5, ornamentation: roll)
+        try lower.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .c4, ornamentation: roll)
 
-        #expect(RollKey.sharedRolls([upper, lower]).isEmpty)
+        #expect(RollKey.sharedRolls([Part(name: "Upper", noteTable: upper), Part(name: "Lower", noteTable: lower)]).isEmpty)
     }
 }

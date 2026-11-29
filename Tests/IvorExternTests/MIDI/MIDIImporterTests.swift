@@ -35,7 +35,7 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         var foundBank: Int?
@@ -46,6 +46,29 @@ extension MIDIImporterTests {
 
         // MSB 1, LSB 2 -> (1 << 7) | 2 == 130.
         #expect(foundBank == 130)
+    }
+
+    @Test
+    func convert_drumsOnSeveralChannel10Tracks_areOneDrumPart() throws {
+        let sequence = midiSequence([midiTrack("Drums Kick", channel: 10, key: 36),
+                                     midiTrack("Drums Snare", channel: 10, key: 38),
+                                     midiTrack("Drums Hats", channel: 10, key: 42)])
+        let parts = try midiParts(sequence)
+
+        #expect(parts.map(\.name) == ["Drums"])
+        #expect(parts[0].strands.map(\.name) == ["Kick", "Snare", "Hats"])
+    }
+
+    @Test
+    func convert_format0_severalChannels_areSeveralParts() throws {
+        let events = midiTrack("", channel: 1, key: 72).events.dropLast() + midiTrack("", channel: 2, key: 48).events
+        let sequence = SMFSequence(format: .format0,
+                                   division: .metrical(SMFTickRate(480)),
+                                   tracks: [SMFTrack(events: Array(events))])
+        let parts = try midiParts(sequence)
+
+        #expect(parts.count == 2)
+        #expect(parts.allSatisfy { $0.strands.count == 1 })
     }
 
     @Test
@@ -74,7 +97,7 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         #expect(parts.first?.instrumentTable[.zero] == Instrument("Violin"))
@@ -92,10 +115,19 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         #expect(parts.first?.instrumentTable[.zero] == Instrument("Fiddle"))
+    }
+
+    @Test
+    func convert_joinTracksSharingChannelOff_givesAPartPerTrack() throws {
+        let sequence = midiSequence([midiTrack("Piano RH", channel: 1, key: 72, sustain: true),
+                                     midiTrack("Piano LH", channel: 1, key: 48)])
+        let parts = try midiParts(sequence, options: ImportOptions(joinTracksSharingChannel: false))
+
+        #expect(parts.map(\.name) == ["Piano RH", "Piano LH"])
     }
 
     @Test
@@ -178,10 +210,11 @@ extension MIDIImporterTests {
     }
 
     @Test
-    func convert_namedTracksSharingAChannel_produceOnePartPerTrack() throws {
-        // The common single-instrument convention: every part shares one
-        // channel, and only the track boundary (plus each track's own
-        // `sequenceTrackName`) distinguishes them.
+    func convert_namedTracksSharingAChannel_produceOnePartWithAStrandPerTrack() throws {
+        // A channel is one sound, so the tracks on it are strands of one
+        // part; their names share no start, so the part takes the first's
+        // and each strand its own. With Join Tracks Sharing a Channel off,
+        // each track is a part, as it used to be.
         let rightHandName = try #require(SMFText(stringValue: "Right Hand"))
         let leftHandName = try #require(SMFText(stringValue: "Left Hand"))
         let channel = MIDIChannel(1)
@@ -200,11 +233,15 @@ extension MIDIImporterTests {
                                    division: .metrical(SMFTickRate(480)),
                                    tracks: [rightHandTrack, leftHandTrack])
         let work = try MIDI.Importer().convert(sequence)
+        let separate = try MIDI.Importer().convert(sequence, options: ImportOptions(joinTracksSharingChannel: false))
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases,
+              case let .keyboardBeat(separateParts, _, _, _) = separate.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
-        #expect(parts.map(\.name) == ["Right Hand", "Left Hand"])
+        #expect(parts.map(\.name) == ["Right Hand"])
+        #expect(parts.first?.strands.map(\.name) == ["Right Hand", "Left Hand"])
+        #expect(separateParts.map(\.name) == ["Right Hand", "Left Hand"])
     }
 
     @Test
@@ -238,7 +275,7 @@ extension MIDIImporterTests {
                                    tracks: [rightHandTrack, leftHandTrack])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         #expect(parts.map(\.name) == ["Right Hand, Channel 1",
@@ -264,10 +301,10 @@ extension MIDIImporterTests {
                                    tracks: [paddedTrack, otherTrack])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
-        #expect(parts.map(\.name) == ["Right Hand", "Left Hand"])
+        #expect(parts.first?.strands.map(\.name) == ["Right Hand", "Left Hand"])
     }
 
     @Test
@@ -290,7 +327,7 @@ extension MIDIImporterTests {
         var noteVelocities: [UInt: Int?] = [:]
         var dynamicVelocities: [Int?] = []
 
-        for note in part.noteTable {
+        for note in part.mergedNoteTable {
             noteVelocities[note.startPitch.uintValue] = intValue(note.extras, .attackVelocity)
         }
 
@@ -335,7 +372,7 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         #expect(parts.first?.instrumentTable[.zero] == Instrument("Violin"))
@@ -352,7 +389,7 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         var entryChannels: [Int?] = []
@@ -391,7 +428,7 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         #expect(work.name == "My Song")
@@ -486,7 +523,7 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(_, tempoMap, _, _) = work.content
+        guard case let .keyboardBeat(_, tempoMap, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         #expect(!tempoMap.isEmpty)
@@ -509,7 +546,7 @@ extension MIDIImporterTests {
         let parts = try #require(keyboardBeatParts(of: work))
         var notes: [(BeatTime, BeatDuration)] = []
 
-        for note in parts.first?.noteTable ?? NoteTable() {
+        for note in parts.first?.mergedNoteTable ?? NoteTable() {
             notes.append((note.attack, note.duration))
         }
 
@@ -537,7 +574,7 @@ extension MIDIImporterTests {
         let parts = try #require(keyboardBeatParts(of: work))
         var attack: BeatTime?
 
-        for note in parts.first?.noteTable ?? NoteTable() {
+        for note in parts.first?.mergedNoteTable ?? NoteTable() {
             attack = note.attack
         }
 
@@ -577,7 +614,7 @@ extension MIDIImporterTests {
         let parts = try #require(keyboardWallParts(of: work))
         var notes: [(WallTime, WallDuration)] = []
 
-        for note in parts.first?.noteTable ?? NoteTable() {
+        for note in parts.first?.mergedNoteTable ?? NoteTable() {
             notes.append((note.attack, note.duration))
         }
 
@@ -650,6 +687,19 @@ extension MIDIImporterTests {
     }
 
     @Test
+    func convert_twoTracksOnOneChannel_areOnePart_withOneSustainPedal() throws {
+        let sequence = midiSequence([midiTrack("Piano RH", channel: 1, key: 72, sustain: true),
+                                     midiTrack("Piano LH", channel: 1, key: 48)])
+        let parts = try midiParts(sequence)
+
+        #expect(parts.map(\.name) == ["Piano"])
+        #expect(parts[0].strands.map(\.name) == ["RH", "LH"])
+        #expect(parts[0].strands.map { $0.noteTable.map(\.startPitch) } == [[NoteNumber(72)], [NoteNumber(48)]])
+        #expect(parts[0].pedals[.sustain]?.map(\.level) == [.down, .up])
+        #expect(intValue(parts[0].extras, .midiChannel) == 1)
+    }
+
+    @Test
     func convert_unnamedTrack_partNamedByChannel() throws {
         let channel = MIDIChannel(1)
         let key = MIDIData1Value(0x3c)
@@ -663,7 +713,7 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content
+        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
         #expect(parts.map(\.name) == ["Channel 1"])

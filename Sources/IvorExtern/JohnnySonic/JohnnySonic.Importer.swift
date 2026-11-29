@@ -379,6 +379,7 @@ extension JohnnySonic.Importer: ImporterProtocol {
 
     internal func read(from file: FileWrapper,
                        as fileFormat: FileFormat,
+                       options: ImportOptions = .default,
                        warnings: WarningCollector = WarningCollector()) throws(JohnnySonic.Error) -> [Work] {
         switch fileFormat {
         case .dkm:

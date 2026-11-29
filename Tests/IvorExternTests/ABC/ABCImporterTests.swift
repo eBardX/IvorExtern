@@ -101,6 +101,46 @@ extension ABCImporterTests {
     }
 
     @Test
+    func read_bracedPiano_isOnePart_aStrandPerStaff() throws {
+        let piano = try onlyABCPart(Fixtures.pianoABC)
+
+        #expect(piano.name == "Piano")
+        #expect(piano.strands.map(\.name) == ["RH", "LH"])
+        #expect(piano.strands.map { intValue($0.extras, .exportStaff) } == [1, 2])
+        #expect(piano.strands.map { stringValue($0.extras, .exportClef) } == ["treble", "bass"])
+        #expect(piano.strands.map { $0.noteTable.map(\.startPitch) } == [[.c4, .d4], [.c3, .d3]])
+    }
+
+    @Test
+    func read_bracedPiano_joinBracedPartsOff_isTwoParts() throws {
+        let parts = try abcParts(Fixtures.pianoABC, options: ImportOptions(joinBracedParts: false))
+
+        #expect(parts.map(\.name) == ["Piano", "LH"])
+    }
+
+    @Test
+    func read_bracedViolinsInsideABracket_stayParts() throws {
+        let parts = try abcParts("""
+            X:1
+            T:Strings
+            %%score [{Vln1 | Vln2} | Vla]
+            M:4/4
+            L:1/4
+            V:Vln1
+            V:Vln2
+            V:Vla clef=alto
+            K:C
+            [V:Vln1] c d|
+            [V:Vln2] E F|
+            [V:Vla] C D|
+            """)
+
+        #expect(parts.map(\.name) == ["Vln1", "Vln2", "Vla"])
+        #expect(parts.allSatisfy { $0.strands.count == 1 })
+        #expect(stringValue(parts[2].strands[0].extras, .exportClef) == "alto")
+    }
+
+    @Test
     func read_chordProducesSimultaneousNotes() throws {
         let abc = """
             X:1
@@ -327,6 +367,20 @@ extension ABCImporterTests {
             """)
 
         #expect(meterSummary(work.meterTable) == ["0 4/4", "1 6/8", "7/4 2+2+3/8"])
+    }
+
+    @Test
+    func read_laterScore_isIgnored_withAWarning() throws {
+        let abc = Fixtures.pianoABC + "\n%%score RH LH\n[V:RH] e f|\n"
+        let warnings = WarningCollector()
+        let works = try ABC.Importer().read(from: FileWrapper(regularFileWithContents: Data(abc.utf8)),
+                                            as: .abc,
+                                            warnings: warnings)
+        let work = try #require(works.first)
+        let parts = try #require(standardBeatParts(of: work))
+
+        #expect(parts.count == 1)
+        #expect(warnings.warnings == [ExternWarning(kind: .ignoredScoreLayout, count: 1, workIndex: 0)])
     }
 
     @Test
@@ -642,6 +696,29 @@ extension ABCImporterTests {
     }
 
     @Test
+    func read_parenthesizedPair_isOnePart_aStrandPerVoice() throws {
+        let parts = try abcParts("""
+            X:1
+            T:Choir
+            %%score (S A) T
+            M:4/4
+            L:1/4
+            V:S name="Soprano"
+            V:A name="Alto"
+            V:T
+            K:C
+            [V:S] e f|
+            [V:A] c d|
+            [V:T] G, A,|
+            """)
+
+        #expect(parts.map(\.name) == ["Soprano", "T"])
+        #expect(parts[0].strands.map(\.name) == ["S", "Alto"])
+        #expect(parts[0].strands.map { intValue($0.extras, .exportStaff) } == [1, 1])
+        #expect(parts[0].strands.map { $0.noteTable.map { intValue($0.extras, .exportVoice) } } == [[1, 1], [2, 2]])
+    }
+
+    @Test
     func read_pedAndPedUp_populateSustainTable() throws {
         let part = try abcPedalPart("C !ped!D !ped-up!E F")
 
@@ -677,7 +754,7 @@ extension ABCImporterTests {
             |: C D | E F :|
             """))?.first)
 
-        #expect(part.noteTable.map(\.attack) == (0..<8).map { beat($0, 4) })
+        #expect(part.mergedNoteTable.map(\.attack) == (0..<8).map { beat($0, 4) })
     }
 
     @Test
@@ -825,7 +902,7 @@ extension ABCImporterTests {
             D
             """)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content
+        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(tempoMap.map(\.beatTime) == [.zero, beat(1, 4), beat(1, 4)])
@@ -846,7 +923,7 @@ extension ABCImporterTests {
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content
+        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(!tempoMap.isEmpty)
@@ -881,7 +958,7 @@ extension ABCImporterTests {
         expected.insert(attack: .zero, duration: .quarter, pitch: "E4")
         expected.insert(attack: BeatTime.zero + .quarter, duration: .quarter, pitch: "G4")
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).noteTable, expected)
+        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).mergedNoteTable, expected)
     }
 
     @Test
@@ -926,7 +1003,7 @@ extension ABCImporterTests {
         expected.insert(attack: .zero, duration: dur(1, 2), pitch: "E4")
         expected.insert(attack: BeatTime.zero + .quarter, duration: .quarter, pitch: "C4")
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).noteTable, expected)
+        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).mergedNoteTable, expected)
     }
 
     @Test

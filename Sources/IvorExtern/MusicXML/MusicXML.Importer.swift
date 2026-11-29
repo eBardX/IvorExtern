@@ -24,9 +24,10 @@ extension MusicXML.Importer {
     // MARK: Internal Instance Methods
 
     internal func convert(_ document: MusicXML.Document,
+                          options: ImportOptions = .default,
                           warnings: WarningCollector = WarningCollector()) throws(MusicXML.Error) -> Work {
         do {
-            return try Self._convert(document, warnings: warnings)
+            return try Self._convert(document, options: options, warnings: warnings)
         } catch let error as any EnhancedError {
             throw MusicXML.Error.convertFailure(error)
         } catch {
@@ -34,10 +35,53 @@ extension MusicXML.Importer {
         }
     }
 
+    // MARK: Private Type Properties
+
+    // MusicXML's defaults for the on-or-off import options: every one off.
+    private static let optionDefaults: [ImportOptions.Key: Bool] = [:]
+
     // MARK: Private Type Methods
+
+    // The score-part ids of each brace `<part-group>`, for `joinBracedParts`.
+    // A brace nested in another joins with it.
+    private static func _bracedGroups(_ score: MusicXML.Score) -> [[String]] {
+        var openBraces: [(number: String, ids: [String])] = []
+        var groups: [[String]] = []
+
+        for item in score.partList.items {
+            switch item {
+            case let .partGroup(group) where group.kind == .start:
+                if group.symbol?.value == .brace {
+                    openBraces.append((group.number, []))
+                }
+
+            case let .partGroup(group) where group.kind == .stop:
+                if let index = openBraces.lastIndex(where: { $0.number == group.number }) {
+                    let closed = openBraces.remove(at: index)
+
+                    if openBraces.isEmpty {
+                        groups.append(closed.ids)
+                    } else {
+                        openBraces[openBraces.count - 1].ids += closed.ids
+                    }
+                }
+
+            case let .scorePart(scorePart):
+                if !openBraces.isEmpty {
+                    openBraces[openBraces.count - 1].ids.append(scorePart.id)
+                }
+
+            default:
+                break
+            }
+        }
+
+        return groups.filter { $0.count > 1 }
+    }
 
     // What the walk drops is reported against the one work.
     private static func _convert(_ document: MusicXML.Document,
+                                 options: ImportOptions,
                                  warnings: WarningCollector) throws -> Work {
         let (normalized, _) = MusicXML.Normalizer().normalize(document)
         let (validated, issues) = try MusicXML.Validator().validate(normalized)
@@ -57,71 +101,135 @@ extension MusicXML.Importer {
         }
 
         let groupNames = _groupNames(score)
+        let strandsFromVoices = options.isOn(.strandsFromVoices, defaults: optionDefaults)
+        var strandWarnings: [ExternWarning.Kind: Int] = [:]
+        let parts = results.map {
+            _convert($0,
+                     groupName: groupNames[$0.part.part.id],
+                     strandsFromVoices: strandsFromVoices,
+                     warnings: &strandWarnings)
+        }
 
-        return try Work(name: determineWorkName(score),
-                        content: .standardBeat(fillEmptyPartNames(_convert(results, groupNames)),
+        for (kind, count) in strandWarnings {
+            warnings.add(kind, count: count, workIndex: 0)
+        }
+
+        var work = Work(name: determineWorkName(score),
+                        content: .standardBeat(fillEmptyPartNames(parts),
                                                _makeTempoMap(results.flatMap(\.tempoEvents)),
                                                makeMeterTable(results.first?.barlines ?? []),
                                                makeKeyTable(results.first?.keyEvents ?? [])),
                         info: determineWorkInfo(score))
+
+        if options.isOn(.joinBracedParts, defaults: optionDefaults) {
+            let partIDs = Dictionary(uniqueKeysWithValues: zip(results.map(\.part.part.id), work.partIDs))
+
+            for group in _bracedGroups(score) {
+                try work.joinParts(Set(group.compactMap { partIDs[$0] }))
+            }
+        }
+
+        return work
     }
 
-    // Each Ivor `Part` carries a single note table, so a MusicXML part with
-    // several simultaneous voices becomes several Ivor `Part`s — one per
-    // voice — rather than collapsing them together. A part with no voices
-    // still yields one empty `Part`, named by `determinePartName`. Pan, like
-    // an instrument assignment, applies to the whole MusicXML part rather
-    // than any one voice, so every voice split from the same part shares the
-    // one pan map built from that part's own `<sound>` events, and the same
-    // goes for its pedal tables. Dynamics
-    // split the opposite way: a voice with any note carrying its own
-    // `dynamics` (velocity) attribute uses a map built purely from those —
-    // the more precise, MIDI-style source — falling back to the part's
-    // shared, notated `<direction>` dynamics marks only when the voice has
-    // no velocity data of its own.
-    private static func _convert(_ part: MusicXML.Part,
+    // One Ivor `Part` per `<score-part>`, its strands laid out by the number
+    // of staves: a part on one staff gets a strand per voice, and a part on
+    // several staves a strand per staff, each voice going to its home staff
+    // (the staff most of its notes are on), so a melody that dips onto the
+    // lower staff stays in the upper strand. With `strandsFromVoices`, every
+    // voice is a strand whatever the staves. Strands go in staff order, then
+    // voice order, and are unnamed; the part keeps its own name.
+    //
+    // Each strand records its staff (`exportStaff`, when the part has more
+    // than one strand or staff) and that staff's clef (`exportClef`), and
+    // each note the voice it was written in within its staff (`exportVoice`,
+    // where the staff has more than one), so that export lays the part out
+    // again as it was. A part with no voices still yields one empty strand.
+    //
+    // Pan, pedals, the instrument and the channel belong to the part. So do
+    // dynamics directions without a `<staff>`; in a part with several staves
+    // one with a staff goes to that staff's strands, and a strand whose
+    // voices carry note-level `dynamics` (velocity) data plays a map built
+    // from those instead. The maps are then collapsed (see
+    // `collapsedDynamicMaps`), so a piano whose staves have the same
+    // dynamics, or dynamics written on one staff only, has one part map. A
+    // strand whose notes name an `<instrument>` other than the part's first
+    // gets an instrument table of its own (the most common, with a warning
+    // if its notes name several). Every voice's fermatas and caesuras go in
+    // the part's one mark table, coinciding marks once.
+    private static func _convert(_ result: Walker.WalkResult,
                                  groupName: String?,
-                                 panMap: PanMap<BeatTime>,
-                                 pedals: [Pedal: PedalTable<BeatTime>],
-                                 directionDynamicMap: DynamicMap<BeatTime>) -> [Part<BeatTime, Pitch>] {
-        let instrumentTable = _makeInstrumentTable(part.part)
-        let extras = _makeExtras(part.part)
+                                 strandsFromVoices: Bool,
+                                 warnings: inout [ExternWarning.Kind: Int]) -> Part<BeatTime, Pitch> {
+        let part = result.part
+        let scorePart = part.part
+        let staffCount = max(part.staffCount, 1)
+        let layouts = _strandLayouts(part, strandsFromVoices: strandsFromVoices)
+        let writesStaff = staffCount > 1 || layouts.count > 1
+        let partEvents = result.directionDynamicEvents.filter { staffCount == 1 || $0.staff == nil }
+        let firstInstrumentID = scorePart.instrument.first?.id
+        var strands: [Strand<BeatTime, Pitch>] = []
+        var strandMaps: [DynamicMap<BeatTime>?] = []
 
-        guard !part.voices.isEmpty
-        else { return [Part(name: determinePartName(part.part, groupName: groupName),
-                            noteTable: NoteTable(),
-                            dynamicMap: directionDynamicMap,
-                            instrumentTable: instrumentTable,
-                            panMap: panMap,
-                            pedals: pedals,
-                            extras: extras)] }
+        for layout in layouts {
+            let noteDynamicEvents = layout.voices.flatMap(\.noteDynamicEvents)
+            let staffEvents = staffCount > 1 ? result.directionDynamicEvents.filter { $0.staff == layout.staff } : []
 
-        return part.voices.enumerated().map { index, voice in
-            let dynamicMap = voice.noteDynamicEvents.isEmpty ? directionDynamicMap : _makeDynamicMap(voice.noteDynamicEvents)
+            let strandMap: DynamicMap<BeatTime>? = if !noteDynamicEvents.isEmpty {
+                _makeDynamicMap(noteDynamicEvents)
+            } else if !staffEvents.isEmpty {
+                _makeDirectionDynamicMap(partEvents + staffEvents)
+            } else {
+                nil
+            }
 
-            return Part(name: _makePartName(part.part,
-                                            groupName,
-                                            index,
-                                            part.voices.count),
-                        noteTable: voice.noteTable,
-                        dynamicMap: dynamicMap,
-                        instrumentTable: instrumentTable,
-                        panMap: panMap,
-                        pedals: pedals,
-                        markTable: voice.markTable,
-                        extras: extras)
+            strandMaps.append(strandMap)
+
+            var noteTable = NoteTable<BeatTime, Pitch>()
+
+            for voice in layout.voices {
+                guard let number = layout.voiceNumbers[voice.id]
+                else {
+                    noteTable.merge(with: voice.noteTable)
+                    continue
+                }
+
+                noteTable.merge(with: addingNoteExtra(Extra(name: Extra.exportVoice.name, values: [.int(number)]),
+                                                      to: voice.noteTable))
+            }
+
+            var elements: [Extra] = []
+
+            if writesStaff {
+                elements.append(Extra(name: Extra.exportStaff.name, values: [.int(Int(layout.staff))]))
+            }
+
+            if let clef = part.clefs[layout.staff].flatMap(convertToExportClef) {
+                elements.append(Extra(name: Extra.exportClef.name, values: [.string(clef)]))
+            }
+
+            let instrumentID = _strandInstrumentID(layout.voices, warnings: &warnings).flatMap { $0 == firstInstrumentID ? nil : $0 }
+
+            strands.append(Strand(noteTable: noteTable,
+                                  instrumentTable: instrumentID.map { _makeInstrumentTable(scorePart, instrumentID: $0) },
+                                  extras: elements.isEmpty ? nil : Extras(elements: elements)))
         }
-    }
 
-    private static func _convert(_ results: [Walker.WalkResult],
-                                 _ groupNames: [String: String]) -> [Part<BeatTime, Pitch>] {
-        results.flatMap {
-            _convert($0.part,
-                     groupName: groupNames[$0.part.part.id],
-                     panMap: _makePanMap($0.part.part, $0.panEvents),
-                     pedals: _makePedals($0.pedalEvents),
-                     directionDynamicMap: _makeDirectionDynamicMap($0.directionDynamicEvents))
+        let (partMap, collapsedMaps) = collapsedDynamicMaps(partMap: _makeDirectionDynamicMap(partEvents),
+                                                            strandMaps: strandMaps)
+
+        for index in strands.indices {
+            strands[index].dynamicMap = collapsedMaps[index]
         }
+
+        return Part(name: determinePartName(scorePart, groupName: groupName),
+                    strands: strands,
+                    dynamicMap: partMap,
+                    instrumentTable: _makeInstrumentTable(scorePart),
+                    panMap: _makePanMap(scorePart, result.panEvents),
+                    pedals: _makePedals(result.pedalEvents),
+                    markTable: mergedMarkTables(part.voices.map(\.markTable)),
+                    extras: _makeExtras(scorePart))
     }
 
     // Maps each score-part id to the name of its nearest enclosing *named*
@@ -273,10 +381,17 @@ extension MusicXML.Importer {
     // data would have nowhere to attach and would silently vanish on
     // import. Its channel isn't instrument data: it goes in the part's own
     // extras instead (see `_makeExtras`).
-    private static func _makeInstrumentTable(_ scorePart: MusicXML.ScorePart) -> InstrumentTable<BeatTime> {
+    //
+    // `instrumentID` picks the `<score-instrument>` (and its
+    // `<midi-instrument>`) by id, for a strand whose notes name one; `nil`
+    // takes the first, the part's.
+    private static func _makeInstrumentTable(_ scorePart: MusicXML.ScorePart,
+                                             instrumentID: String? = nil) -> InstrumentTable<BeatTime> {
         var instrumentTable = InstrumentTable<BeatTime>()
-        let midiInstrument = scorePart.group2.lazy.compactMap(\.midiInstrument).first
-        let instrument = convertToInstrument(scorePart)
+        let scoreInstrument = instrumentID.flatMap { id in scorePart.instrument.first { $0.id == id } } ?? scorePart.instrument.first
+        let midiInstruments = scorePart.group2.compactMap(\.midiInstrument)
+        let midiInstrument = instrumentID.flatMap { id in midiInstruments.first { $0.id == id } } ?? midiInstruments.first
+        let instrument = convertToInstrument(scorePart, instrumentID: instrumentID)
 
         var elements: [Extra] = []
 
@@ -305,11 +420,11 @@ extension MusicXML.Importer {
         // `<instrument-name>` names the instrument for display as well
         // as for playback (see `convertToInstrument(_:)`), so it's also
         // kept as an `instrumentName` extra, alongside its abbreviation.
-        if let name = scorePart.instrument.first?.name.normalizingWhitespace().nilIfEmpty {
+        if let name = scoreInstrument?.name.normalizingWhitespace().nilIfEmpty {
             elements.append(Extra(name: Extra.instrumentName.name, values: [.string(name)]))
         }
 
-        if let abbreviation = scorePart.instrument.first?.abbreviation?.normalizingWhitespace().nilIfEmpty {
+        if let abbreviation = scoreInstrument?.abbreviation?.normalizingWhitespace().nilIfEmpty {
             elements.append(Extra(name: Extra.instrumentAbbreviation.name, values: [.string(abbreviation)]))
         }
 
@@ -360,28 +475,6 @@ extension MusicXML.Importer {
         return panMap
     }
 
-    // A part's own name is used as-is when it has a single voice — the
-    // common case, and the name a listener actually recognizes — and
-    // disambiguated with the voice's 1-based position within the part only
-    // when there is more than one. The `<voice>` element's own identifier
-    // isn't used: it is often numbered per staff (a piano's left hand
-    // starting at `5`), which means little to a listener. An unnamed part's
-    // voices stay unnamed here, left for `fillEmptyPartNames` to number by
-    // position across the whole work, rather than starting a second,
-    // independent "Voice N" scheme free to collide with that one.
-    private static func _makePartName(_ scorePart: MusicXML.ScorePart,
-                                      _ groupName: String?,
-                                      _ index: Int,
-                                      _ voiceCount: Int) -> String {
-        let partName = determinePartName(scorePart, groupName: groupName)
-
-        guard voiceCount > 1,
-              !partName.isEmpty
-        else { return partName }
-
-        return "\(partName), Voice \(index + 1)"
-    }
-
     // Inserted in walk order, so same-time entries — a `change`'s Up then
     // Down — keep their order.
     private static func _makePedals(_ events: [(beatTime: BeatTime, pedal: Pedal, level: Pedal.Level)]) -> [Pedal: PedalTable<BeatTime>] {
@@ -417,6 +510,66 @@ extension MusicXML.Importer {
         return tempoMap
     }
 
+    // The instrument a strand's notes name, by `<instrument>` id: the one
+    // most of them name, the first written on a tie, or `nil` if none name
+    // one. Naming several is reported.
+    private static func _strandInstrumentID(_ voices: [MusicXML.Voice],
+                                            warnings: inout [ExternWarning.Kind: Int]) -> String? {
+        var counts: [String: Int] = [:]
+
+        for voice in voices {
+            counts.merge(voice.instrumentCounts, uniquingKeysWith: +)
+        }
+
+        if counts.count > 1 {
+            warnings[.mixedStrandInstruments, default: 0] += 1
+        }
+
+        return counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+    }
+
+    // How a part's voices become strands (see `_convert(_:groupName:...)`):
+    // each strand's staff and voices, and the number, within its staff, of
+    // each voice on a staff that has more than one.
+    private static func _strandLayouts(_ part: MusicXML.Part,
+                                       strandsFromVoices: Bool) -> [StrandLayout] {
+        let staffCount = UInt(max(part.staffCount, 1))
+        let byVoice = staffCount == 1 || strandsFromVoices
+
+        func staff(of voice: MusicXML.Voice) -> UInt {
+            staffCount == 1 ? 1 : min(max(voice.homeStaff, 1), staffCount)
+        }
+
+        var voiceNumbers: [String?: Int] = [:]
+
+        for staffNumber in 1...staffCount {
+            let onStaff = part.voices.filter { staff(of: $0) == staffNumber }
+
+            if onStaff.count > 1 {
+                for (index, voice) in onStaff.enumerated() {
+                    voiceNumbers[voice.id] = index + 1
+                }
+            }
+        }
+
+        if byVoice {
+            let voices = part.voices.enumerated()
+                .sorted { (staff(of: $0.element), $0.offset) < (staff(of: $1.element), $1.offset) }
+                .map(\.element)
+
+            guard !voices.isEmpty
+            else { return [StrandLayout(staff: 1, voiceNumbers: [:], voices: [])] }
+
+            return voices.map { StrandLayout(staff: staff(of: $0), voiceNumbers: voiceNumbers, voices: [$0]) }
+        }
+
+        return (1...staffCount).map { staffNumber in
+            StrandLayout(staff: staffNumber,
+                         voiceNumbers: voiceNumbers,
+                         voices: part.voices.filter { staff(of: $0) == staffNumber })
+        }
+    }
+
     // MARK: Private Instance Methods
 
     private func _parse(_ file: FileWrapper,
@@ -429,10 +582,11 @@ extension MusicXML.Importer {
 
     private func _read(_ file: FileWrapper,
                        _ compressed: Bool,
+                       _ options: ImportOptions,
                        _ warnings: WarningCollector) throws -> [Work] {
         let document = try _parse(file, compressed)
 
-        return try [convert(document, warnings: warnings)]
+        return try [convert(document, options: options, warnings: warnings)]
     }
 }
 
@@ -448,20 +602,24 @@ extension MusicXML.Importer: ImporterProtocol {
     }
 
     internal var supportedOptions: Set<ImportOptions.Key> {
-        [.pedalSimplification]
+        [.dropEmptyStavesAndVoices,
+         .joinBracedParts,
+         .pedalSimplification,
+         .strandsFromVoices]
     }
 
     // MARK: Internal Instance Methods
 
     internal func read(from file: FileWrapper,
                        as fileFormat: FileFormat,
+                       options: ImportOptions = .default,
                        warnings: WarningCollector = WarningCollector()) throws -> [Work] {
         switch fileFormat {
         case .musicXML:
-            return try _read(file, false, warnings)
+            return try _read(file, false, options, warnings)
 
         case .mxl:
-            return try _read(file, true, warnings)
+            return try _read(file, true, options, warnings)
 
         default:
             throw MusicXML.Error.unsupportedFileFormat(fileFormat.displayName)

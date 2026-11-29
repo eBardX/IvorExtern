@@ -44,6 +44,7 @@ extension ABC.Exporter {
 
     private static let midiDirectiveName = ABCDirective.Name(stringValue: "MIDI").require()
     private static let programKeyword    = "program"
+    private static let scoreDirectiveName = ABCDirective.Name(stringValue: "score").require()
 
     // MARK: Private Type Methods
 
@@ -71,7 +72,7 @@ extension ABC.Exporter {
 
     private static func _convert(work: Work,
                                  report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> ABCTune {
-        guard case let .standardBeat(parts, tempoMap, meterTable, keyTable) = work.content
+        guard case let .standardBeat(parts, tempoMap, meterTable, keyTable) = work.content.cases
         else {
             guard work.pitchNotation == .standard
             else { throw ABC.Error.unsupportedPitchNotation(work.pitchNotation) }
@@ -81,12 +82,16 @@ extension ABC.Exporter {
 
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)
+        let voiceGroups = parts.map { ExportLayout(part: $0).voiceParts(of: $0) }
+        let voices = voiceGroups.flatMap(\.self)
         let header = _makeHeader(work: work,
-                                 parts: parts,
+                                 parts: voices,
+                                 voiceLayout: voiceLayout(parts: parts),
                                  tempoMap: tempoMap,
                                  firstBar: bars.first,
                                  keyTable: keyTable)
-        let body = try _makeBody(parts: parts,
+        let body = try _makeBody(parts: voices,
+                                 sharedRolls: RollKey.sharedRolls(inGroups: voiceGroups),
                                  bars: bars,
                                  keyTable: keyTable,
                                  report: report)
@@ -272,12 +277,12 @@ extension ABC.Exporter {
     }
 
     private static func _makeBody(parts: [Part<BeatTime, Pitch>],
+                                  sharedRolls: [RollKey: Int],
                                   bars: [ExportBar],
                                   keyTable: KeyTable,
                                   report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
         var body: [ABCBodyEntry] = []
         let needsVoiceFields = _needsVoiceFields(parts: parts)
-        let sharedRolls = RollKey.sharedRolls(parts)
 
         for index in parts.indices {
             if needsVoiceFields {
@@ -299,8 +304,13 @@ extension ABC.Exporter {
     // a later change is an inline field in the body. Likewise the `K:` field
     // is the key at time 0, or `K:C` if there's none (ABC requires
     // a `K:`), and a later one is an inline field in each voice.
+    //
+    // `parts` are the voices to write (see `ExportLayout.voiceParts(of:)`), and `voiceLayout`
+    // each voice's clef (where its part has several voices, or a strand's hint gives one) and
+    // the `%%score` that groups them, if any part has several.
     private static func _makeHeader(work: Work,
                                     parts: [Part<BeatTime, Pitch>],
+                                    voiceLayout: (clefs: [ABCClef?], score: String?),
                                     tempoMap: TempoMap,
                                     firstBar: ExportBar?,
                                     keyTable: KeyTable) -> [ABCHeaderEntry] {
@@ -325,11 +335,16 @@ extension ABC.Exporter {
             header.append(.field(.tempo(tempo)))
         }
 
+        if let score = voiceLayout.score {
+            header.append(.directive(ABCDirective(name: scoreDirectiveName, value: score)))
+        }
+
         if _needsVoiceFields(parts: parts) {
             for index in parts.indices {
                 header.append(.field(.voice(_makeVoice(part: parts[index],
                                                        index: index,
-                                                       count: parts.count))))
+                                                       count: parts.count,
+                                                       clef: voiceLayout.clefs[index]))))
             }
         }
 
@@ -365,7 +380,7 @@ extension ABC.Exporter {
                                       keyTable: KeyTable,
                                       sharedRolls: [RollKey: Int],
                                       report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
-        let tones = ExportTone.tones(of: part.noteTable)
+        let tones = ExportTone.tones(of: part.mergedNoteTable)
         let annotations = _dynamicAnnotations(part.dynamicMap)
         let directives = _instrumentDirectives(part)
         let pedalDecorations = _pedalDecorations(part.pedals[.sustain])
@@ -548,7 +563,8 @@ extension ABC.Exporter {
     // fallback from position.
     private static func _makeVoice(part: Part<BeatTime, Pitch>,
                                    index: Int,
-                                   count: Int) -> ABCVoice {
+                                   count: Int,
+                                   clef: ABCClef?) -> ABCVoice {
         var properties: [String: String] = [:]
 
         if !part.name.isEmpty,
@@ -557,6 +573,7 @@ extension ABC.Exporter {
         }
 
         return ABCVoice(id: _voiceID(index: index),
+                        clef: clef,
                         properties: properties).require()
     }
 

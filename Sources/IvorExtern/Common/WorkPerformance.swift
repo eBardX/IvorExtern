@@ -11,14 +11,22 @@ private import IvorTuning
 ///
 /// The times are kept exactly as the work has them — never as
 /// floating-point seconds — so that events at the same time are ordered as
-/// ``Event`` says, never by rounding. Each part has a channel of its own,
-/// skipping channel 10, which General MIDI keeps for percussion, until there
-/// are more parts than channels, when they share.
+/// ``Event`` says, never by rounding.
+///
+/// Channels are given out by the channel rule. A part’s strands that have
+/// neither an instrument table nor a dynamic map of their own share one
+/// channel, so one sustain pedal holds both hands of a piano. Every other
+/// strand with notes gets a channel of its own, so that two instruments can
+/// sound at once and each strand’s expression can follow its own dynamics;
+/// an empty strand of that kind gets none. Channels are given out in the
+/// work’s order — parts, then each part’s channels in score order of their
+/// strands — skipping channel 10, which General MIDI keeps for percussion,
+/// until they run out, when they share.
 ///
 /// Each of a part’s instruments sounds as the realization assigns it — the
 /// part’s own assignment, else the realization’s default — and plays on the
 /// assignment’s channel, if it names one, or a percussion patch on channel
-/// 10, or else on the part’s own channel. An instrument the realization
+/// 10, or else on the channel its strands were given. An instrument the realization
 /// doesn’t assign sounds as ``IvorMIDI/MIDIPatch/init(instrument:)`` has it.
 /// Every channel a part uses gets its first patch at the start, so an
 /// instrument change that moves to another channel sends no program change
@@ -27,8 +35,9 @@ private import IvorTuning
 /// one, which is then reset to bank 0 (see
 /// ``IvorMIDI/MIDIPatch/selectionMessages(on:after:)``).
 ///
-/// Each note sounds at the velocity of the part’s dynamic level at its
-/// attack, so a crescendo rises note by note — or, where an importer kept
+/// Each note sounds at the velocity of its strand’s dynamic level at its
+/// attack — the strand’s own dynamic map, or else the part’s — so a
+/// crescendo rises note by note — or, where an importer kept
 /// the note’s exact velocity (its `attackVelocity` extra), at that.
 ///
 /// Pan and expression are per channel, so each channel takes those of the
@@ -39,7 +48,10 @@ private import IvorTuning
 /// 14-bit pan, where an importer kept one, is sent as it is.
 ///
 /// A part also sends expression (CC 11) on every channel it owns except
-/// percussion, starting at the start, so that a crescendo or diminuendo
+/// percussion, starting at the start, following the dynamics of the strands
+/// on each channel. Where strands share a channel (as an assignment can make
+/// them), the first in score order owns its expression and the others play
+/// plain velocities. Expression is sent so that a crescendo or diminuendo
 /// reaches a note already sounding, wherever a held note would otherwise
 /// drift audibly from the written level. The expression is relative to the
 /// velocity: a note attacking during one has a higher velocity, so it still
@@ -59,8 +71,8 @@ private import IvorTuning
 /// pedals are still sent. Portamento (CC 65) isn’t sent yet: a future
 /// gliding-notes feature will send it, and decide who owns it.
 ///
-/// Every note says which part it belongs to, so that a mixer can mute one
-/// part of several sharing a channel. The performance itself sends no channel
+/// Every note says which part, and which strand of it, it belongs to, so
+/// that a mixer can mute one part or strand of several sharing a channel. The performance itself sends no channel
 /// volume (CC 7), which it leaves to the mixer.
 ///
 /// For now a note that glides plays its start key only. Only a
@@ -97,43 +109,74 @@ public struct WorkPerformance {
     public init?(work: Work,
                  realization: Realization? = nil,
                  partsWithoutExpression: Set<Int> = []) {
-        guard case let .keyboardWall(parts) = work.content
+        guard case let .keyboardWall(parts) = work.content.cases
         else { return nil }
 
-        let partChannels = parts.indices.map { Self.channels[$0 % Self.channels.count] }
+        let partGroups = parts.map(ChannelGroup.groups(of:))
         var events: [Event] = []
+        var groupSounds: [[Sounds]] = []
+        var nextSlot = 0
         var ownedChannels: Set<MIDIChannel> = []
         var ownedChannelSets: [[MIDIChannel]] = []
         var partChannelSets: [[MIDIChannel]] = []
-        var partSounds: [[Instrument: (MIDIChannel, MIDIPatch)]] = []
+        var partChannels: [MIDIChannel] = []
 
-        for (part, channel) in zip(parts, partChannels) {
-            let (patchEvents, channels, sounds) = Self._patchEvents(for: part,
-                                                                    on: channel,
-                                                                    realization: realization)
+        for (part, groups) in zip(parts, partGroups) {
+            var patches: [MIDIChannel: MIDIPatch] = [:]
+            var sounds: [Sounds] = []
 
-            events += patchEvents
+            for group in groups {
+                let channel = Self.channels[nextSlot % Self.channels.count]
+                let (patchEvents, groupSound) = Self._patchEvents(for: group.instrumentTable,
+                                                                  in: part.partID,
+                                                                  on: channel,
+                                                                  realization: realization,
+                                                                  patches: &patches)
 
-            partChannelSets.append(channels)
-            partSounds.append(sounds)
+                if sounds.isEmpty {
+                    partChannels.append(channel)
+                }
+
+                events += patchEvents
+                nextSlot += 1
+
+                sounds.append(groupSound)
+            }
+
+            groupSounds.append(sounds)
+            partChannelSets.append(patches.keys.sorted())
         }
 
         for (index, part) in parts.enumerated() {
             let channels = partChannelSets[index].filter { ownedChannels.insert($0).inserted }
-            let expressive = partsWithoutExpression.contains(index) ? [] : channels.filter { $0 != Self.percussionChannel }
-            let expression = Expression(part: part)
+            var expressionChannels = partsWithoutExpression.contains(index) ? [] : Set(channels.filter { $0 != Self.percussionChannel })
 
             ownedChannelSets.append(channels)
 
-            events += Self._noteEvents(for: part,
-                                       at: index,
-                                       sounds: partSounds[index],
-                                       expression: expression,
-                                       on: Set(expressive))
+            //
+            // Each group sends expression on the channels it plays on that its part owns and
+            // no earlier group of the part has taken; a group sharing a channel with an
+            // earlier one plays plain velocities.
+            //
+            for (group, sounds) in zip(partGroups[index], groupSounds[index]) {
+                let expressive = Set(sounds.values.map(\.0)).intersection(expressionChannels)
+                let expression = Expression(dynamicMap: group.dynamicMap,
+                                            noteTable: group.noteTable)
+
+                expressionChannels.subtract(expressive)
+
+                events += Self._noteEvents(for: group,
+                                           at: index,
+                                           sounds: sounds,
+                                           expression: expression,
+                                           on: expressive)
+                events += expression.events(on: channels.filter(expressive.contains))
+            }
+
             events += Self._panEvents(for: part,
                                       on: channels,
-                                      expression: expression)
-            events += expression.events(on: expressive)
+                                      expression: Expression(dynamicMap: part.dynamicMap,
+                                                             noteTable: part.mergedNoteTable))
             events += Self._pedalEvents(for: part,
                                         on: channels)
         }
@@ -169,13 +212,14 @@ public struct WorkPerformance {
     /// owns none has no volume of its own.
     public let ownedChannelSets: [[MIDIChannel]]
 
-    /// The channel each part plays on unless an assignment says otherwise,
-    /// in the work’s order.
+    /// The channel each part’s first strands play on unless an assignment
+    /// says otherwise, in the work’s order: the shared channel, if any of the
+    /// part’s strands follow its tables, else its first strand’s own.
     public let partChannels: [MIDIChannel]
 
     /// Every channel each part plays on, in the work’s order: the one each
-    /// of its instruments sounds on, which is the part’s own unless an
-    /// assignment moves the instrument.
+    /// of its strands’ instruments sounds on, which is the one the channel
+    /// rule gives the strand unless an assignment moves the instrument.
     public let partChannelSets: [[MIDIChannel]]
 
     /// The indices, in the work’s order, of the parts that send no
@@ -212,6 +256,10 @@ extension WorkPerformance {
         return outputs
     }
 
+    // MARK: Private Type Aliases
+
+    private typealias Sounds = [Instrument: (MIDIChannel, MIDIPatch)]
+
     // MARK: Private Type Properties
 
     private static let channels = (1...16).filter { $0 != 10 }.map { MIDIChannel(clamping: $0) }
@@ -220,30 +268,34 @@ extension WorkPerformance {
 
     // MARK: Private Type Methods
 
-    // A part's notes. An attack on one of `expressiveChannels` takes account of the expression there.
-    private static func _noteEvents(for part: Part<WallTime, NoteNumber>,
+    // A channel group's notes, each saying which part and strand it belongs to. An attack on
+    // one of `expressiveChannels` takes account of the expression there.
+    private static func _noteEvents(for group: ChannelGroup<WallTime, NoteNumber>,
                                     at partIndex: Int,
-                                    sounds: [Instrument: (MIDIChannel, MIDIPatch)],
+                                    sounds: Sounds,
                                     expression: Expression,
                                     on expressiveChannels: Set<MIDIChannel>) -> [Event] {
         var events: [Event] = []
 
-        for note in part.noteTable {
-            guard let (channel, _) = sounds[part.instrumentTable[note.attack]]
+        for note in group.noteTable {
+            guard let (channel, _) = sounds[group.instrumentTable[note.attack]]
             else { continue }
 
             let key = MIDIData1Value(clamping: note.startPitch.uintValue)
             let velocity = exactKeyVelocity(note.extras)
-                ?? convertToMIDIKeyVelocity(part.dynamicMap[note.attack])
+                ?? convertToMIDIKeyVelocity(group.dynamicMap[note.attack])
                 ?? defaultVelocity
             let attackVelocity = expressiveChannels.contains(channel) ? expression.velocity(velocity, at: note.attack) : velocity
+            let strandIndex = group.strandIndex(of: note.noteID)
 
             events.append(Event(time: note.attack,
                                 message: .noteOn(channel, key, attackVelocity),
-                                partIndex: partIndex))
+                                partIndex: partIndex,
+                                strandIndex: strandIndex))
             events.append(Event(time: note.release,
                                 message: .noteOff(channel, key, MIDIData1Value(clamping: 0)),
-                                partIndex: partIndex))
+                                partIndex: partIndex,
+                                strandIndex: strandIndex))
         }
 
         return events
@@ -308,7 +360,7 @@ extension WorkPerformance {
             }
         }
 
-        for note in part.noteTable {
+        for note in part.mergedNoteTable {
             times.insert(note.attack)
         }
 
@@ -320,13 +372,17 @@ extension WorkPerformance {
         return (times.sorted(), exactPans)
     }
 
-    // A part's patch changes, every channel it plays on, and how each of its instruments sounds. Its instruments are
-    // taken in the order they come in: each channel's first patch is sent at the start, and a later one only if it
-    // differs from the channel's patch by then.
-    private static func _patchEvents(for part: Part<WallTime, NoteNumber>,
-                                     on partChannel: MIDIChannel,
-                                     realization: Realization?) -> ([Event], [MIDIChannel], [Instrument: (MIDIChannel, MIDIPatch)]) {
-        var resolved: [Instrument: (MIDIChannel, MIDIPatch)] = [:]
+    // A channel group's patch changes, and how each of its instruments sounds, on `groupChannel`
+    // unless an assignment says otherwise. Its instruments are taken in the order they come
+    // in: each channel's first patch is sent at the start, and a later one only if it differs
+    // from the channel's patch by then. `patches` holds each channel's patch so far, across
+    // the groups of one part.
+    private static func _patchEvents(for instrumentTable: InstrumentTable<WallTime>,
+                                     in partID: PartID,
+                                     on groupChannel: MIDIChannel,
+                                     realization: Realization?,
+                                     patches: inout [MIDIChannel: MIDIPatch]) -> ([Event], Sounds) {
+        var resolved: Sounds = [:]
 
         func resolve(_ instrument: Instrument) -> (MIDIChannel, MIDIPatch) {
             if let known = resolved[instrument] {
@@ -334,8 +390,8 @@ extension WorkPerformance {
             }
 
             let result = _resolve(instrument,
-                                  in: part.partID,
-                                  on: partChannel,
+                                  in: partID,
+                                  on: groupChannel,
                                   realization: realization)
 
             resolved[instrument] = result
@@ -343,14 +399,13 @@ extension WorkPerformance {
             return result
         }
 
-        var changes = [(time: WallTime.zero, instrument: part.instrumentTable[.zero])]
+        var changes = [(time: WallTime.zero, instrument: instrumentTable[.zero])]
 
-        for entry in part.instrumentTable where entry.time > .zero {
+        for entry in instrumentTable where entry.time > .zero {
             changes.append((entry.time, entry.instrument))
         }
 
         var events: [Event] = []
-        var patches: [MIDIChannel: MIDIPatch] = [:]
 
         for (time, instrument) in changes {
             let (channel, patch) = resolve(instrument)
@@ -370,7 +425,7 @@ extension WorkPerformance {
             patches[channel] = patch
         }
 
-        return (events, patches.keys.sorted(), resolved)
+        return (events, resolved)
     }
 
     // A part's pedals on `channels`, the ones it owns: every entry of every

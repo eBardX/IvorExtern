@@ -60,15 +60,16 @@ extension JohnnySonic.Exporter {
 
         var commands: [DKMCommand] = try _makeBoxed(comment: comment)
 
-        for note in part.noteTable {
+        // Each note's dynamic and instrument are its strand's (decision 2).
+        for (note, strand) in strandedNotes(of: part) {
             let startBeat  = convertToJohnnySonicBeat(note.attack)
             let duration   = convertToJohnnySonicDuration(note.duration)
             let volume     = intValue(note.extras, .attackVelocity).map { Double($0) / 12.7 }
-                ?? convertToJohnnySonicVolume(part.dynamicMap[note.attack])
+                ?? convertToJohnnySonicVolume(part.dynamicMap(for: strand)[note.attack])
             let location   = convertToJohnnySonicLocation(part.panMap[note.attack])
             let startPitch = convertToJohnnySonicPitch(note.startPitch)
             let endPitch   = convertToJohnnySonicPitch(note.endPitch)
-            let instrument = part.instrumentTable[note.attack].stringValue
+            let instrument = part.instrumentTable(for: strand)[note.attack].stringValue
 
             if duration > 0 {
                 commands.append(.pitchesNote(DKMPitchesNote(startBeat: startBeat,
@@ -94,15 +95,16 @@ extension JohnnySonic.Exporter {
 
         var commands: [DKMCommand] = try _makeBoxed(comment: comment)
 
-        for note in part.noteTable {
+        // Each note's dynamic and instrument are its strand's (decision 2).
+        for (note, strand) in strandedNotes(of: part) {
             let startBeat  = convertToJohnnySonicBeat(note.attack)
             let duration   = convertToJohnnySonicDuration(note.duration)
             let volume     = intValue(note.extras, .attackVelocity).map { Double($0) / 12.7 }
-                ?? convertToJohnnySonicVolume(part.dynamicMap[note.attack])
+                ?? convertToJohnnySonicVolume(part.dynamicMap(for: strand)[note.attack])
             let location   = convertToJohnnySonicLocation(part.panMap[note.attack])
             let startPitch = convertToJohnnySonicPitch(note.startPitch)
             let endPitch   = convertToJohnnySonicPitch(note.endPitch)
-            let instrument = part.instrumentTable[note.attack].stringValue
+            let instrument = part.instrumentTable(for: strand)[note.attack].stringValue
 
             if duration > 0 {
                 commands.append(.pitchesNote(DKMPitchesNote(startBeat: startBeat,
@@ -215,7 +217,7 @@ extension JohnnySonic.Exporter {
                                      work: work)
         }
 
-        switch work.content {
+        switch work.content.cases {
         case let .absoluteBeat(parts, _, _, _):
             commands += try _convert(parts: parts)
 

@@ -10,6 +10,8 @@ import Testing
 import XestiNumbers
 import XestiTools
 
+// swiftlint:disable file_length
+
 struct JohnnySonicExporterTests {
 }
 
@@ -136,6 +138,16 @@ extension JohnnySonicExporterTests {
     }
 
     @Test
+    func convert_instrumentAndVolumeFollowEachNotesStrand() throws {
+        let work = Work(name: "Strands",
+                        content: .keyboardBeat([ownStrandBeatPart()], TempoMap(), MeterTable(), KeyTable()))
+        let notes = try johnnySonicNotes(JohnnySonic.Exporter().convert(work))
+
+        #expect(notes.map(\.instrument) == [Instrument.vanilla.stringValue, Instrument("Violin").stringValue])
+        #expect(notes.map(\.volume) == [convertToJohnnySonicVolume(.f), convertToJohnnySonicVolume(.p)])
+    }
+
+    @Test
     func convert_keyboardBeat_note_emitsPitchesNote() throws {
         var table = NoteTable<BeatTime, NoteNumber>()
 
@@ -232,6 +244,30 @@ extension JohnnySonicExporterTests {
     }
 
     @Test
+    func convert_roundTrip_ownInstrumentStrand_comesBackAsTwoParts() throws {
+        var upper = NoteTable<BeatTime, NoteNumber>()
+        var lower = NoteTable<BeatTime, NoteNumber>()
+        var piano = InstrumentTable<BeatTime>()
+        var violin = InstrumentTable<BeatTime>()
+
+        upper.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(72))
+        lower.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(48))
+        piano.insert(time: .zero, instrument: Instrument("Piano"))
+        violin.insert(time: .zero, instrument: Instrument("Violin"))
+
+        let part = Part(name: "Duo",
+                        strands: [Strand(noteTable: upper), Strand(noteTable: lower, instrumentTable: violin)],
+                        instrumentTable: piano)
+        let work = Work(name: "Duo", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let recovered = try roundTrip(work, exporter: JohnnySonic.Exporter(), importer: JohnnySonic.Importer(), fileFormat: .dkm)
+        let parts = try #require(keyboardBeatParts(of: recovered))
+
+        #expect(parts.count == 2)
+        #expect(Set(parts.flatMap { $0.instrumentTable.map(\.instrument) }) == [Instrument("Piano"), Instrument("Violin")])
+        #expect(Set(parts.flatMap { $0.mergedNoteTable.map(\.startPitch) }) == [NoteNumber(72), NoteNumber(48)])
+    }
+
+    @Test
     func convert_standardBeatWork_throws() {
         let work = Work(name: "Test",
                         content: .standardBeat([] as [Part<BeatTime, Pitch>],
@@ -314,7 +350,7 @@ extension JohnnySonicExporterTests {
                                       fileFormat: .dkm)
         let recoveredPart = try #require(absoluteBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -400,8 +436,8 @@ extension JohnnySonicExporterTests {
         let pianoPart = try #require(recoveredParts.first { $0.name == "Piano" })
         let flutePart = try #require(recoveredParts.first { $0.name == "Flute" })
 
-        #expect(pianoPart.noteTable.timeRange != nil)
-        #expect(flutePart.noteTable.timeRange != nil)
+        #expect(pianoPart.mergedNoteTable.timeRange != nil)
+        #expect(flutePart.mergedNoteTable.timeRange != nil)
     }
 
     @Test
@@ -421,7 +457,7 @@ extension JohnnySonicExporterTests {
                                       fileFormat: .dkm)
         let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
 
-        expectNoteTablesMatch(recoveredPart.noteTable, table)
+        expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
@@ -462,8 +498,8 @@ extension JohnnySonicExporterTests {
         let pianoPart = try #require(recoveredParts.first { $0.name == "Piano" })
         let flutePart = try #require(recoveredParts.first { $0.name == "Flute" })
 
-        expectNoteTablesMatch(pianoPart.noteTable, table1)
-        expectNoteTablesMatch(flutePart.noteTable, table2)
+        expectNoteTablesMatch(pianoPart.mergedNoteTable, table1)
+        expectNoteTablesMatch(flutePart.mergedNoteTable, table2)
     }
 
     @Test
@@ -613,3 +649,5 @@ extension JohnnySonicExporterTests {
         }
     }
 }
+
+// swiftlint:enable file_length

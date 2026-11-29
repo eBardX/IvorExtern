@@ -59,9 +59,55 @@ Standard MIDI File whose times were measured in SMPTE frames reports
 `Work.hasMIDITimeCode`, so that writing it back keeps the same division.
 
 ``ImportOptions`` adjusts how a format reads: its
-``ImportOptions/pedalSimplification`` simplifies each imported pedal table. A
+``ImportOptions/pedalSimplification`` simplifies each imported pedal table, and
+its on-or-off options decide how staves and voices become parts and strands
+(``ImportOptions/strandsFromVoices``, ``ImportOptions/joinBracedParts``,
+``ImportOptions/joinTracksSharingChannel`` and
+``ImportOptions/dropEmptyStavesAndVoices``). An on-or-off option left `nil`
+takes the format’s own default (``ImportFileFormat/defaultValue(for:)``). A
 format ignores any option it doesn’t use, and
 ``ImportFileFormat/supportedOptions`` lists the ones it does.
+
+### Parts and strands
+
+A part is what one performer plays, and its strands are the lines within it.
+MusicXML gives each `<score-part>` one part. A part on one staff gets a strand
+per voice — Flutes 1 and 2 on one staff are one part with two strands — and a
+part on several staves a strand per staff, each voice going to the staff most
+of its notes are on, so a melody that dips onto the lower staff stays in the
+upper hand. Strands from Voices gives a strand per voice whatever the staves,
+for a fugue. Strands are unnamed.
+
+ABC and Guido have no unit that marks a performer, so a brace marks a keyboard:
+the voices in a top-level brace of a tune’s first `%%score`, or the staves in a
+Guido `curlyBrace` accolade, become one part with a strand per staff, unless the
+brace lies inside a bracket (as the standard’s Violins I and II do). Voices
+sharing a staff — ABC’s parentheses, several Guido sequences on one `\staff` —
+are one part with a strand per voice, and ABC’s `&` overlays are further voices
+on their staff. Join Braced Parts is on by default for both, off for MusicXML,
+whose `<score-part>` already marks the performer. A later `%%score` is ignored,
+with a warning.
+
+In MIDI a channel is one sound, so the tracks that play on a channel become one
+part with a strand per track, the channel’s controllers (program and bank,
+pedals, pan, expression) going to the part; several channels, even in one
+track, are several parts. The part takes the words its tracks’ names start with
+(“Piano RH” and “Piano LH” give “Piano”) and each strand what follows. Join
+Tracks Sharing a Channel is on by default. Export writes a track per strand,
+named “part, strand”, on its part’s channel or, by the channel rule, its own.
+JohnnySonic has no grouping: a part per instrument name, one strand each.
+
+Importers keep the layout as strand and note extras (`exportStaff`,
+`exportClef`, `exportVoice`), so writing the part back gives the same staves,
+clefs and voices. A part without them is laid out from its instrument: a
+keyboard or harp (by General MIDI program) gets a staff per strand under a
+brace, anything else one staff with a voice per strand, and each staff a
+treble or bass clef from its notes.
+
+Dynamics written for one staff become that strand’s own dynamic map, and maps
+that come out the same as the part’s are dropped; dynamics written on the first
+staff only serve every staff. Pedals, pan, the instrument and the MIDI channel
+belong to the part.
 
 ## Exporting
 
@@ -157,8 +203,14 @@ note-offs come first, then bank selects, program changes, pan, expression,
 other controllers, and note-ons.
 
 Each part plays on a channel of its own, given in
-``WorkPerformance/partChannels``, unless an instrument’s assignment moves it;
-``WorkPerformance/partChannelSets`` lists every channel each part plays on.
+``WorkPerformance/partChannels``, unless an instrument’s assignment moves it.
+A part’s strands share that channel, so one sustain pedal holds both hands of
+a piano, except a strand with an instrument table or dynamic map of its own,
+which gets a channel of its own; the part’s pan and pedals go out on all of
+them. ``WorkPerformance/partChannelSets`` lists every channel each part plays
+on. Each note event names its part and strand
+(``WorkPerformance/Event/partIndex`` and ``WorkPerformance/Event/strandIndex``),
+so a mixer can mute either.
 Given an output for each part,
 ``WorkPerformance/channelOutputs(forPartOutputs:)`` returns an output for each
 channel, in the form a MIDI router such as IvorConnect’s `MIDIRouter` takes.

@@ -34,12 +34,13 @@ extension MusicXML.Exporter {
                       sharedRolls: [RollKey: Int],
                       sliceStarts: Set<BeatTime>,
                       barTimes: Set<BeatTime>,
+                      reportsMarks: Bool = true,
                       warnings: WarningCollector,
                       workIndex: Int?) {
             var rollsByAttack: [BeatTime: Set<ArpeggioGroup>] = [:]
             var slurNumbers: [UInt] = [0]
 
-            for note in part.noteTable {
+            for note in part.mergedNoteTable {
                 if let group = note.ornamentation?.arpeggio?.group {
                     rollsByAttack[note.attack, default: []].insert(group)
                 }
@@ -55,7 +56,7 @@ extension MusicXML.Exporter {
             self.fermataMarks = FermataMarkPlacements(part.markTable,
                                                       sliceStarts: sliceStarts,
                                                       barTimes: barTimes,
-                                                      keepsCaesuras: true) { warnings.add($0, workIndex: workIndex) }
+                                                      keepsCaesuras: true) { if reportsMarks { warnings.add($0, workIndex: workIndex) } }
             self.partIndex = partIndex
             self.rollsByAttack = rollsByAttack.mapValues { $0.sorted { $0.uintValue < $1.uintValue } }
             self.sharedRolls = sharedRolls
