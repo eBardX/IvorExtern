@@ -44,8 +44,9 @@ internal import XestiTools
 // `<time>` written in that measure — what `makeMeterTable(_:)` builds the
 // work's meter table from.
 //
-// `harpPedalEvents` holds the part's harp pedal diagrams and change text, in
-// reading order, for `makeHarpPedalTable(_:)`.
+// `harpPedalEvents` holds the part's harp pedal diagrams and change text, and
+// `harpMuffleEvents` its harp muffles, in reading order, for
+// `makeHarpPedalTable(_:)` and `makeHarpMuffleTable(_:)`.
 //
 // `keyEvents` holds each `<key>` for the part's first staff (or all
 // its staves) as it's met, along the play order, with the key
@@ -97,6 +98,7 @@ extension MusicXML.Importer {
         internal var cursor: MusicXML.Duration = .zero
         internal var directionDynamicEvents: [DynamicEvent] = []
         internal var graceRuns: [String?: GraceRun] = [:]
+        internal var harpMuffleEvents: [(beatTime: BeatTime, muffle: HarpMuffle)] = []
         internal var harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)] = []
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastChords: [String?: (duration: BeatDuration, tones: [ToneRef])] = [:]
@@ -166,10 +168,19 @@ extension MusicXML.Importer.Context {
     }
 
     // A direction's harp pedal diagrams and change text (see
-    // `harpPedalEvents`): each `<harp-pedals>`, and its `<words>`, joined,
-    // when they're changes (see `convertToHarpPedalChanges(text:)`).
+    // `harpPedalEvents`), or its muffle (see `harpMuffleEvents`): each
+    // `<harp-pedals>`; a damping mark, with its `<words>` naming the strings
+    // (see `convertToHarpMuffle(_:)`); or else its `<words>`, joined, when
+    // they're changes (see `convertToHarpPedalChanges(text:)`).
     internal mutating func recordHarpPedals(_ direction: MXLDirection,
                                             at beatTime: BeatTime) {
+        let muffle = convertToHarpMuffle(direction)
+
+        if let muffle {
+            harpMuffleEvents.append((beatTime: beatTime,
+                                     muffle: muffle))
+        }
+
         var words: [String] = []
 
         for kind in direction.kind {
@@ -187,7 +198,8 @@ extension MusicXML.Importer.Context {
             }
         }
 
-        if let changes = convertToHarpPedalChanges(text: words.joined(separator: " ")) {
+        if muffle == nil,
+           let changes = convertToHarpPedalChanges(text: words.joined(separator: " ")) {
             harpPedalEvents.append((beatTime: beatTime,
                                     changes: changes,
                                     isDiagram: false))

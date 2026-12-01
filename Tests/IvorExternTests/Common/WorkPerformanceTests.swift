@@ -125,31 +125,19 @@ extension WorkPerformanceTests {
     }
 
     @Test
-    func events_customBank_splitsIntoMSBAndLSB() throws {
-        let part = Part<WallTime, NoteNumber>(name: "Part 1")
-        let assignment = try patchAssignment(.custom(program: 5,
-                                                     bank: 15_489,
-                                                     name: nil))
-        let realization = Realization(defaults: PatchTable([part.instrumentTable[.zero]: assignment]))
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part])),
-                                                       realization: realization))
-        let expected: [MIDIChannelMessage] = [.controlChange(1, .bankSelectMSB, 121),
-                                              .controlChange(1, .bankSelectLSB, 1),
-                                              .programChange(1, 5),
-                                              .controlChange(1, .panMSB, 64)]
+    func events_balance_scalesAnExactVelocityAndKeepsTo1Through127() throws {
+        var notes = wallNotes([(0, 1, 60), (1, 1, 62)])
 
-        #expect(messagesWithoutExpression(performance) == expected)
-    }
+        for (note, velocity) in zip(notes.map(\.noteID), [77, 120]) {
+            notes.updateExtras(noteID: note,
+                               extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(velocity)])]))
+        }
 
-    @Test
-    func events_durationIncludesAPedalUpAfterTheLastNote() throws {
-        var parts = makeKeyboardWallParts([[(0, 1, 60)]])
+        let quieter = Part(name: "Quieter", strands: [Strand(noteTable: notes, balance: -6)])
+        let louder = Part(name: "Louder", strands: [Strand(noteTable: notes, balance: 12)])
 
-        parts[0].pedals[.sustain] = wallSustainTable([(0, .down), (3, .up)])
-
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
-
-        #expect(performance.duration == makeWallTime(3))
+        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([quieter]))))) == [55, 85])
+        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([louder]))))) == [127, 127])
     }
 
     @Test
@@ -176,19 +164,31 @@ extension WorkPerformanceTests {
     }
 
     @Test
-    func events_balance_scalesAnExactVelocityAndKeepsTo1Through127() throws {
-        var notes = wallNotes([(0, 1, 60), (1, 1, 62)])
+    func events_customBank_splitsIntoMSBAndLSB() throws {
+        let part = Part<WallTime, NoteNumber>(name: "Part 1")
+        let assignment = try patchAssignment(.custom(program: 5,
+                                                     bank: 15_489,
+                                                     name: nil))
+        let realization = Realization(defaults: PatchTable([part.instrumentTable[.zero]: assignment]))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part])),
+                                                       realization: realization))
+        let expected: [MIDIChannelMessage] = [.controlChange(1, .bankSelectMSB, 121),
+                                              .controlChange(1, .bankSelectLSB, 1),
+                                              .programChange(1, 5),
+                                              .controlChange(1, .panMSB, 64)]
 
-        for (note, velocity) in zip(notes.map(\.noteID), [77, 120]) {
-            notes.updateExtras(noteID: note,
-                               extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(velocity)])]))
-        }
+        #expect(messagesWithoutExpression(performance) == expected)
+    }
 
-        let quieter = Part(name: "Quieter", strands: [Strand(noteTable: notes, balance: -6)])
-        let louder = Part(name: "Louder", strands: [Strand(noteTable: notes, balance: 12)])
+    @Test
+    func events_durationIncludesAPedalUpAfterTheLastNote() throws {
+        var parts = makeKeyboardWallParts([[(0, 1, 60)]])
 
-        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([quieter]))))) == [55, 85])
-        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([louder]))))) == [127, 127])
+        parts[0].pedals[.sustain] = wallSustainTable([(0, .down), (3, .up)])
+
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
+
+        #expect(performance.duration == makeWallTime(3))
     }
 
     @Test

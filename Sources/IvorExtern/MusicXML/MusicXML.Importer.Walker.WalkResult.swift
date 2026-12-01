@@ -10,8 +10,8 @@ extension MusicXML.Importer.Walker {
     // MARK: Internal Nested Types
 
     // The barlines a part's measures drew (see `Context.barlines`), its keys
-    // (see `Context.keyEvents`), its harp pedal diagrams and change text (see
-    // `Context.harpPedalEvents`), and the
+    // (see `Context.keyEvents`), its harp pedal diagrams and change text and
+    // its harp muffles (see `Context.harpPedalEvents`), and the
     // pan, pedal, tempo, and notated-dynamics events its `<sound>`/
     // `<direction>` elements produced, gathered alongside the part's
     // resolved voices — one instance per MusicXML part. Each voice's own
@@ -24,6 +24,7 @@ extension MusicXML.Importer.Walker {
 
         internal let barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)]
         internal let directionDynamicEvents: [MusicXML.Importer.Context.DynamicEvent]
+        internal let harpMuffleEvents: [(beatTime: BeatTime, muffle: HarpMuffle)]
         internal let harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)]
         internal let keyEvents: [(beatTime: BeatTime, key: Key)]
         internal let panEvents: [(beatTime: BeatTime, pan: Pan)]

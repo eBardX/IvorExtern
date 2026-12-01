@@ -238,6 +238,54 @@ extension MusicXMLExporterTests {
     }
 
     @Test
+    func convert_harpMuffles_goBelowTheLastStaff() throws {
+        var work = try harpWork(HarpPedalTable(), twoStaves: true)
+
+        _ = try work.modifyPart(work.partIDs[0], as: Part<BeatTime, Pitch>.self) {
+            $0.harpMuffles.insert(time: beat(1, 2), muffle: .all)
+        }
+
+        let muffles = try directions(in: MusicXML.Exporter().convert(work)).filter { convertToHarpMuffle($0) != nil }
+
+        #expect(muffles.map { $0.staff?.uintValue } == [2])
+        #expect(muffles.map(\.placement) == [.below])
+    }
+
+    @Test
+    func convert_harpPedals_betweenNotes_keepTheirTime() throws {
+        let table = try harpPedalTable([(.zero, "---|----"), (beat(1, 3), "-v-|----")])
+        let reimported = try onlyMusicXMLPart(writeMusicXML(harpWork(table)))
+
+        #expect(harpPedalSummary(reimported.harpPedals) == harpPedalSummary(table))
+    }
+
+    @Test
+    func convert_harpPedals_none_writesNothing() throws {
+        let score = try MusicXML.Exporter().convert(harpWork(HarpPedalTable()))
+
+        #expect(harpPedalDirections(in: score).isEmpty)
+    }
+
+    @Test
+    func convert_harpPedals_oneStaff_writesNoStaff() throws {
+        let table = try harpPedalTable([(.zero, "---|----")])
+        let score = try MusicXML.Exporter().convert(harpWork(table))
+
+        #expect(harpPedalDirections(in: score).map(\.staff) == [nil])
+    }
+
+    @Test
+    func convert_harpPedals_twoStaves_goBelowTheSecond() throws {
+        let table = try harpPedalTable([(.zero, "---|----"), (beat(1, 2), "-v-|----")])
+        let score = try MusicXML.Exporter().convert(harpWork(table, twoStaves: true))
+        let harpDirections = harpPedalDirections(in: score)
+
+        #expect(harpDirections.count == 2)
+        #expect(harpDirections.map { $0.staff?.uintValue } == [2, 2])
+        #expect(harpDirections.allSatisfy { $0.placement == .below })
+    }
+
+    @Test
     func convert_instrumentTable_midiChannelAndBankExtras_emitMidiChannelAndBank() throws {
         var table = NoteTable<BeatTime, Pitch>()
 
@@ -1331,6 +1379,51 @@ extension MusicXMLExporterTests {
     }
 
     @Test
+    func write_harpMuffles_roundTripEveryFlavor() throws {
+        var work = try harpWork(harpPedalTable([(.zero, "---|----"), (beat(1), "-v-|----")]), twoStaves: true)
+        let partID = work.partIDs[0]
+        let range = try HarpMuffle(parsing: "C2–G2")
+        let strings = try HarpMuffle(parsing: "D3 A3")
+
+        _ = try work.modifyPart(partID, as: Part<BeatTime, Pitch>.self) { part in
+            part.harpMuffles.insert(time: beat(1, 2), muffle: .bassWire)
+            part.harpMuffles.insert(time: beat(1), muffle: .all)
+            part.harpMuffles.insert(time: beat(1), muffle: range)
+            part.harpMuffles.insert(time: beat(3, 2), muffle: strings)
+        }
+
+        let original = try #require(work.part(partID, as: Part<BeatTime, Pitch>.self))
+        let reimported = try onlyMusicXMLPart(writeMusicXML(work))
+
+        #expect(reimported.harpMuffles == original.harpMuffles)
+        #expect(harpPedalSummary(reimported.harpPedals) == harpPedalSummary(original.harpPedals))
+    }
+
+    @Test
+    func write_harpPedals_roundTrip_givesBackTheTable() throws {
+        var keyTable = KeyTable()
+
+        try keyTable.insert(beatTime: beat(1), key: key(2))
+
+        let table = try harpPedalTable([(.zero, "---|----"),
+                                        (beat(1, 4), "-v-|-v--"),
+                                        (beat(1), "-v-|-v-^"),
+                                        (beat(3, 2), "^v^|^v-^")])
+        let reimported = try onlyMusicXMLPart(writeMusicXML(harpWork(table, keyTable: keyTable, twoStaves: true)))
+
+        #expect(harpPedalSummary(reimported.harpPedals) == harpPedalSummary(table))
+    }
+
+    @Test
+    func write_harpPedals_writesWholePedalAlters() throws {
+        let table = try harpPedalTable([(.zero, "^-v|----")])
+        let text = try writeMusicXML(harpWork(table))
+
+        #expect(text.contains("<pedal-alter>-1</pedal-alter>"))
+        #expect(text.contains("<pedal-alter>1</pedal-alter>"))
+    }
+
+    @Test
     func write_info_writesWorkIdentificationAndCredits() throws {
         let score = try MusicXML.Exporter().convert(sampleMusicXMLWork())
         let identification = try #require(score.identification)
@@ -1396,68 +1489,6 @@ extension MusicXMLExporterTests {
         #expect(throws: MusicXML.Error.self) {
             try MusicXML.Exporter().write(works: [standardBeatWork(parts: [])], as: .midi)
         }
-    }
-}
-
-// MARK: - Harp pedals
-
-extension MusicXMLExporterTests {
-    @Test
-    func convert_harpPedals_twoStaves_goBelowTheSecond() throws {
-        let table = try harpPedalTable([(.zero, "---|----"), (beat(1, 2), "-v-|----")])
-        let score = try MusicXML.Exporter().convert(harpWork(table, twoStaves: true))
-        let harpDirections = harpPedalDirections(in: score)
-
-        #expect(harpDirections.count == 2)
-        #expect(harpDirections.map { $0.staff?.uintValue } == [2, 2])
-        #expect(harpDirections.allSatisfy { $0.placement == .below })
-    }
-
-    @Test
-    func convert_harpPedals_oneStaff_writesNoStaff() throws {
-        let table = try harpPedalTable([(.zero, "---|----")])
-        let score = try MusicXML.Exporter().convert(harpWork(table))
-
-        #expect(harpPedalDirections(in: score).map(\.staff) == [nil])
-    }
-
-    @Test
-    func convert_harpPedals_none_writesNothing() throws {
-        let score = try MusicXML.Exporter().convert(harpWork(HarpPedalTable()))
-
-        #expect(harpPedalDirections(in: score).isEmpty)
-    }
-
-    @Test
-    func convert_harpPedals_betweenNotes_keepTheirTime() throws {
-        let table = try harpPedalTable([(.zero, "---|----"), (beat(1, 3), "-v-|----")])
-        let reimported = try onlyMusicXMLPart(writeMusicXML(harpWork(table)))
-
-        #expect(harpPedalSummary(reimported.harpPedals) == harpPedalSummary(table))
-    }
-
-    @Test
-    func write_harpPedals_roundTrip_givesBackTheTable() throws {
-        var keyTable = KeyTable()
-
-        try keyTable.insert(beatTime: beat(1), key: key(2))
-
-        let table = try harpPedalTable([(.zero, "---|----"),
-                                        (beat(1, 4), "-v-|-v--"),
-                                        (beat(1), "-v-|-v-^"),
-                                        (beat(3, 2), "^v^|^v-^")])
-        let reimported = try onlyMusicXMLPart(writeMusicXML(harpWork(table, keyTable: keyTable, twoStaves: true)))
-
-        #expect(harpPedalSummary(reimported.harpPedals) == harpPedalSummary(table))
-    }
-
-    @Test
-    func write_harpPedals_writesWholePedalAlters() throws {
-        let table = try harpPedalTable([(.zero, "^-v|----")])
-        let text = try writeMusicXML(harpWork(table))
-
-        #expect(text.contains("<pedal-alter>-1</pedal-alter>"))
-        #expect(text.contains("<pedal-alter>1</pedal-alter>"))
     }
 }
 

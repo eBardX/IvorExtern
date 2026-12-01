@@ -146,8 +146,8 @@ extension MusicXML.Importer {
     // where the staff has more than one), so that export lays the part out
     // again as it was. A part with no voices still yields one empty strand.
     //
-    // Pan, pedals, harp pedals, the instrument and the channel belong to the
-    // part. So do dynamics directions without a `<staff>`; in a part with
+    // Pan, pedals, harp pedals and muffles, the instrument and the channel
+    // belong to the part. So do dynamics directions without a `<staff>`; in a part with
     // several staves one with a staff goes to that staff's strands, and a
     // strand whose voices carry note-level `dynamics` (velocity) data plays
     // a map built from those instead. The maps are then collapsed (see
@@ -229,6 +229,7 @@ extension MusicXML.Importer {
                     panMap: _makePanMap(scorePart, result.panEvents),
                     pedals: _makePedals(result.pedalEvents),
                     harpPedals: makeHarpPedalTable(result.harpPedalEvents),
+                    harpMuffles: makeHarpMuffleTable(result.harpMuffleEvents),
                     markTable: mergedMarkTables(part.voices.map(\.markTable)),
                     extras: _makeExtras(scorePart))
     }

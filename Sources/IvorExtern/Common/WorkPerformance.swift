@@ -25,9 +25,10 @@ private import IvorTuning
 ///
 /// Each of a part’s instruments sounds as the realization assigns it — the
 /// part’s own assignment, else the realization’s default — and plays on the
-/// assignment’s channel, if it names one, or a percussion patch on channel
-/// 10, or else on the channel its strands were given. An instrument the realization
-/// doesn’t assign sounds as ``IvorMIDI/MIDIPatch/init(instrument:)`` has it.
+/// assignment’s channel, if it names one, or, for a percussion patch, on
+/// channel 10, or else on the channel its strands were given. An instrument
+/// the realization doesn’t assign sounds as
+/// ``IvorMIDI/MIDIPatch/init(instrument:)`` has it.
 /// Every channel a part uses gets its first patch at the start, so an
 /// instrument change that moves to another channel sends no program change
 /// partway through; one that stays on the channel sends one, after a bank
@@ -36,9 +37,9 @@ private import IvorTuning
 /// ``IvorMIDI/MIDIPatch/selectionMessages(on:after:)``).
 ///
 /// Each note sounds at the velocity of its strand’s dynamic level at its
-/// attack — the strand’s own dynamic map, or else the part’s — so a
-/// crescendo rises note by note — or, where an importer kept
-/// the note’s exact velocity (its `attackVelocity` extra), at that. Either
+/// attack (the strand’s own dynamic map, or else the part’s), so a
+/// crescendo rises note by note — or, where an importer kept the note’s
+/// exact velocity (its `attackVelocity` extra), at that. Either
 /// way, the velocity carries the strand’s balance: a gain in decibels, on
 /// the 40·log₁₀(v/127) velocity curve, kept to 1…127. Since it changes only
 /// velocities, strands with different balances can still share a channel,
@@ -76,8 +77,9 @@ private import IvorTuning
 /// gliding-notes feature will send it, and decide who owns it.
 ///
 /// Every note says which part, and which strand of it, it belongs to, so
-/// that a mixer can mute one part or strand of several sharing a channel. The performance itself sends no channel
-/// volume (CC 7), which it leaves to the mixer.
+/// that a mixer can mute one part or strand of several sharing a channel.
+/// The performance itself sends no channel volume (CC 7), which it leaves
+/// to the mixer.
 ///
 /// For now a note that glides plays its start key only. Only a
 /// keyboard-pitch, wall-time work can be made into a performance.

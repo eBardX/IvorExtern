@@ -7,6 +7,42 @@ internal import IvorTuning
 
 // MARK: Internal Functions
 
+// The muffle a direction writes, if any: `<damp-all>` damps every string; a
+// `<damp>` with `<words>` that are a range or strings in `HarpMuffle`'s text
+// form (`C2–G2`, `D3 A3`) damps those; and any other `<damp>` the bass wire
+// strings.
+internal func convertToHarpMuffle(_ direction: MXLDirection) -> HarpMuffle? {
+    var hasDamp = false
+    var words: [String] = []
+
+    for kind in direction.kind {
+        switch kind.content {
+        case .dampAll:
+            return .all
+
+        case .damp:
+            hasDamp = true
+
+        case let .words(text):
+            words.append(text.value)
+
+        default:
+            break
+        }
+    }
+
+    guard hasDamp
+    else { return nil }
+
+    switch try? HarpMuffle(parsing: words.joined(separator: " ")) {
+    case let .some(muffle) where muffle != .all && muffle != .bassWire:
+        return muffle
+
+    default:
+        return .bassWire
+    }
+}
+
 // The pedals a `<harp-pedals>` diagram sets, by letter. A `<pedal-alter>` other
 // than −1, 0 or 1 sets nothing, and a pedal listed twice takes its last
 // position.
@@ -50,6 +86,19 @@ internal func convertToHarpPedalChanges(text: String) -> HarpPedals.Changes? {
     return try? HarpPedals.Changes(parsing: text)
 }
 
+// A part's harp muffle table from the muffles read on import, in time order
+// (and reading order at one time).
+internal func makeHarpMuffleTable(_ events: [(beatTime: BeatTime, muffle: HarpMuffle)]) -> HarpMuffleTable<BeatTime> {
+    var table = HarpMuffleTable<BeatTime>()
+
+    for (_, event) in events.enumerated().sorted(by: { ($0.element.beatTime, $0.offset) < ($1.element.beatTime, $1.offset) }) {
+        table.insert(time: event.beatTime,
+                     muffle: event.muffle)
+    }
+
+    return table
+}
+
 // A part's harp pedal table from the diagrams and change text read on import,
 // in time order (and reading order at one time). A diagram sets its pedals
 // over the setting in force (every pedal natural before the first); change
@@ -75,6 +124,34 @@ internal func makeHarpPedalTable(_ events: [(beatTime: BeatTime, changes: HarpPe
     }
 
     return table
+}
+
+// The `<direction>`s that write a part's harp muffles, in time order, below
+// the staff `staff` (or the part's only staff, when `nil`): `<damp-all>` for
+// all strings, `<damp>` for the bass wire strings, and `<damp>` with
+// `<words>` naming them for a range or strings, since MusicXML has no mark of
+// its own for those.
+internal func makeMusicXMLHarpMuffleDirections(_ table: HarpMuffleTable<BeatTime>,
+                                               staff: MXLStaff?) -> [(BeatTime, MXLDirection)] {
+    let mark = MXLEmptyPrintStyleAlignID(printStyleAlign: MXLPrintStyleAlign(printStyle: MXLPrintStyle()))
+
+    return table.map { entry in
+        let contents: [MXLDirection.Kind.Content] = switch entry.muffle {
+        case .all:
+            [.dampAll(mark)]
+
+        case .bassWire:
+            [.damp(mark)]
+
+        case .range,
+             .strings:
+            [.damp(mark), .words(MXLFormattedTextID(value: entry.muffle.description))]
+        }
+
+        return (entry.time, MXLDirection(kind: contents.map { MXLDirection.Kind(content: $0) },
+                                         staff: staff,
+                                         placement: .below))
+    }
 }
 
 // The `<direction>`s that write a part's harp pedal table, in time order: a

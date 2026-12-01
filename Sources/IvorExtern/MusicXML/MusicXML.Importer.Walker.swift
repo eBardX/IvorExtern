@@ -114,6 +114,7 @@ extension MusicXML.Importer.Walker {
 
             results.append(WalkResult(barlines: context.barlines,
                                       directionDynamicEvents: context.directionDynamicEvents,
+                                      harpMuffleEvents: context.harpMuffleEvents,
                                       harpPedalEvents: context.harpPedalEvents,
                                       keyEvents: context.keyEvents,
                                       panEvents: context.panEvents,

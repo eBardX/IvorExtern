@@ -28,6 +28,7 @@ extension MusicXMLImporterWalkerWalkResultTests {
 
         let result = try MusicXML.Importer.Walker.WalkResult(barlines: [(beatTime: .zero, meter: .free, extras: nil)],
                                                              directionDynamicEvents: [dynamicEvent],
+                                                             harpMuffleEvents: [(beatTime: .zero, muffle: .bassWire)],
                                                              harpPedalEvents: [(beatTime: .zero,
                                                                                 changes: HarpPedals.Changes([.c: .sharp]),
                                                                                 isDiagram: true)],
@@ -40,6 +41,7 @@ extension MusicXMLImporterWalkerWalkResultTests {
 
         #expect(result.barlines.map(\.meter) == [.free])
         #expect(result.directionDynamicEvents.map(\.kind) == [.step])
+        #expect(result.harpMuffleEvents.map(\.muffle) == [.bassWire])
         #expect(result.harpPedalEvents.map(\.changes) == [HarpPedals.Changes([.c: .sharp])])
         #expect(try result.keyEvents.map(\.key) == [key(2, .major)])
         #expect(result.panEvents.map(\.pan) == [.center])

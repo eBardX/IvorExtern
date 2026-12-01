@@ -54,6 +54,29 @@ extension JohnnySonicExporterTests {
     }
 
     @Test
+    func convert_balance_scalesEachNotesVolumeUpTo10() throws {
+        var quietNotes = NoteTable<BeatTime, NoteNumber>()
+        var loudNotes = NoteTable<BeatTime, NoteNumber>()
+
+        quietNotes.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        loudNotes.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(64))
+
+        var part = Part(name: "Flute", strands: [Strand(noteTable: quietNotes, balance: -12)])
+        var loud = Part(name: "Horn", strands: [Strand(noteTable: loudNotes, balance: 12)])
+
+        part.dynamicMap.insert(time: BeatTime(0), dynamic: .mf)
+        loud.dynamicMap.insert(time: BeatTime(0), dynamic: .ff)
+
+        let work = Work(name: "Balance",
+                        content: .keyboardBeat([part, loud], TempoMap(), MeterTable(), KeyTable()))
+        let volumes = try johnnySonicNotes(JohnnySonic.Exporter().convert(work)).map(\.volume)
+
+        #expect(volumes.count == 2)
+        #expect(volumes[0] == convertToJohnnySonicVolume(.mf) * balanceFactor(-12))
+        #expect(volumes[1] == 10)
+    }
+
+    @Test
     func convert_dynamics_emittedOnNote() throws {
         var table = NoteTable<BeatTime, NoteNumber>()
 
@@ -135,29 +158,6 @@ extension JohnnySonicExporterTests {
 
         #expect(notes.count == 1)
         #expect(notes[0].instrument == "Flute")
-    }
-
-    @Test
-    func convert_balance_scalesEachNotesVolumeUpTo10() throws {
-        var quietNotes = NoteTable<BeatTime, NoteNumber>()
-        var loudNotes = NoteTable<BeatTime, NoteNumber>()
-
-        quietNotes.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
-        loudNotes.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(64))
-
-        var part = Part(name: "Flute", strands: [Strand(noteTable: quietNotes, balance: -12)])
-        var loud = Part(name: "Horn", strands: [Strand(noteTable: loudNotes, balance: 12)])
-
-        part.dynamicMap.insert(time: BeatTime(0), dynamic: .mf)
-        loud.dynamicMap.insert(time: BeatTime(0), dynamic: .ff)
-
-        let work = Work(name: "Balance",
-                        content: .keyboardBeat([part, loud], TempoMap(), MeterTable(), KeyTable()))
-        let volumes = try johnnySonicNotes(JohnnySonic.Exporter().convert(work)).map(\.volume)
-
-        #expect(volumes.count == 2)
-        #expect(volumes[0] == convertToJohnnySonicVolume(.mf) * balanceFactor(-12))
-        #expect(volumes[1] == 10)
     }
 
     @Test

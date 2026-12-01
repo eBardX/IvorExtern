@@ -215,6 +215,64 @@ extension MusicXMLImporterTests {
     }
 
     @Test
+    func read_harpMuffles_eachMarkAndNotAsChanges() throws {
+        let part = try musicXMLImportedPart([harpPedalsDirectionXML("---|----"),
+                                             "<direction><direction-type><damp/></direction-type>"
+                                                 + "<direction-type><words>D3 A3</words></direction-type></direction>",
+                                             quarterNoteXML,
+                                             "<direction><direction-type><damp-all/></direction-type></direction>",
+                                             wordsDirectionXML("F♯"),
+                                             quarterNoteXML])
+
+        #expect(part.harpMuffles.map(\.time) == [.zero, beat(1, 4)])
+        #expect(part.harpMuffles.map(\.muffle.description) == ["D3 A3", "all"])
+        #expect(harpPedalSummary(part.harpPedals) == ["0 ---|----", "0 1/4 ---|-v--"])
+    }
+
+    @Test
+    func read_harpPedals_aBackup_foldsInTimeOrder() throws {
+        let table = try musicXMLImportedHarpPedals([harpPedalsDirectionXML("---|----"),
+                                                    quarterNoteXML,
+                                                    wordsDirectionXML("C♯"),
+                                                    quarterNoteXML,
+                                                    "<backup><duration>8</duration></backup>",
+                                                    "<forward><duration>2</duration><voice>2</voice></forward>",
+                                                    wordsDirectionXML("D♭"),
+                                                    "<forward><duration>6</duration><voice>2</voice></forward>"])
+
+        #expect(harpPedalSummary(table) == ["0 ---|----", "0 1/8 ^--|----", "0 1/4 ^v-|----"])
+    }
+
+    @Test
+    func read_harpPedals_diagramThenText() throws {
+        let table = try musicXMLImportedHarpPedals([harpPedalsDirectionXML("--^|^--^"),
+                                                    quarterNoteXML,
+                                                    wordsDirectionXML("A♮ F♯\nB♮"),
+                                                    quarterNoteXML])
+
+        #expect(harpPedalSummary(table) == ["0 --^|^--^", "0 1/4 ---|^v--"])
+    }
+
+    @Test
+    func read_harpPedals_textWithoutADiagram_isIgnored() throws {
+        let table = try musicXMLImportedHarpPedals([wordsDirectionXML("C♯"), quarterNoteXML])
+
+        #expect(table.isEmpty)
+    }
+
+    @Test
+    func read_harpPedals_wordsThatArentChanges_areIgnored() throws {
+        let table = try musicXMLImportedHarpPedals([harpPedalsDirectionXML("---|----"),
+                                                    quarterNoteXML,
+                                                    wordsDirectionXML("A"),
+                                                    quarterNoteXML,
+                                                    wordsDirectionXML("dolce"),
+                                                    quarterNoteXML])
+
+        #expect(harpPedalSummary(table) == ["0 ---|----"])
+    }
+
+    @Test
     func read_identification_preferredOverCredits() throws {
         let work = try readMusicXML(header: """
               <work><work-number>Op. 2</work-number><work-title>Suite</work-title></work>
@@ -1164,53 +1222,6 @@ extension MusicXMLImporterTests {
 
         #expect(formats.contains(.mxl))
         #expect(formats.contains(.musicXML))
-    }
-}
-
-// MARK: - Harp pedals
-
-extension MusicXMLImporterTests {
-    @Test
-    func read_harpPedals_diagramThenText() throws {
-        let table = try musicXMLImportedHarpPedals([harpPedalsDirectionXML("--^|^--^"),
-                                                    quarterNoteXML,
-                                                    wordsDirectionXML("A♮ F♯\nB♮"),
-                                                    quarterNoteXML])
-
-        #expect(harpPedalSummary(table) == ["0 --^|^--^", "0 1/4 ---|^v--"])
-    }
-
-    @Test
-    func read_harpPedals_textWithoutADiagram_isIgnored() throws {
-        let table = try musicXMLImportedHarpPedals([wordsDirectionXML("C♯"), quarterNoteXML])
-
-        #expect(table.isEmpty)
-    }
-
-    @Test
-    func read_harpPedals_wordsThatArentChanges_areIgnored() throws {
-        let table = try musicXMLImportedHarpPedals([harpPedalsDirectionXML("---|----"),
-                                                    quarterNoteXML,
-                                                    wordsDirectionXML("A"),
-                                                    quarterNoteXML,
-                                                    wordsDirectionXML("dolce"),
-                                                    quarterNoteXML])
-
-        #expect(harpPedalSummary(table) == ["0 ---|----"])
-    }
-
-    @Test
-    func read_harpPedals_aBackup_foldsInTimeOrder() throws {
-        let table = try musicXMLImportedHarpPedals([harpPedalsDirectionXML("---|----"),
-                                                    quarterNoteXML,
-                                                    wordsDirectionXML("C♯"),
-                                                    quarterNoteXML,
-                                                    "<backup><duration>8</duration></backup>",
-                                                    "<forward><duration>2</duration><voice>2</voice></forward>",
-                                                    wordsDirectionXML("D♭"),
-                                                    "<forward><duration>6</duration><voice>2</voice></forward>"])
-
-        #expect(harpPedalSummary(table) == ["0 ---|----", "0 1/8 ^--|----", "0 1/4 ^v-|----"])
     }
 }
 

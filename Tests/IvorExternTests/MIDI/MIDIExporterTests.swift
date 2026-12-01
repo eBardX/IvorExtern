@@ -32,6 +32,36 @@ extension MIDIExporterTests {
     }
 
     @Test
+    func convert_balance_scalesEachStrandsNoteOnVelocities() throws {
+        var lower = NoteTable<BeatTime, NoteNumber>()
+        var upper = NoteTable<BeatTime, NoteNumber>()
+
+        lower.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(48))
+        upper.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(72))
+
+        var piano = Part(name: "Piano",
+                         strands: [Strand(name: "RH", noteTable: upper, balance: 6),
+                                   Strand(name: "LH", noteTable: lower)])
+
+        piano.dynamicMap.insert(time: BeatTime(0), dynamic: .mf)
+
+        let work = Work(name: "Balance",
+                        content: .keyboardBeat([piano], TempoMap(), MeterTable(), KeyTable()))
+        let sequence = try MIDI.Exporter().convert(work)
+        let noteOns = sequence.tracks.dropFirst().map { track in
+            track.events.compactMap { event -> String? in
+                guard case let .midi(_, message) = event,
+                      case let .noteOn(_, key, velocity) = message
+                else { return nil }
+
+                return "\(key.uintValue):\(velocity.uintValue)"
+            }
+        }
+
+        #expect(noteOns == [["72:107"], ["48:76"]])
+    }
+
+    @Test
     func convert_channelIdentity_duplicateClaim_fallsBackToLowestUnclaimed() throws {
         var table = NoteTable<BeatTime, NoteNumber>()
 
@@ -1112,36 +1142,6 @@ extension MIDIExporterTests {
         #expect(offsets == [offset])
         #expect(notes.map(\.0) == [1_001, 9_999])
         #expect(notes.map(\.1) == [5, 5])
-    }
-
-    @Test
-    func convert_balance_scalesEachStrandsNoteOnVelocities() throws {
-        var lower = NoteTable<BeatTime, NoteNumber>()
-        var upper = NoteTable<BeatTime, NoteNumber>()
-
-        lower.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(48))
-        upper.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(72))
-
-        var piano = Part(name: "Piano",
-                         strands: [Strand(name: "RH", noteTable: upper, balance: 6),
-                                   Strand(name: "LH", noteTable: lower)])
-
-        piano.dynamicMap.insert(time: BeatTime(0), dynamic: .mf)
-
-        let work = Work(name: "Balance",
-                        content: .keyboardBeat([piano], TempoMap(), MeterTable(), KeyTable()))
-        let sequence = try MIDI.Exporter().convert(work)
-        let noteOns = sequence.tracks.dropFirst().map { track in
-            track.events.compactMap { event -> String? in
-                guard case let .midi(_, message) = event,
-                      case let .noteOn(_, key, velocity) = message
-                else { return nil }
-
-                return "\(key.uintValue):\(velocity.uintValue)"
-            }
-        }
-
-        #expect(noteOns == [["72:107"], ["48:76"]])
     }
 
     @Test

@@ -6,13 +6,6 @@ internal import IvorTiming
 internal import IvorTuning
 internal import XestiTools
 
-// MARK: Internal Type Aliases
-
-// Where `placeMusicXMLKeys(_:in:)` puts each key: by bar index,
-// in the opening `<attributes>` of the bar it starts, or by beat time, as
-// `<attributes>` of its own in the middle of a bar.
-internal typealias MusicXMLKeyPlacement = (barKeys: [Int: MXLKey], midBarKeys: [BeatTime: MXLMusicItem])
-
 // MARK: Internal Functions
 
 // A `<key>`'s key. A traditional key is diatonic, with its `<fifths>`
