@@ -217,7 +217,11 @@ extension MusicXML.Exporter {
                               through: work.beatTimeRange?.upperBound ?? .zero)
         let divisions = _divisions(parts: parts, tempoMap: tempoMap, bars: bars)
         let keys = placeMusicXMLKeys(keyTable, in: bars)
-        let frame = WorkFrame(bars: bars, divisions: divisions, keys: keys, tempoMap: tempoMap)
+        let frame = WorkFrame(bars: bars,
+                              divisions: divisions,
+                              keys: keys,
+                              keyTimes: keyTable.map(\.beatTime),
+                              tempoMap: tempoMap)
 
         let hiddenPedals = repeatedPedals(parts.map(\.pedals))
         // A roll never spans parts, and MusicXML writes one across a part's
@@ -300,6 +304,10 @@ extension MusicXML.Exporter {
                 if case .pitches? = note.ornamentation?.ornament?.partner {
                     fold(note.duration.numberValue / 2)
                 }
+            }
+
+            for entry in part.harpPedals {
+                fold(entry.time.numberValue)
             }
         }
 
@@ -446,7 +454,8 @@ extension MusicXML.Exporter {
     // (`results.flatMap(\.tempoEvents)`), so only the first part's first
     // voice carries it; pan and pedals, which belong to the part, go in its
     // first voice too, though the pedals in `hiddenPedals` are written
-    // without marks (see `makeMusicXMLPedalDirections(_:hidden:)`). The
+    // without marks (see `makeMusicXMLPedalDirections(_:hidden:)`), and so
+    // do harp pedals, placed on the last staff. The
     // part's dynamics go in the first voice of the first strand that follows
     // them, with no `<staff>`, and a strand's own in its own first voice, on
     // its staff.
@@ -471,7 +480,10 @@ extension MusicXML.Exporter {
             let dynamicMap = ownMap ?? (voiceIndex == partDynamicsVoice ? part.dynamicMap : nil)
             let tones = ExportTone.tones(of: voice.noteTable)
             let annotations = dynamicMap.map(_dynamicAnnotations) ?? []
-            let directions = isFirst ? _playbackDirections(part, hiddenPedals: hiddenPedals) : []
+            let directions = isFirst ? _partDirections(part,
+                                                       hiddenPedals: hiddenPedals,
+                                                       keyTimes: frame.keyTimes,
+                                                       layout: layout) : []
             let tempos = index == 0 && isFirst ? _tempoDirectives(frame.tempoMap) : []
             let midBarKeys = isFirst ? keys.midBarKeys : [:]
             let sortedBoundaries = _boundaries(tones: tones,
@@ -551,15 +563,22 @@ extension MusicXML.Exporter {
         return directives
     }
 
-    // A part's pan and pedal `<direction>`s, in time order — pan first at
-    // any one time.
-    private static func _playbackDirections(_ part: Part<BeatTime, Pitch>,
-                                            hiddenPedals: Set<Pedal>) -> [(BeatTime, MXLDirection)] {
+    // A part's pan, pedal and harp pedal `<direction>`s, in time order — pan
+    // first at any one time, then pedals, then harp pedals. Harp pedals go
+    // below the part's last staff, its bass staff when it has several (see
+    // `makeMusicXMLHarpPedalDirections(_:keyTimes:staff:)`).
+    private static func _partDirections(_ part: Part<BeatTime, Pitch>,
+                                        hiddenPedals: Set<Pedal>,
+                                        keyTimes: [BeatTime],
+                                        layout: ExportLayout) -> [(BeatTime, MXLDirection)] {
         let pans = _panDirectives(part.panMap).map { ($0.0, _makeSoundDirection(convertToMusicXMLSound(pan: $0.1))) }
         let pedals = makeMusicXMLPedalDirections(part.pedals,
                                                  hidden: hiddenPedals)
+        let harpPedals = makeMusicXMLHarpPedalDirections(part.harpPedals,
+                                                         keyTimes: keyTimes,
+                                                         staff: layout.staffCount > 1 ? MXLStaff(uintValue: UInt(layout.staffCount)) : nil)
 
-        return (pans + pedals)
+        return (pans + pedals + harpPedals)
             .enumerated()
             .sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }
             .map(\.element)

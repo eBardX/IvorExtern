@@ -167,6 +167,19 @@ as `K:Am`, and MusicXML’s `<mode>ionian</mode>` as `<mode>major</mode>`.
  Guido       | `\key`: a number of fifths (no mode), a key name (major or minor), or a free key | `\key`: a key name for major or minor, a number of fifths otherwise, or a free key for a custom key | Modes other than major and minor; an atonal key, written as no sharps or flats
  JohnnySonic | —                                           | —                                           | Every key
 
+### Harp pedals
+
+MusicXML alone carries a part’s harp pedal table. Export writes a
+`<harp-pedals>` diagram of the full setting at the table’s first entry and at
+every key change after it, and each other entry as change text in a `<words>`
+direction: the right foot’s changes on one line over the left foot’s
+(`E♭ F♯` over `C♮`). Both go below the part’s last staff. Import reads each
+diagram as the pedals it lists, over the setting before it, and change text as
+changes to the setting in force, once a diagram has given one; text counts as
+changes only when every token has a sign, so a rehearsal letter isn’t read as
+a natural. A round trip gives the table back. The other formats drop harp
+pedals.
+
 ``ExportOptions`` adjusts how a format writes. The formats that write sound —
 a Standard MIDI File and a JohnnySonic score — render the work first (see
 IvorModel’s `Work.rendered(options:)`), so its grace notes, trills, mordents,

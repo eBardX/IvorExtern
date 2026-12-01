@@ -114,6 +114,7 @@ extension MusicXML.Importer.Walker {
 
             results.append(WalkResult(barlines: context.barlines,
                                       directionDynamicEvents: context.directionDynamicEvents,
+                                      harpPedalEvents: context.harpPedalEvents,
                                       keyEvents: context.keyEvents,
                                       panEvents: context.panEvents,
                                       part: MusicXML.Part(part: scorePart,
@@ -456,6 +457,7 @@ extension MusicXML.Importer.Walker {
             }
 
             context.recordPedals(direction, at: beatTime)
+            context.recordHarpPedals(direction, at: beatTime)
 
         case let .forward(forward):
             let duration = try rhythm.resolve(count: forward.duration.intValue,

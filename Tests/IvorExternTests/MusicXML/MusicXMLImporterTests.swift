@@ -1167,4 +1167,51 @@ extension MusicXMLImporterTests {
     }
 }
 
+// MARK: - Harp pedals
+
+extension MusicXMLImporterTests {
+    @Test
+    func read_harpPedals_diagramThenText() throws {
+        let table = try musicXMLImportedHarpPedals([harpPedalsDirectionXML("--^|^--^"),
+                                                    quarterNoteXML,
+                                                    wordsDirectionXML("A♮ F♯\nB♮"),
+                                                    quarterNoteXML])
+
+        #expect(harpPedalSummary(table) == ["0 --^|^--^", "0 1/4 ---|^v--"])
+    }
+
+    @Test
+    func read_harpPedals_textWithoutADiagram_isIgnored() throws {
+        let table = try musicXMLImportedHarpPedals([wordsDirectionXML("C♯"), quarterNoteXML])
+
+        #expect(table.isEmpty)
+    }
+
+    @Test
+    func read_harpPedals_wordsThatArentChanges_areIgnored() throws {
+        let table = try musicXMLImportedHarpPedals([harpPedalsDirectionXML("---|----"),
+                                                    quarterNoteXML,
+                                                    wordsDirectionXML("A"),
+                                                    quarterNoteXML,
+                                                    wordsDirectionXML("dolce"),
+                                                    quarterNoteXML])
+
+        #expect(harpPedalSummary(table) == ["0 ---|----"])
+    }
+
+    @Test
+    func read_harpPedals_aBackup_foldsInTimeOrder() throws {
+        let table = try musicXMLImportedHarpPedals([harpPedalsDirectionXML("---|----"),
+                                                    quarterNoteXML,
+                                                    wordsDirectionXML("C♯"),
+                                                    quarterNoteXML,
+                                                    "<backup><duration>8</duration></backup>",
+                                                    "<forward><duration>2</duration><voice>2</voice></forward>",
+                                                    wordsDirectionXML("D♭"),
+                                                    "<forward><duration>6</duration><voice>2</voice></forward>"])
+
+        #expect(harpPedalSummary(table) == ["0 ---|----", "0 1/8 ^--|----", "0 1/4 ^v-|----"])
+    }
+}
+
 // swiftlint:enable file_length

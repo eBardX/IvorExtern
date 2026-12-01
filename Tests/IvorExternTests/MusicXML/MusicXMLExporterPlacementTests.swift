@@ -22,8 +22,8 @@ extension MusicXMLExporterPlacementTests {
     }
 
     @Test
-    func place_direction_placesItOnTheDirectionStaff() throws {
-        let item = try #require(items(in: parseMusicXMLScore(Fixtures.pianoMusicXML)).first { if case .direction = $0 { true } else { false } })
+    func place_direction_placesItOnTheDirectionStaff() {
+        let item = MXLMusicItem.direction(MXLDirection(kind: [MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "dolce")))]))
         let placement = MusicXML.Exporter.Placement(directionStaff: MXLStaff(uintValue: 2),
                                                     instrument: nil,
                                                     staff: nil,
@@ -33,6 +33,18 @@ extension MusicXMLExporterPlacementTests {
         else { Issue.record("Expected a direction"); return }
 
         #expect(direction.staff?.uintValue == 2)
+    }
+
+    @Test
+    func place_direction_onAStaff_keepsIt() {
+        let item = MXLMusicItem.direction(MXLDirection(kind: [MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "C♯")))],
+                                                       staff: MXLStaff(uintValue: 2)))
+        let placement = MusicXML.Exporter.Placement(directionStaff: MXLStaff(uintValue: 1),
+                                                    instrument: nil,
+                                                    staff: nil,
+                                                    voice: nil)
+
+        #expect(placement.place(item) == item)
     }
 
     @Test

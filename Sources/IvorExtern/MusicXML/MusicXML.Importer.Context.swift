@@ -44,6 +44,9 @@ internal import XestiTools
 // `<time>` written in that measure — what `makeMeterTable(_:)` builds the
 // work's meter table from.
 //
+// `harpPedalEvents` holds the part's harp pedal diagrams and change text, in
+// reading order, for `makeHarpPedalTable(_:)`.
+//
 // `keyEvents` holds each `<key>` for the part's first staff (or all
 // its staves) as it's met, along the play order, with the key
 // `convertToKey(_:)` gives it — what `makeKeyTable(_:)` builds the work's
@@ -94,6 +97,7 @@ extension MusicXML.Importer {
         internal var cursor: MusicXML.Duration = .zero
         internal var directionDynamicEvents: [DynamicEvent] = []
         internal var graceRuns: [String?: GraceRun] = [:]
+        internal var harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)] = []
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastChords: [String?: (duration: BeatDuration, tones: [ToneRef])] = [:]
         internal var lastDirectionDynamics: [UInt?: Dynamic] = [:]
@@ -159,6 +163,35 @@ extension MusicXML.Importer.Context {
         }
 
         return noteTables[id] ?? NoteTable()
+    }
+
+    // A direction's harp pedal diagrams and change text (see
+    // `harpPedalEvents`): each `<harp-pedals>`, and its `<words>`, joined,
+    // when they're changes (see `convertToHarpPedalChanges(text:)`).
+    internal mutating func recordHarpPedals(_ direction: MXLDirection,
+                                            at beatTime: BeatTime) {
+        var words: [String] = []
+
+        for kind in direction.kind {
+            switch kind.content {
+            case let .harpPedals(harpPedals):
+                harpPedalEvents.append((beatTime: beatTime,
+                                        changes: convertToHarpPedalChanges(harpPedals),
+                                        isDiagram: true))
+
+            case let .words(text):
+                words.append(text.value)
+
+            default:
+                break
+            }
+        }
+
+        if let changes = convertToHarpPedalChanges(text: words.joined(separator: " ")) {
+            harpPedalEvents.append((beatTime: beatTime,
+                                    changes: changes,
+                                    isDiagram: false))
+        }
     }
 
     // A direction's `<pedal>` marks, and its `<sound>`'s pedal attributes.

@@ -1399,4 +1399,66 @@ extension MusicXMLExporterTests {
     }
 }
 
+// MARK: - Harp pedals
+
+extension MusicXMLExporterTests {
+    @Test
+    func convert_harpPedals_twoStaves_goBelowTheSecond() throws {
+        let table = try harpPedalTable([(.zero, "---|----"), (beat(1, 2), "-v-|----")])
+        let score = try MusicXML.Exporter().convert(harpWork(table, twoStaves: true))
+        let harpDirections = harpPedalDirections(in: score)
+
+        #expect(harpDirections.count == 2)
+        #expect(harpDirections.map { $0.staff?.uintValue } == [2, 2])
+        #expect(harpDirections.allSatisfy { $0.placement == .below })
+    }
+
+    @Test
+    func convert_harpPedals_oneStaff_writesNoStaff() throws {
+        let table = try harpPedalTable([(.zero, "---|----")])
+        let score = try MusicXML.Exporter().convert(harpWork(table))
+
+        #expect(harpPedalDirections(in: score).map(\.staff) == [nil])
+    }
+
+    @Test
+    func convert_harpPedals_none_writesNothing() throws {
+        let score = try MusicXML.Exporter().convert(harpWork(HarpPedalTable()))
+
+        #expect(harpPedalDirections(in: score).isEmpty)
+    }
+
+    @Test
+    func convert_harpPedals_betweenNotes_keepTheirTime() throws {
+        let table = try harpPedalTable([(.zero, "---|----"), (beat(1, 3), "-v-|----")])
+        let reimported = try onlyMusicXMLPart(writeMusicXML(harpWork(table)))
+
+        #expect(harpPedalSummary(reimported.harpPedals) == harpPedalSummary(table))
+    }
+
+    @Test
+    func write_harpPedals_roundTrip_givesBackTheTable() throws {
+        var keyTable = KeyTable()
+
+        try keyTable.insert(beatTime: beat(1), key: key(2))
+
+        let table = try harpPedalTable([(.zero, "---|----"),
+                                        (beat(1, 4), "-v-|-v--"),
+                                        (beat(1), "-v-|-v-^"),
+                                        (beat(3, 2), "^v^|^v-^")])
+        let reimported = try onlyMusicXMLPart(writeMusicXML(harpWork(table, keyTable: keyTable, twoStaves: true)))
+
+        #expect(harpPedalSummary(reimported.harpPedals) == harpPedalSummary(table))
+    }
+
+    @Test
+    func write_harpPedals_writesWholePedalAlters() throws {
+        let table = try harpPedalTable([(.zero, "^-v|----")])
+        let text = try writeMusicXML(harpWork(table))
+
+        #expect(text.contains("<pedal-alter>-1</pedal-alter>"))
+        #expect(text.contains("<pedal-alter>1</pedal-alter>"))
+    }
+}
+
 // swiftlint:enable file_length

@@ -5,7 +5,8 @@ internal import IvorMXL
 // Where one exported voice's items go: the voice and staff its notes say
 // they're in, the instrument they name (for a strand with its own), and the
 // staff its directions are placed on (for a strand's own dynamics). Anything
-// `nil` is left as the item has it.
+// `nil` is left as the item has it, and so is a direction already on a
+// staff (a harp part's pedal diagrams and changes, on its last staff).
 extension MusicXML.Exporter {
 
     // MARK: Internal Nested Types
@@ -30,7 +31,9 @@ extension MusicXML.Exporter.Placement {
     internal func place(_ item: MXLMusicItem) -> MXLMusicItem {
         switch item {
         case let .direction(direction):
-            directionStaff.map { .direction(direction.placed(staff: $0)) } ?? item
+            direction.staff == nil
+                ? directionStaff.map { .direction(direction.placed(staff: $0)) } ?? item
+                : item
 
         case let .note(note):
             voice == nil && staff == nil && instrument == nil
