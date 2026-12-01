@@ -17,11 +17,11 @@ internal func convertToHarpMuffle(_ direction: MXLDirection) -> HarpMuffle? {
 
     for kind in direction.kind {
         switch kind.content {
-        case .dampAll:
-            return .all
-
         case .damp:
             hasDamp = true
+
+        case .dampAll:
+            return .all
 
         case let .words(text):
             words.append(text.value)

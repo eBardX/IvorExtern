@@ -524,7 +524,7 @@ internal typealias BeatNotes = NoteTable<BeatTime, Pitch>
 internal typealias KeyNotes = NoteTable<BeatTime, NoteNumber>
 
 // The walked first voice of the first tune in `abc`: its context, with its note table and
-// part marks.
+// marks.
 internal func abcContext(_ abc: String) throws -> ABC.Importer.Context {
     let (tunebook, _) = try ABC.BaseParser().parse(Data(abc.utf8))
     let tune = try #require(tunebook.tunes.first)
@@ -1908,7 +1908,7 @@ internal func musicXMLExportWarnings(_ work: Work) throws -> [ExternWarning] {
     return warnings.warnings
 }
 
-internal func firstPartMarkTable(_ work: Work) throws -> [String] {
+internal func firstMarkTable(_ work: Work) throws -> [String] {
     try #require(standardBeatParts(of: work)?.first).markTable.map { "\($0.time) \($0.mark)" }
 }
 

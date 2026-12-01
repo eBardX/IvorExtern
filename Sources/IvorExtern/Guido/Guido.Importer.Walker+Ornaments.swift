@@ -24,7 +24,7 @@ internal import XestiNumbers
 //   tremolo: as in guidolib, the note is written at half the length of the whole tremolo.
 // - `\arpeggio` rolls each chord in it, with a group of its own, and its `direction`.
 // - `\fermata` with `type` (`short`, `regular`, `long`) on a note is the note's own; on a rest,
-//   a part mark over the rest; on a bar line, or bodiless between notes, a part mark over the
+//   a mark over the rest; on a bar line, or bodiless between notes, a mark over the
 //   last event before it (resolution 4).
 extension Guido.Importer.Walker {
 
@@ -55,7 +55,7 @@ extension Guido.Importer.Walker {
     }
 
     // A fermata on a bar line (`\fermata(\bar)`), or a bodiless one waiting
-    // for the next note, is a part mark over the last event before the bar
+    // for the next note, is a mark over the last event before the bar
     // line. Every other bodiless ornament tag waiting for the next note is
     // dropped; with no event before it, a fermata keeps waiting.
     internal static func placeAtBarLine(_ context: inout Guido.Importer.Context) {
@@ -85,7 +85,7 @@ extension Guido.Importer.Walker {
         context.stagedOrnamentTags = []
     }
 
-    // A bodiless `\fermata` between notes is a part mark over the last
+    // A bodiless `\fermata` between notes is a mark over the last
     // event before it; with none, it waits for the next note.
     internal static func placeBodilessFermata(_ fermata: GMNArticulation,
                                               _ context: inout Guido.Importer.Context) {

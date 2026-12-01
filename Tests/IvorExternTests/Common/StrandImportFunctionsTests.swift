@@ -164,8 +164,8 @@ extension StrandImportFunctionsTests {
 
     @Test
     func mergedMarkTables_keepsOneCopyOfCoincidingMarks() {
-        var upper = PartMarkTable<BeatTime>()
-        var lower = PartMarkTable<BeatTime>()
+        var upper = MarkTable<BeatTime>()
+        var lower = MarkTable<BeatTime>()
 
         upper.insert(time: beat(1, 2), mark: .caesura(nil))
         lower.insert(time: beat(1, 2), mark: .caesura(nil))

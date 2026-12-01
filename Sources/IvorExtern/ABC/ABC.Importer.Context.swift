@@ -96,7 +96,7 @@ extension ABC.Importer {
         internal var lastDynamic: Dynamic = .mp
         internal var lastEvent: (attack: BeatTime, duration: BeatDuration)?
         internal var macros: [ABCMacro] = []
-        internal var markTable = PartMarkTable<BeatTime>()
+        internal var markTable = MarkTable<BeatTime>()
         internal var meter: ABCTimeSignature?
         internal var nextArpeggioGroup: UInt = 1
         internal var noteTable: NoteTable<BeatTime, Pitch> = NoteTable()

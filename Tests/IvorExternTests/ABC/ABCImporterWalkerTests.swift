@@ -114,7 +114,7 @@ extension ABCImporterWalkerTests {
         let notes = Array(context.noteTable)
 
         //
-        // It becomes a part mark over the D, the last event before the bar line.
+        // It becomes a mark over the D, the last event before the bar line.
         //
         #expect(notes.count == 4)
         #expect(notes.allSatisfy { $0.ornamentation == nil })

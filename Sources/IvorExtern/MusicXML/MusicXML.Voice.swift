@@ -26,7 +26,7 @@ extension MusicXML {
         internal init(id: String?,
                       noteDynamicEvents: [(beatTime: BeatTime, dynamic: Dynamic)] = [],
                       noteTable: NoteTable<BeatTime, IvorTuning.Pitch>,
-                      markTable: PartMarkTable<BeatTime> = PartMarkTable(),
+                      markTable: MarkTable<BeatTime> = MarkTable(),
                       homeStaff: UInt = 1,
                       instrumentCounts: [String: Int] = [:]) {
             self.homeStaff = homeStaff
@@ -44,7 +44,7 @@ extension MusicXML {
         internal let homeStaff: UInt
         internal let id: String?
         internal let instrumentCounts: [String: Int]
-        internal let markTable: PartMarkTable<BeatTime>
+        internal let markTable: MarkTable<BeatTime>
         internal let noteDynamicEvents: [(beatTime: BeatTime, dynamic: Dynamic)]
         internal let noteTable: NoteTable<BeatTime, IvorTuning.Pitch>
     }

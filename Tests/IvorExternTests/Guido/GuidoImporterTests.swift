@@ -142,7 +142,7 @@ extension GuidoImporterTests {
         let instrumentTable = try #require(parts.first?.instrumentTable)
 
         #expect(instrumentTable.map(\.time) == [beat(1, 4)])
-        #expect(instrumentTable[.zero] == instrumentTable.defaultInstrument)
+        #expect(instrumentTable[.zero] == InstrumentTable<BeatTime>.defaultInstrument)
         #expect(instrumentTable[BeatTime(1)] == Instrument("Piano"))
     }
 

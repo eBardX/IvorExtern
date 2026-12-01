@@ -25,7 +25,7 @@ extension ABC.Importer.Walker {
     //
     // What's staged when a bar line comes belongs to the last event before it: a grace group
     // becomes a figure after the pending note (a figure before a bar line is one after the
-    // note before it), and a fermata becomes a part mark over the last event (resolution 4 of
+    // note before it), and a fermata becomes a mark over the last event (resolution 4 of
     // the grace-notes plan). With no event before them, they wait for the next note.
     //
     internal static func attachToBarLine(_ context: inout ABC.Importer.Context,

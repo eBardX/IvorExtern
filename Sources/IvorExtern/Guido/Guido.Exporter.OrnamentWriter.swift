@@ -26,7 +26,7 @@ extension Guido.Exporter {
 
         // MARK: Internal Initializers
 
-        internal init(markTable: PartMarkTable<BeatTime>,
+        internal init(markTable: MarkTable<BeatTime>,
                       partIndex: Int,
                       sharedRolls: [RollKey: Int],
                       sliceStarts: Set<BeatTime>,

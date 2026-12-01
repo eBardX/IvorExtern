@@ -239,7 +239,7 @@ extension MusicXMLExporterTests {
 
     @Test
     func convert_harpMuffles_goBelowTheLastStaff() throws {
-        var work = try harpWork(HarpPedalTable(), twoStaves: true)
+        var work = harpWork(HarpPedalTable(), twoStaves: true)
 
         _ = try work.modifyPart(work.partIDs[0], as: Part<BeatTime, Pitch>.self) {
             $0.harpMuffles.insert(time: beat(1, 2), muffle: .all)

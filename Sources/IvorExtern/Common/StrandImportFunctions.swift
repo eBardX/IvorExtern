@@ -168,8 +168,8 @@ internal func joinedVoiceParts<T, P>(_ voices: [Part<T, P>],
 
 // Mark tables read per voice or per staff, merged into one, keeping a single copy of marks
 // that coincide (a fermata written over both staves of a piano chord).
-internal func mergedMarkTables<T>(_ tables: [PartMarkTable<T>]) -> PartMarkTable<T> {
-    var merged = PartMarkTable<T>()
+internal func mergedMarkTables<T>(_ tables: [MarkTable<T>]) -> MarkTable<T> {
+    var merged = MarkTable<T>()
 
     for table in tables {
         for entry in table where !merged.contains(where: { $0.time == entry.time && $0.mark == entry.mark }) {

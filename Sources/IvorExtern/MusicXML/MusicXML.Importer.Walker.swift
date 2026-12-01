@@ -378,7 +378,7 @@ extension MusicXML.Importer.Walker {
             MusicXML.Voice(id: id,
                            noteDynamicEvents: context.noteDynamicEvents[id] ?? [],
                            noteTable: context.noteTables[id] ?? NoteTable(),
-                           markTable: context.markTables[id] ?? PartMarkTable(),
+                           markTable: context.markTables[id] ?? MarkTable(),
                            homeStaff: Self._homeStaff(context.voiceStaffCounts[id] ?? [:]),
                            instrumentCounts: context.voiceInstrumentCounts[id] ?? [:])
         }

@@ -67,4 +67,23 @@ extension PartFunctionsTests {
     func normalizeName_whitespaceOnly_returnsEmpty() {
         #expect(normalizeName(" \n\t ").isEmpty)
     }
+
+    @Test
+    func strandedNotes_oneStrand_pairsEveryNoteWithIt() {
+        let part = Part(name: "Flute", strands: [Strand(name: "Solo", noteTable: quarterNotes([.c4, .d4]))])
+
+        #expect(strandedNotes(of: part).map(\.strand.name) == ["Solo", "Solo"])
+    }
+
+    @Test
+    func strandedNotes_pairsEachNoteWithItsStrand() {
+        let part = Part(name: "Piano",
+                        strands: [Strand(name: "Upper", noteTable: quarterNotes([.c5, .e5])),
+                                  Strand(name: "Lower", noteTable: quarterNotes([.c3]))])
+        let pairs = strandedNotes(of: part)
+
+        #expect(pairs.count == 3)
+        #expect(pairs.filter { $0.strand.name == "Upper" }.map(\.note.startPitch) == [Pitch.c5, .e5])
+        #expect(pairs.filter { $0.strand.name == "Lower" }.map(\.note.startPitch) == [Pitch.c3])
+    }
 }

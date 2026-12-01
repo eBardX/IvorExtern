@@ -9,7 +9,7 @@ import Testing
 import XestiNumbers
 
 // Reading MusicXML's grace notes, trills, mordents, tremolos, rolls, fermatas and caesuras into
-// ornamentation and part marks.
+// ornamentation and marks.
 struct MusicXMLImporterWalkerOrnamentsTests {
 }
 
@@ -30,7 +30,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
     }
 
     @Test
-    func caesura_isAPartMarkAtTheRelease() throws {
+    func caesura_isAMarkAtTheRelease() throws {
         let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: "<articulations><caesura/></articulations>"),
                                              mxlNote("D", 4, 4)])
 

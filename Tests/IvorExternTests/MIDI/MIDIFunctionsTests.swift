@@ -19,6 +19,23 @@ struct MIDIFunctionsTests {
 
 extension MIDIFunctionsTests {
     @Test
+    func balancedKeyVelocity_clampsToOneAtMost127() {
+        #expect(balancedKeyVelocity(MIDIData1Value(100), balance: 40) == MIDIData1Value(127))
+        #expect(balancedKeyVelocity(MIDIData1Value(1), balance: -40) == MIDIData1Value(1))
+    }
+
+    @Test
+    func balancedKeyVelocity_scalesByTheGain() {
+        #expect(balancedKeyVelocity(MIDIData1Value(10), balance: 40) == MIDIData1Value(100))
+        #expect(balancedKeyVelocity(MIDIData1Value(100), balance: -40) == MIDIData1Value(10))
+    }
+
+    @Test
+    func balancedKeyVelocity_zeroBalance_isUnchanged() {
+        #expect(balancedKeyVelocity(MIDIData1Value(64), balance: 0) == MIDIData1Value(64))
+    }
+
+    @Test
     func convertToDynamic_scalesToUnitRange() throws {
         let dynamic = try #require(convertToDynamic(MIDIData1Value(127)))
 
@@ -244,6 +261,22 @@ extension MIDIFunctionsTests {
                                    tracks: [track])
 
         #expect(determineWorkName(sequence) == "My Track")
+    }
+
+    @Test
+    func exactKeyVelocity_noExtra_isNil() {
+        #expect(exactKeyVelocity(nil) == nil)
+        #expect(exactKeyVelocity(Extras(elements: [])) == nil)
+    }
+
+    @Test
+    func exactKeyVelocity_outOfRange_isNil() {
+        #expect(exactKeyVelocity(Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(200)])])) == nil)
+    }
+
+    @Test
+    func exactKeyVelocity_readsTheAttackVelocityExtra() {
+        #expect(exactKeyVelocity(Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(100)])])) == MIDIData1Value(100))
     }
 
     @Test(arguments: ["4/4", "5/8", "6/12"])

@@ -245,6 +245,21 @@ extension MusicXMLFunctionsTests {
     }
 
     @Test
+    func convertToMusicXMLStep_mapsEveryLetter() {
+        let letters: [(Pitch.Letter, MusicXML.Step)] = [(.a, .a),
+                                                        (.b, .b),
+                                                        (.c, .c),
+                                                        (.d, .d),
+                                                        (.e, .e),
+                                                        (.f, .f),
+                                                        (.g, .g)]
+
+        for (letter, step) in letters {
+            #expect(convertToMusicXMLStep(letter) == step)
+        }
+    }
+
+    @Test
     func convertToPan_midiInstrumentPan_takesPriorityOverDeprecatedSoundPan() {
         let midiInstrument = MXLMidiInstrument(id: "P1-I1",
                                                pan: -90)

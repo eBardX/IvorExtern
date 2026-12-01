@@ -89,7 +89,7 @@ extension Guido.Importer {
         internal var lastDynamic: Dynamic = .mp
         internal var lastEvent: (attack: BeatTime, duration: BeatDuration)?
         internal var lastOctave: GMNPitch.Octave = Self.defaultOctave
-        internal var markTable = PartMarkTable<BeatTime>()
+        internal var markTable = MarkTable<BeatTime>()
         internal var meter: Meter?
         internal var nextArpeggioGroup: UInt = 1
         internal var noteTable: NoteTable<BeatTime, Pitch> = NoteTable()

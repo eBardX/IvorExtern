@@ -13,7 +13,7 @@ internal struct FermataMarkPlacements {
 
     // MARK: Internal Initializers
 
-    internal init(_ markTable: PartMarkTable<BeatTime>,
+    internal init(_ markTable: MarkTable<BeatTime>,
                   sliceStarts: Set<BeatTime>,
                   barTimes: Set<BeatTime>,
                   keepsCaesuras: Bool = false,

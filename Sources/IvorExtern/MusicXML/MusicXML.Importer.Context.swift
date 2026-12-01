@@ -105,7 +105,7 @@ extension MusicXML.Importer {
         internal var lastDirectionDynamics: [UInt?: Dynamic] = [:]
         internal var lastDuration: MusicXML.Duration = .zero
         internal var lastEvents: [String?: (attack: BeatTime, duration: BeatDuration)] = [:]
-        internal var markTables: [String?: PartMarkTable<BeatTime>] = [:]
+        internal var markTables: [String?: MarkTable<BeatTime>] = [:]
         internal var measureAdvance: MusicXML.Duration = .zero
         internal var measureStart: MusicXML.Duration = .zero
         internal var nextArpeggioGroup: UInt = 1
@@ -136,11 +136,11 @@ extension MusicXML.Importer.Context {
 
     // MARK: Internal Instance Methods
 
-    // A part mark in a voice's mark table.
-    internal mutating func addMark(_ mark: PartMark<BeatTime>,
+    // A mark in a voice's mark table.
+    internal mutating func addMark(_ mark: Mark<BeatTime>,
                                    at time: BeatTime,
                                    voiceID: String?) {
-        markTables[voiceID, default: PartMarkTable()].insert(time: time, mark: mark)
+        markTables[voiceID, default: MarkTable()].insert(time: time, mark: mark)
     }
 
     internal mutating func advance(_ duration: MusicXML.Duration) {

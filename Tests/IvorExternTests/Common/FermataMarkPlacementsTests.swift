@@ -15,7 +15,7 @@ struct FermataMarkPlacementsTests {
 extension FermataMarkPlacementsTests {
     @Test
     func init_dropsCaesurasStrayMarksAndExecutions() throws {
-        var markTable = PartMarkTable<BeatTime>()
+        var markTable = MarkTable<BeatTime>()
         let stretch = try #require(FermataStretch(numberValue: 2))
         let held = Fermata<BeatTime>(execution: FermataExecution(hold: .stretch(stretch)))
 
@@ -35,7 +35,7 @@ extension FermataMarkPlacementsTests {
 
     @Test
     func init_placesEachMarkBeforeItsBarLineOrAtItsStart() throws {
-        var markTable = PartMarkTable<BeatTime>()
+        var markTable = MarkTable<BeatTime>()
         let short = Fermata<BeatTime>(shape: .short)
 
         try markTable.insert(time: beat(3, 4), mark: .fermata(Fermata(), span: #require(PositiveDuration(dur(1, 4)))))

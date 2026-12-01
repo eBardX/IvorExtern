@@ -51,8 +51,8 @@ extension MusicXMLExporterOrnamentWriterTests {
         let again = try readMusicXMLText(text)
         let written = try firstPartOrnamentations(work)
         let read = try firstPartOrnamentations(again)
-        let writtenMarks = try firstPartMarkTable(work)
-        let readMarks = try firstPartMarkTable(again)
+        let writtenMarks = try firstMarkTable(work)
+        let readMarks = try firstMarkTable(again)
 
         #expect(read == written)
         #expect(readMarks == writtenMarks)

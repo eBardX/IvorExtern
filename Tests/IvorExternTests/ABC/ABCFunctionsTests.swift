@@ -418,6 +418,35 @@ extension ABCFunctionsTests {
     }
 
     @Test
+    func determineStrandName_implicitVoice_returnsEmptyString() {
+        #expect(determineStrandName(nil, partName: "Piano").isEmpty)
+    }
+
+    @Test
+    func determineStrandName_nameOfItsOwn_returnsTheName() throws {
+        let id = try #require(ABCVoice.ID(stringValue: "RH"))
+        let voice = try #require(ABCVoice(id: id, properties: ["nm": "Piano RH"]))
+
+        #expect(determineStrandName(voice, partName: "Piano") == "Piano RH")
+    }
+
+    @Test
+    func determineStrandName_partTookTheName_usesVoiceID() throws {
+        let id = try #require(ABCVoice.ID(stringValue: "RH"))
+        let voice = try #require(ABCVoice(id: id, properties: ["nm": "Piano"]))
+
+        #expect(determineStrandName(voice, partName: "Piano") == "RH")
+    }
+
+    @Test(arguments: ["1", "V2"])
+    func determineStrandName_partTookTheName_voiceNumberID_returnsEmptyString(_ idValue: String) throws {
+        let id = try #require(ABCVoice.ID(stringValue: idValue))
+        let voice = try #require(ABCVoice(id: id, properties: ["nm": "Piano"]))
+
+        #expect(determineStrandName(voice, partName: "Piano").isEmpty)
+    }
+
+    @Test
     func determineWorkName() throws {
         let title = try #require(ABCText(stringValue: "My Tune"))
         let header: [ABCHeaderEntry] = try [.field(.referenceNumber(#require(ABCReferenceNumber(uintValue: 1)))),

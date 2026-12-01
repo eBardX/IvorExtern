@@ -20,8 +20,8 @@ private import XestiNumbers
 //   plus the written note's flags or beams (resolution 8 of the grace-notes plan).
 // - `<arpeggiate>` rolls a chord: one group per `number` at each attack in the MusicXML part,
 //   shared by every voice made from it. `<non-arpeggiate>` is dropped, with a warning.
-// - `<fermata>` on a note is its own; on a rest or bar line, a part mark over the rest or the
-//   last event before the bar line (resolution 4). `<caesura>` is a part mark at the note's or
+// - `<fermata>` on a note is its own; on a rest or bar line, a mark over the rest or the
+//   last event before the bar line (resolution 4). `<caesura>` is a mark at the note's or
 //   rest's release.
 extension MusicXML.Importer.Walker {
 
@@ -129,7 +129,7 @@ extension MusicXML.Importer.Walker {
         ornamentation.isEmpty ? nil : ornamentation
     }
 
-    // A `<barline>`'s fermata is a part mark over the last event before it
+    // A `<barline>`'s fermata is a mark over the last event before it
     // in each voice that reaches it.
     internal static func placeAtBarline(_ barline: MXLBarline,
                                         _ context: inout MusicXML.Importer.Context) {
@@ -160,7 +160,7 @@ extension MusicXML.Importer.Walker {
 
     // What a rest leaves behind: a grace run before it follows the note
     // before it, an open two-note tremolo ends, and a fermata or caesura on
-    // the rest becomes a part mark.
+    // the rest becomes a mark.
     internal static func placeAtRest(_ note: MXLNote,
                                      attack: BeatTime,
                                      duration: BeatDuration,
