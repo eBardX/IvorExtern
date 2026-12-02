@@ -7,10 +7,11 @@ private import XestiTools
 // Written- and sounding-pitch resolution, ported from upstream's own two
 // pitch-resolution passes: written-pitch resolution (key signature plus
 // measure-local accidental propagation, §4.6 — runs unconditionally, for
-// every note) and sounding-pitch folding (`transpose=`/`octave=`/ottava plus
-// a fixed sharps-only respelling — this importer has always walked an
-// already playback-optimized result, so folding is baseline behavior, not
-// new).
+// every note) and sounding-pitch folding (`transpose=`/`octave=`/ottava —
+// this importer has always walked an already playback-optimized result, so
+// folding is baseline behavior, not new). Folding keeps the written
+// spelling: an octave shift moves only the octave, and any other shift
+// moves the spelling by the interval it stands for.
 extension ABC.Importer {
 
     // MARK: Internal Nested Types
@@ -44,9 +45,12 @@ extension ABC.Importer.PitchFolder {
 
     // `absolute = octave*12 + semitone(letter) + delta(accidental)`;
     // `shift = transpose + octave*12 + ottava`; `folded = absolute + shift`.
-    // A `nil` clef folds with an all-zero shift — the pitch is unaffected in
-    // absolute pitch, but is still uniformly respelled via the fixed
-    // sharps-only table.
+    // A `nil` clef folds with an all-zero shift, so the pitch comes back as
+    // written. The folded pitch keeps the written spelling, moved along the
+    // line of fifths by the interval `shift` stands for (see
+    // `_fifths(forShift:)`): D♭ up a whole tone is E♭, and up an octave is
+    // D♭. A spelling that would need more than a double accidental falls
+    // back to a fixed sharps-only one.
     internal func foldedPitch(_ pitch: ABCPitch,
                               _ clef: ABCClef?) throws(ABC.Error) -> ABCPitch {
         let absolute = Int(pitch.octave.uintValue) * 12
@@ -59,8 +63,18 @@ extension ABC.Importer.PitchFolder {
         guard (0...119).contains(folded)
         else { throw ABC.Error.unrepresentablePitch("pitch folded to \(folded) semitones from C0, outside representable octaves 0...9") }
 
-        let (letter, accidental) = _respelled(folded % 12)
-        let octave = ABCPitch.Octave(uintValue: UInt(folded / 12)).require()
+        let (letter, accidental) = _spelled(pitch,
+                                            shiftedBy: folded - absolute) ?? _respelled(folded % 12)
+
+        //
+        // The octave belongs to the letter, not the sounding pitch: B♯3 sounds as C4, and C♭5
+        // as B4.
+        //
+        let octaveBase = folded - _semitone(for: letter) - _delta(for: accidental)
+
+        guard octaveBase >= 0,
+              let octave = ABCPitch.Octave(uintValue: UInt(octaveBase / 12))
+        else { throw ABC.Error.unrepresentablePitch("pitch folded to \(folded) semitones from C0, outside representable octaves 0...9") }
 
         return ABCPitch(letter: letter,
                         accidental: accidental,
@@ -118,6 +132,18 @@ extension ABC.Importer.PitchFolder {
         }
     }
 
+    // The steps along the line of fifths that a shift of `shift` semitones
+    // stands for, as the commonest interval of that size: a minor second
+    // (−5), a major second (2), a minor third (−3), a major third (4), a
+    // perfect fourth (−1), an augmented fourth (6), a perfect fifth (1), a
+    // minor sixth (−4), a major sixth (3), a minor seventh (−2) or a major
+    // seventh (5); any octave adds nothing.
+    private func _fifths(forShift shift: Int) -> Int {
+        let fifths = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5]
+
+        return fifths[((shift % 12) + 12) % 12]
+    }
+
     // Computes `absolute + transpose + octave*12 + ottava` with
     // overflow-reporting arithmetic throughout, returning `nil` on overflow
     // instead of trapping.
@@ -157,8 +183,8 @@ extension ABC.Importer.PitchFolder {
     }
 
     // A fixed sharps-only respelling of a semitone (0...11) within an
-    // octave. Sounding pitch is all a literal player cares about, so
-    // there's no ambiguity to resolve by preferring flats in some contexts.
+    // octave, for the rare fold whose spelling would need more than a double
+    // accidental (a double-flat pitch shifted up a minor second, say).
     private func _respelled(_ semitone: Int) -> (ABCPitch.Letter, ABCPitch.Accidental) {
         switch semitone {
         case 0:
@@ -222,5 +248,47 @@ extension ABC.Importer.PitchFolder {
         case .g:
             7
         }
+    }
+
+    // `pitch`'s letter and accidental moved `shift` semitones (see
+    // `_fifths(forShift:)`), or `nil` if that needs more than a double
+    // sharp or flat.
+    private func _spelled(_ pitch: ABCPitch,
+                          shiftedBy shift: Int) -> (ABCPitch.Letter, ABCPitch.Accidental)? {
+        let letters: [ABCPitch.Letter] = [.f, .c, .g, .d, .a, .e, .b]
+
+        guard let letterIndex = letters.firstIndex(of: pitch.letter)
+        else { return nil }
+
+        //
+        // F is −1 on the line of fifths, C 0 and B 5; each sharp adds 7 and each flat
+        // subtracts 7.
+        //
+        let position = letterIndex - 1 + 7 * _delta(for: pitch.accidental) + _fifths(forShift: shift)
+        let offset = position + 1
+        let sharps = offset >= 0 ? offset / 7 : -((-offset + 6) / 7)
+        let letter = letters[offset - 7 * sharps]
+
+        let accidental: ABCPitch.Accidental? = switch sharps {
+        case -2:
+            .doubleFlat
+
+        case -1:
+            .flat
+
+        case 0:
+            .natural
+
+        case 1:
+            .sharp
+
+        case 2:
+            .doubleSharp
+
+        default:
+            nil
+        }
+
+        return accidental.map { (letter, $0) }
     }
 }

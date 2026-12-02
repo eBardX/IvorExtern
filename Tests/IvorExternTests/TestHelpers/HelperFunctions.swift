@@ -1700,10 +1700,6 @@ internal func metronomeText(_ metronome: MXLMetronome?) -> String? {
     return "\(beatUnit.beatUnit)" + String(repeating: ".", count: beatUnit.dot) + " = \(perMinute.value)"
 }
 
-internal func pitchSemitones(_ pitch: Pitch) -> Int {
-    pitch.octave.intValue * 12 + letterSemitone(pitch.letter) + pitch.accidental.order
-}
-
 internal func abcExportWarnings(_ work: Work) throws -> [ExternWarning] {
     let warnings = WarningCollector()
 
