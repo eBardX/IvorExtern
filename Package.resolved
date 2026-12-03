@@ -1,5 +1,5 @@
 {
-  "originHash" : "07415f99dc5596b2883f4c55478e145e8c2f2a07742488cfcf3d3e7009024e93",
+  "originHash" : "8da89044ec89d2186fecb4c5a04ee27181ac312b7775a8cdf3eed865cc757794",
   "pins" : [
     {
       "identity" : "bigint",
@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorModel.git",
       "state" : {
-        "revision" : "1703b095033a42d08b800a3de271e4693bf03014",
-        "version" : "0.70.0"
+        "revision" : "902ed47e49881a15ad92ae8bbab91dd7d8b95e62",
+        "version" : "0.71.0"
       }
     },
     {
@@ -105,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorTuning.git",
       "state" : {
-        "revision" : "551a7a06e123d0dc039589274f3d5c660eee6845",
-        "version" : "0.17.0"
+        "revision" : "215f5d55ceaa3314ff89a93b71e7ecc2c78c9230",
+        "version" : "0.18.0"
       }
     },
     {
