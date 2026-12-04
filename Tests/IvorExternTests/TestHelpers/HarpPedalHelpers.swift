@@ -51,7 +51,7 @@ internal func harpPedalDirectionSummary(_ time: BeatTime,
 // `keyTable`; with `twoStaves`, a second strand of quarter notes on C3 on a
 // second staff.
 internal func harpWork(_ harpPedals: HarpPedalTable<BeatTime>,
-                       keyTable: KeyTable = KeyTable(),
+                       keyTable: KeyTable<BeatTime> = KeyTable(),
                        twoStaves: Bool = false) -> Work {
     func strand(_ pitch: Pitch, staff: Int) -> Strand<BeatTime, Pitch> {
         var noteTable = NoteTable<BeatTime, Pitch>()

@@ -350,7 +350,7 @@ extension JohnnySonicExporterTests {
     @Test
     func convert_unsupportedTimeBasis_throws() {
         let work = Work(name: "Test",
-                        content: .keyboardWall([]))
+                        content: .keyboardWall([], KeyTable()))
 
         #expect(throws: (any Error).self) {
             try JohnnySonic.Exporter().convert(work)

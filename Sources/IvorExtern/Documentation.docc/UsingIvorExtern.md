@@ -56,7 +56,7 @@ the table above shows. It holds whatever the file records of its parts, notes,
 dynamics, instruments, and pan positions, and of its descriptive information —
 titles, credits, rights, and remarks — in the work’s `info`. A work read from a
 Standard MIDI File whose times were measured in SMPTE frames reports
-`Work.hasMIDITimeCode`, so that writing it back keeps the same division.
+``IvorModel/Work/hasMIDITimeCode``, so that writing it back keeps the same division.
 
 ``ImportOptions`` adjusts how a format reads: its
 ``ImportOptions/pedalSimplification`` simplifies each imported pedal table, and
@@ -130,6 +130,17 @@ let file = try midi.write(works: [work]).file   // a FileWrapper
 ``ExportFileFormat/write(works:options:)`` writes one or more works to a `FileWrapper`,
 ready to save or share, as an ``ExportResult``.
 
+``ExportOptions`` adjusts how a format writes. The formats that write sound —
+a Standard MIDI File and a JohnnySonic score — render the work first (see
+IvorModel’s `Work.rendered(options:)`), so its grace notes, trills, mordents,
+tremolos and rolls become the notes that sound, and its fermatas and caesuras
+become time; ``ExportOptions/fermataMode`` says how, slowing the tempo over
+each hold by default. A Standard MIDI File also marks each fermata with a
+marker meta event, in every mode. The ``MIDIExportOptions`` of a Standard MIDI
+File give the ticks per quarter note for a beat-time work, and the frame rate
+and ticks per frame for a wall-time one. A format ignores any option it doesn’t
+use, and ``ExportFileFormat/supportedOptions`` lists the ones it does.
+
 ### Warnings
 
 Reading and writing both report what a format couldn’t carry over exactly, as
@@ -151,8 +162,10 @@ group a sixteenth, whatever `L:` says, as the ABC renderers read them.
 
 ### Keys
 
-A beat-time work’s key table comes in from every format that has keys and goes
-back out to it. Each entry is a `Key`: atonal, diatonic (with the mode the
+A work’s key table comes in from every format that has keys and goes back out
+to it. MIDI carries one in either time basis: a file imported as wall time keeps
+its key signatures at their wall times, and a wall-time work writes them back
+out. The other formats are beat time only. Each entry is a `Key`: atonal, diatonic (with the mode the
 source names, or none where it names none), or custom. A key a format records
 but Ivor can’t represent (one with a double sharp or flat, or a microtonal
 alteration) is left out on import, and so is one that only repeats the key
@@ -185,17 +198,6 @@ strings is written as the first, of the bass strings as a bare `<damp>`, and of
 a range or named strings as a `<damp>` with `<words>` naming them (`C2–G2`,
 `D3 A3`). Import reads each back as written; a `<damp>` whose words aren’t
 strings is the bass strings. The other formats drop harp pedals and muffles.
-
-``ExportOptions`` adjusts how a format writes. The formats that write sound —
-a Standard MIDI File and a JohnnySonic score — render the work first (see
-IvorModel’s `Work.rendered(options:)`), so its grace notes, trills, mordents,
-tremolos and rolls become the notes that sound, and its fermatas and caesuras
-become time; ``ExportOptions/fermataMode`` says how, slowing the tempo over
-each hold by default. A Standard MIDI File also marks each fermata with a
-marker meta event, in every mode. The ``MIDIExportOptions`` of a Standard MIDI
-File give the ticks per quarter note for a beat-time work, and the frame rate
-and ticks per frame for a wall-time one. A format ignores any option it doesn’t
-use, and ``ExportFileFormat/supportedOptions`` lists the ones it does.
 
 ## Playing a work
 
@@ -239,10 +241,10 @@ channel, in the form a MIDI router such as IvorConnect’s `MIDIRouter` takes.
 IvorExtern also extends a few IvorModel and IvorMIDI types with the General MIDI
 knowledge its formats need:
 
-- `Instrument.generalMIDIInstrument` gives the General MIDI Level 1 instrument
+- ``IvorModel/Instrument/generalMIDIInstrument`` gives the General MIDI Level 1 instrument
   whose name an instrument’s name matches, if any.
-- `Patch.generalMIDIName` gives the General MIDI name of a patch’s sound.
-- `MIDIPatch(instrument:)` and `MIDIPatch(patch:)` give the bank and program
+- ``IvorModel/Patch/generalMIDIName`` gives the General MIDI name of a patch’s sound.
+- ``IvorMIDI/MIDIPatch/init(instrument:)`` and ``IvorMIDI/MIDIPatch/init(patch:)`` give the bank and program
   that select an instrument or a patch.
 
 ## Error handling

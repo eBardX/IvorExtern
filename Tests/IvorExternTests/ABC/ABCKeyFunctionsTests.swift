@@ -109,7 +109,7 @@ extension ABCKeyFunctionsTests {
     func import_doubleAccidentalKeyIsDropped() throws {
         let work = try readABC("X:1\nT:T\nL:1/4\nK:C\nC D|[K:C exp ^^f] E F|\n")
 
-        #expect(keySummary(work.keyTable) == ["0 C major"])
+        #expect(keySummary(work.beatKeyTable) == ["0 C major"])
     }
 
     @Test
@@ -123,7 +123,15 @@ extension ABCKeyFunctionsTests {
             """)
 
         // The repeat restates G at 3/2: dropped.
-        #expect(keySummary(work.keyTable) == ["0 C major", "1/2 G major", "2 Bb major"])
+        #expect(keySummary(work.beatKeyTable) == ["0 C major", "1/2 G major", "2 Bb major"])
+    }
+
+    @Test
+    func import_keepsWrittenSpelling() throws {
+        let work = try readABC("X:1\nT:T\nL:1/4\nK:Eb\nE B _E ^D|\n")
+        let notes = try namedStandardPart(work, "").mergedNoteTable
+
+        #expect(notes.map(\.startPitch) == [.eFlat4, .bFlat4, .eFlat4, .dSharp4])
     }
 
     @Test(arguments: [("K:D", "0 D major"),
@@ -141,7 +149,7 @@ extension ABCKeyFunctionsTests {
     func import_keyField(_ field: String, _ summary: String) throws {
         let work = try readABC("X:1\nT:T\nL:1/4\n\(field)\nC D E F|\n")
 
-        #expect(keySummary(work.keyTable) == [summary])
+        #expect(keySummary(work.beatKeyTable) == [summary])
     }
 
     @Test
@@ -154,7 +162,7 @@ extension ABCKeyFunctionsTests {
                                          meterTable: meterTable([(.zero, "4/4")]))
         let recovered = try readABC(writeABC(work))
 
-        #expect(keySummary(recovered.keyTable) == ["0 Atonal", "1 D major"])
+        #expect(keySummary(recovered.beatKeyTable) == ["0 Atonal", "1 D major"])
     }
 
     @Test
@@ -191,17 +199,9 @@ extension ABCKeyFunctionsTests {
                                          meterTable: meterTable([(.zero, "4/4")]))
         let recovered = try readABC(writeABC(work))
 
-        #expect(keySummary(recovered.keyTable) == ["0 C minor", "1 F# G#", "2 B mixolydian"])
+        #expect(keySummary(recovered.beatKeyTable) == ["0 C minor", "1 F# G#", "2 B mixolydian"])
 
         #expect(try namedStandardPart(recovered, "Piano").mergedNoteTable.map(\.startPitch) == pitches)
-    }
-
-    @Test
-    func import_keepsWrittenSpelling() throws {
-        let work = try readABC("X:1\nT:T\nL:1/4\nK:Eb\nE B _E ^D|\n")
-        let notes = try namedStandardPart(work, "").mergedNoteTable
-
-        #expect(notes.map(\.startPitch) == [.eFlat4, .bFlat4, .eFlat4, .dSharp4])
     }
 
     @Test
@@ -209,14 +209,14 @@ extension ABCKeyFunctionsTests {
         let work = keyedStandardWork(KeyTable(), pitches: [.c4, .fSharp4])
         let recovered = try readABC(writeABC(work))
 
-        #expect(keySummary(recovered.keyTable) == ["0 C major"])
+        #expect(keySummary(recovered.beatKeyTable) == ["0 C major"])
     }
 
     @Test
     func roundTrip_normalizesModeNames() throws {
         let recovered = try readABC(writeABC(readABC("X:1\nT:T\nL:1/4\nK:Aaeo\nA B c d|\n")))
 
-        #expect(keySummary(recovered.keyTable) == ["0 A minor"])
+        #expect(keySummary(recovered.beatKeyTable) == ["0 A minor"])
     }
 
     @Test
@@ -236,7 +236,7 @@ extension ABCKeyFunctionsTests {
                                       fileFormat: .abc)
         let notes = try namedStandardPart(recovered, "Piano").mergedNoteTable
 
-        #expect(keySummary(recovered.keyTable) == ["0 G major", "1/4 F major"])
+        #expect(keySummary(recovered.beatKeyTable) == ["0 G major", "1/4 F major"])
         #expect(notes.count == 1)
         #expect(notes.first?.duration == .half)
     }

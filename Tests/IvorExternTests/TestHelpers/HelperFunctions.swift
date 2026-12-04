@@ -85,7 +85,7 @@ internal func keyboardBeatParts(of work: Work) -> [Part<BeatTime, NoteNumber>]? 
 }
 
 internal func keyboardWallParts(of work: Work) -> [Part<WallTime, NoteNumber>]? {
-    guard case let .keyboardWall(parts) = work.content.cases
+    guard case let .keyboardWall(parts, _) = work.content.cases
     else { return nil }
 
     return parts
@@ -664,7 +664,7 @@ internal func makeKeyboardWallParts(_ parts: [[(Double, Double, UInt)]]) -> [Par
 }
 
 internal func makeKeyboardWallWork(_ parts: [[(Double, Double, UInt)]]) -> Work {
-    Work(content: .keyboardWall(makeKeyboardWallParts(parts)))
+    Work(content: .keyboardWall(makeKeyboardWallParts(parts), KeyTable()))
 }
 
 internal func makeNoteNumber(_ uintValue: UInt) -> NoteNumber {
@@ -1796,10 +1796,16 @@ internal func midiTempoTicks(_ sequence: MIDI.Sequence) -> [UInt] {
 
 // The conductor track's key signature events, at 480 ticks per quarter,
 // as `"<tick> <sf> <mi>"`.
-internal func midiExportedKeyEvents(_ table: KeyTable) throws -> [String] {
+internal func midiExportedKeyEvents(_ table: KeyTable<BeatTime>) throws -> [String] {
     let sequence = try MIDI.Exporter().convert(keyedKeyboardWork(table))
 
-    return sequence.tracks[0].events.compactMap { event in
+    return midiKeySignatureSummary(sequence.tracks[0].events)
+}
+
+// Each key signature meta event among `events` as `"<tick> <sf> <mi>"`,
+// with `sf` signed: `"0 -3 1"` is three flats, minor, at tick 0.
+internal func midiKeySignatureSummary(_ events: [MIDI.Event]) -> [String] {
+    events.compactMap { event in
         guard case let .meta(eventTime, .keySignature(keySignature)) = event,
               let bytes = keySignature.bytesValue
         else { return nil }
@@ -1960,7 +1966,7 @@ internal func writeMusicXML(_ work: Work) throws -> String {
 // `"<measure>@<position> <fifths> <mode>"` for a traditional key or
 // `"<measure>@<position> <accidentals>"` for a non-traditional one, where
 // the position into the measure is in sixteenth notes.
-internal func musicXMLExportedKeys(_ table: KeyTable) throws -> [String] {
+internal func musicXMLExportedKeys(_ table: KeyTable<BeatTime>) throws -> [String] {
     let score = try MusicXML.Exporter().convert(keyedStandardWork(table,
                                                                   pitches: Array(repeating: .c4, count: 8),
                                                                   meterTable: meterTable([(.zero, "4/4")])))

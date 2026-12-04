@@ -118,7 +118,7 @@ extension MusicXML.Importer {
                         content: .standardBeat(fillEmptyPartNames(parts),
                                                _makeTempoMap(results.flatMap(\.tempoEvents)),
                                                makeMeterTable(results.first?.barlines ?? []),
-                                               makeKeyTable(results.first?.keyEvents ?? [])),
+                                               makeKeyTable((results.first?.keyEvents ?? []).map { (time: $0.beatTime, key: $0.key) })),
                         info: determineWorkInfo(score))
 
         if options.isOn(.joinBracedParts, defaults: optionDefaults) {
@@ -403,10 +403,8 @@ extension MusicXML.Importer {
             elements.append(Extra(name: Extra.midiBank.name, values: [.int(Int(bank.uintValue) - 1)]))
         }
 
-        // `<midi-program>`/`<midi-unpitched>` are already 1-based, per
-        // MusicXML's own convention — stored as declared, no `- 1`. See
-        // `midiProgram`'s "1-128 convention" decision in
-        // `EXTRAS_CANDIDATES.md`.
+        // `<midi-program>`/`<midi-unpitched>` are already 1-based, per MusicXML's own convention —
+        // stored as declared, no `- 1`, since `midiProgram` is 1-128 whatever the format.
         if let program = midiInstrument?.midiProgram {
             elements.append(Extra(name: Extra.midiProgram.name, values: [.int(Int(program.uintValue))]))
         }

@@ -157,10 +157,10 @@ extension ExportFileFormatTests {
         expectNoteTablesMatch(abcPart.mergedNoteTable, table)
     }
 
-    // `midiProgram` is stored on the 1-128 convention (see `EXTRAS_CANDIDATES.md`)
-    // regardless of source format — this confirms ABC and Guido, whose
-    // program-number wire conventions are both 0-based, agree on the same
-    // 1-based extra value after import.
+    // `midiProgram` is stored on the 1-128 convention regardless of source
+    // format — this confirms ABC and Guido, whose program-number wire
+    // conventions are both 0-based, agree on the same 1-based extra value after
+    // import.
     @Test
     func crossFormat_midiProgram_consistentAcrossABCAndGuido() throws {
         var table = NoteTable<BeatTime, Pitch>()

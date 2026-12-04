@@ -254,15 +254,14 @@ internal func convertToGuidoPitchText(_ pitch: Pitch,
 }
 
 // The reverse of `Guido.Importer.Walker._articulationExtra(_:)`/
-// `_slurExtra(_:_:)` and its `\turn` — one Tier 1 flag (see
-// `EXTRAS_CANDIDATES.md`) converts to one Guido tag, scoped over `body`
-// (the note/chord symbol(s) it covers). Every `GMNArticulation`/
-// `GMNOrnament` kind but `\stacc` only has guidolib's bracketing `.whole`
-// form — no open-span `Begin`/`End` alternative — so `body:` (not a
-// sibling `Begin`/`End` pair) is this vocabulary's one uniform wrapping
-// shape; `\breathMark`/`\fingering` take the same shape for consistency,
-// even though guidolib's own template doesn't require it of them. Guido
-// has no free-text escape hatch the way ABC's open decoration names or
+// `_slurExtra(_:_:)` and its `\turn` — one Tier 1 flag converts to one Guido
+// tag, scoped over `body` (the note/chord symbol(s) it covers). Every
+// `GMNArticulation`/ `GMNOrnament` kind but `\stacc` only has guidolib's
+// bracketing `.whole` form — no open-span `Begin`/`End` alternative — so
+// `body:` (not a sibling `Begin`/`End` pair) is this vocabulary's one uniform
+// wrapping shape; `\breathMark`/`\fingering` take the same shape for
+// consistency, even though guidolib's own template doesn't require it of them.
+// Guido has no free-text escape hatch the way ABC's open decoration names or
 // MusicXML's `other…` cases do, so the `articulation` catch-all extra has
 // nothing to convert to here and is silently dropped on export — a real,
 // documented asymmetry, not a bug: Guido's own closed vocabulary is simply

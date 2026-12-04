@@ -11,7 +11,7 @@ extension MusicXML.Importer {
 
     // The first note of a two-note tremolo (`<tremolo type="start">`), held
     // until the note that stops it: the two become one note as long as both,
-    // with the second as its partner (resolution 15 of the grace-notes plan).
+    // with the second as its partner.
     internal struct PendingTremolo {
 
         // MARK: Internal Instance Properties

@@ -37,22 +37,22 @@ extension KeyFunctionsTests {
 
     @Test
     func makeKeyTable_dropsRepeats() throws {
-        let table = try makeKeyTable([(0, key(2, .major)),
-                                      (1, key(2, .major)),     // repeat: dropped
-                                      (2, key(2, .minor)),     // mode change: kept
-                                      (3, customKey([.fSharp, .gSharp])),
-                                      (3, key(-1)),            // same time: later wins
-                                      (4, key(-1)),            // repeat: dropped
-                                      (5, .atonal),
-                                      (6, .atonal)])           // repeat: dropped
+        let table: KeyTable<BeatTime> = try makeKeyTable([(0, key(2, .major)),
+                                                          (1, key(2, .major)),     // repeat: dropped
+                                                          (2, key(2, .minor)),     // mode change: kept
+                                                          (3, customKey([.fSharp, .gSharp])),
+                                                          (3, key(-1)),            // same time: later wins
+                                                          (4, key(-1)),            // repeat: dropped
+                                                          (5, .atonal),
+                                                          (6, .atonal)])           // repeat: dropped
 
         #expect(keySummary(table) == ["0 D major", "2 B minor", "3 Bb", "5 Atonal"])
     }
 
     @Test
     func makeKeyTable_noModeDiffersFromMode() throws {
-        let table = try makeKeyTable([(0, key(0)),
-                                      (1, key(0, .major))])
+        let table: KeyTable<BeatTime> = try makeKeyTable([(0, key(0)),
+                                                          (1, key(0, .major))])
 
         #expect(keySummary(table) == ["0 (no accidentals)", "1 C major"])
     }

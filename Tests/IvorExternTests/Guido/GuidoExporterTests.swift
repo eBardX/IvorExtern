@@ -393,7 +393,7 @@ extension GuidoExporterTests {
 
     @Test
     func convert_wallTimeContent_throwsUnsupportedTimeBasis() {
-        let work = Work(name: "Test", content: .standardWall([]))
+        let work = Work(name: "Test", content: .standardWall([], KeyTable()))
 
         #expect(throws: Guido.Error.self) {
             try Guido.Exporter().convert(work)

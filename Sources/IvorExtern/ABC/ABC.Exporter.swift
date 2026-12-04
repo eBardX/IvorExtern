@@ -279,7 +279,7 @@ extension ABC.Exporter {
     private static func _makeBody(parts: [Part<BeatTime, Pitch>],
                                   sharedRolls: [RollKey: Int],
                                   bars: [ExportBar],
-                                  keyTable: KeyTable,
+                                  keyTable: KeyTable<BeatTime>,
                                   report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
         var body: [ABCBodyEntry] = []
         let needsVoiceFields = _needsVoiceFields(parts: parts)
@@ -313,7 +313,7 @@ extension ABC.Exporter {
                                     voiceLayout: (clefs: [ABCClef?], score: String?),
                                     tempoMap: TempoMap,
                                     firstBar: ExportBar?,
-                                    keyTable: KeyTable) -> [ABCHeaderEntry] {
+                                    keyTable: KeyTable<BeatTime>) -> [ABCHeaderEntry] {
         var header: [ABCHeaderEntry] = [.field(.referenceNumber(ABCReferenceNumber(uintValue: 1).require())),
                                         .field(.tuneTitle(ABCText(stringValue: work.info.title ?? work.name).require()))]
 
@@ -356,7 +356,7 @@ extension ABC.Exporter {
             header.append(.directive(ABCDirective(name: midiDirectiveName, value: "programbase 1")))
         }
 
-        let first = keyTable.first.flatMap { $0.beatTime == .zero ? $0 : nil }
+        let first = keyTable.first.flatMap { $0.time == .zero ? $0 : nil }
 
         header.append(.field(.key(convertToABCKeySignature(first?.key))))
 
@@ -377,7 +377,7 @@ extension ABC.Exporter {
     private static func _makePartBody(part: Part<BeatTime, Pitch>,
                                       partIndex: Int,
                                       bars: [ExportBar],
-                                      keyTable: KeyTable,
+                                      keyTable: KeyTable<BeatTime>,
                                       sharedRolls: [RollKey: Int],
                                       report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
         let tones = ExportTone.tones(of: part.mergedNoteTable)
@@ -389,7 +389,7 @@ extension ABC.Exporter {
         let meterChanges = _meterChanges(bars)
         let sortedBoundaries = _boundaries(tones: tones,
                                            barTimes: barTimes,
-                                           keyTimes: keyTable.map(\.beatTime),
+                                           keyTimes: keyTable.map(\.time),
                                            endTime: endTime)
         let slices = ExportSlice.slices(of: tones,
                                         at: sortedBoundaries)

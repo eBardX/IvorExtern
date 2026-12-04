@@ -263,7 +263,7 @@ extension Guido.Exporter {
                                   leadTags: [[GMNTag]],
                                   bars: [ExportBar],
                                   tempoMap: TempoMap,
-                                  keyTable: KeyTable,
+                                  keyTable: KeyTable<BeatTime>,
                                   warnings: WarningCollector,
                                   workIndex: Int?) throws(Guido.Error) -> [Guido.Voice] {
         let firstMeter = bars.first.map { convertToGuidoMeter($0.meter, $0.extras) } ?? GMNMeter(type: "4/4")
@@ -397,7 +397,7 @@ extension Guido.Exporter {
                                       partIndex: Int,
                                       bars: [ExportBar],
                                       tempoMap: TempoMap,
-                                      keyTable: KeyTable,
+                                      keyTable: KeyTable<BeatTime>,
                                       sharedRolls: [RollKey: Int],
                                       warnings: WarningCollector,
                                       workIndex: Int?) throws(Guido.Error) -> [GMNSymbol] {
@@ -418,8 +418,8 @@ extension Guido.Exporter {
 
         var keyTags: [BeatTime: GMNKey] = [:]
 
-        for entry in keyTable where entry.beatTime < endTime || entry.beatTime == .zero {
-            keyTags[entry.beatTime] = convertToGMNKey(entry.key)
+        for entry in keyTable where entry.time < endTime || entry.time == .zero {
+            keyTags[entry.time] = convertToGMNKey(entry.key)
         }
 
         let sortedBoundaries = _boundaries(tones: tones,

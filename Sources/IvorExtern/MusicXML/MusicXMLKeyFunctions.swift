@@ -90,7 +90,7 @@ internal func convertToMusicXMLKey(_ key: Key) -> MXLKey? {
 // One at a bar's start goes in that bar's opening `<attributes>`, by bar index; one
 // in the middle of a bar gets `<attributes>` of its own there, by beat time.
 // An empty table gives neither, so no `<key>` is written at all.
-internal func placeMusicXMLKeys(_ keyTable: KeyTable,
+internal func placeMusicXMLKeys(_ keyTable: KeyTable<BeatTime>,
                                 in bars: [ExportBar]) -> MusicXMLKeyPlacement {
     var barKeys: [Int: MXLKey] = [:]
     var midBarKeys: [BeatTime: MXLMusicItem] = [:]
@@ -99,11 +99,11 @@ internal func placeMusicXMLKeys(_ keyTable: KeyTable,
         guard let key = convertToMusicXMLKey(entry.key)
         else { continue }
 
-        if let barIndex = bars.firstIndex(where: { $0.start == entry.beatTime }) {
+        if let barIndex = bars.firstIndex(where: { $0.start == entry.time }) {
             barKeys[barIndex] = key
         } else {
-            midBarKeys[entry.beatTime] = .attributes(MXLAttributes(key: [key],
-                                                                   content: .transpose([])))
+            midBarKeys[entry.time] = .attributes(MXLAttributes(key: [key],
+                                                               content: .transpose([])))
         }
     }
 

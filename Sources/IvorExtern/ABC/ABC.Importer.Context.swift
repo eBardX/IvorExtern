@@ -50,14 +50,14 @@ internal import XestiTools
 // table from. The importer drops the ones at or after the end of the music.
 //
 // `stagedOrnaments` collects the grace group, ornament, tremolo, roll and
-// fermata decorations read since the last note, chord or rest, for the next
-// one (see `ABC.Importer.Ornaments`); the pending event carries its own.
-// `pendingTwoNoteTremolo` holds a `!tremN!` mark's stroke count until the
-// note after it, which joins the note before it. `markTable` holds the
-// fermatas on rests and before bar lines, and `lastEvent` the span of the
-// last event committed, which a fermata before a bar line spans when no
-// event is pending. `nextArpeggioGroup` numbers each rolled chord, across
-// every voice of the tune (resolution 13 of the grace-notes plan).
+// fermata decorations read since the last note, chord or rest, for the next one
+// (see `ABC.Importer.Ornaments`); the pending event carries its own.
+// `pendingTwoNoteTremolo` holds a `!tremN!` mark's stroke count until the note
+// after it, which joins the note before it. `markTable` holds the fermatas on
+// rests and before bar lines, and `lastEvent` the span of the last event
+// committed, which a fermata before a bar line spans when no event is pending.
+// `nextArpeggioGroup` numbers each rolled chord, across every voice of the
+// tune.
 //
 // `&` overlays write further voices into a bar: `barStart` is where the
 // current bar began, `overlayIndex` which of the bar's voices is being read

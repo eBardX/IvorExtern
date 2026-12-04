@@ -49,16 +49,15 @@ extension MusicXML.Importer.Walker {
         context.transposes[note.staff?.uintValue] ?? context.transposes[nil]
     }
 
-    // The Tier 1/catch-all articulation/ornament/technical vocabulary (see
-    // "Tier 1 — closed, shared-name bare flags" in `EXTRAS_CANDIDATES.md`),
-    // plus `fingering` and `slurStart`/`slurEnd`, read from one note's
+    // The Tier 1/catch-all articulation/ornament/technical vocabulary, plus
+    // `fingering` and `slurStart`/`slurEnd`, read from one note's
     // `<notations>`. Every item outside this closed set — the bulk of
-    // MusicXML's own ~60-case vocabulary, per the candidates doc's own
-    // finding — is left unattached rather than guessed at; only the
-    // `other…` free-text escape-hatch cases fall through to the
-    // `articulation` catch-all, matching how ABC's open decoration names do.
-    // The note's own `dynamics` and `end-dynamics` attributes, if any, are
-    // kept too, as its exact `attackVelocity` and `releaseVelocity`.
+    // MusicXML's own ~60-case vocabulary, per the candidates doc's own finding
+    // — is left unattached rather than guessed at; only the `other…` free-text
+    // escape-hatch cases fall through to the `articulation` catch-all, matching
+    // how ABC's open decoration names do. The note's own `dynamics` and
+    // `end-dynamics` attributes, if any, are kept too, as its exact
+    // `attackVelocity` and `releaseVelocity`.
     internal static func noteExtras(_ note: MXLNote) -> Extras? {
         var elements: [Extra] = []
 

@@ -484,13 +484,15 @@ extension ABC.Importer {
     // The key is work-wide, so, like the meter, it's read from the
     // first voice that becomes a part. A `K:` at or after the end of that
     // voice's music is dropped, except at time 0.
-    private static func _makeKeyTable(_ results: [(identity: ABC.Voice?, context: ABC.Importer.Context)]) -> KeyTable {
+    private static func _makeKeyTable(_ results: [(identity: ABC.Voice?, context: ABC.Importer.Context)]) -> KeyTable<BeatTime> {
         guard let context = results.first(where: { $0.identity != nil || !_isEmptyImplicitVoice($0.context) })?.context
-        else { return KeyTable() }
+        else { return KeyTable<BeatTime>() }
 
         let end = context.currentBeatTime
 
-        return makeKeyTable(context.keyEvents.filter { $0.beatTime < end || $0.beatTime == .zero })
+        return makeKeyTable(context.keyEvents
+            .filter { $0.beatTime < end || $0.beatTime == .zero }
+            .map { (time: $0.beatTime, key: $0.key) })
     }
 
     // The meter is work-wide, so it's read from the first voice that becomes

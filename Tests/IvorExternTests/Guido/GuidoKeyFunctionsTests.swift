@@ -56,7 +56,7 @@ extension GuidoKeyFunctionsTests {
     func import_keyTag(_ tag: String, _ summary: String) throws {
         let work = try readGuido("[ \(tag) c1/4 d e f ]")
 
-        #expect(keySummary(work.keyTable) == [summary])
+        #expect(keySummary(work.beatKeyTable) == [summary])
     }
 
     @Test(arguments: [#"\key<"free=f## c#">"#,     // double
@@ -64,7 +64,7 @@ extension GuidoKeyFunctionsTests {
     func import_unrepresentableFreeKeyIsDropped(_ tag: String) throws {
         let work = try readGuido(#"[ \key<"G"> c1/4 d \#(tag) e f ]"#)
 
-        #expect(keySummary(work.keyTable) == ["0 G major"])
+        #expect(keySummary(work.beatKeyTable) == ["0 G major"])
     }
 
     @Test
@@ -82,7 +82,7 @@ extension GuidoKeyFunctionsTests {
 
         // Guido names only major and minor keys; other modes become numbers,
         // with no mode, and atonal becomes no sharps or flats.
-        #expect(keySummary(recovered.keyTable) == ["0 Eb minor", "1/4 C# major", "1/2 F# G#", "3/4 Bb Eb", "1 (no accidentals)"])
+        #expect(keySummary(recovered.beatKeyTable) == ["0 Eb minor", "1/4 C# major", "1/2 F# G#", "3/4 Bb Eb", "1 (no accidentals)"])
     }
 
     @Test
@@ -93,7 +93,7 @@ extension GuidoKeyFunctionsTests {
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
 
-        #expect(recovered.keyTable?.isEmpty == true)
+        #expect(recovered.beatKeyTable?.isEmpty == true)
     }
 
     @Test
@@ -114,7 +114,7 @@ extension GuidoKeyFunctionsTests {
                                       fileFormat: .gmn)
         let notes = try namedStandardPart(recovered, "Piano").mergedNoteTable
 
-        #expect(keySummary(recovered.keyTable) == ["0 G major", "1/4 F major"])
+        #expect(keySummary(recovered.beatKeyTable) == ["0 G major", "1/4 F major"])
         #expect(notes.count == 1)
         #expect(notes.first?.duration == .half)
     }

@@ -60,8 +60,8 @@ public struct ImportOptions {
     /// MIDI’s default is on.
     public var joinTracksSharingChannel: Bool?
 
-    /// How to simplify each imported pedal table, with `PedalTable.simplify(_:)`, or `nil` to
-    /// keep the tables as read.
+    /// How to simplify each imported pedal table, with
+    /// ``IvorModel/PedalTable/simplify(_:)``, or `nil` to keep the tables as read.
     ///
     /// The default is `nil`.
     public var pedalSimplification: Pedal.SimplifyMode?

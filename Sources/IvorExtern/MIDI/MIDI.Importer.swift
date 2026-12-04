@@ -215,9 +215,13 @@ extension MIDI.Importer {
                                  _ joinsTracks: Bool) throws(MIDI.Error) -> Work.Content {
         if case let .timeCode(timeCode) = division,
            !timeline.contains(where: { if case .meta(_, .tempo) = $0 { true } else { false } }) {
+            let wallMap = MIDI.WallMap(timeCode: timeCode)
+
             return .keyboardWall(_convert(voices,
-                                          MIDI.WallMap(timeCode: timeCode),
-                                          joinsTracks: joinsTracks))
+                                          wallMap,
+                                          joinsTracks: joinsTracks),
+                                 _makeKeyTable(keyEvents,
+                                               wallMap))
         }
 
         let beatMap = try _makeBeatMap(division,
@@ -477,8 +481,8 @@ extension MIDI.Importer {
     // `mi` is 1, otherwise major, taken at face value. Sequencers often leave
     // `mi` at major, so a minor key's name can be wrong, but the signature is
     // right. An event with `sf` outside −7…+7 is skipped.
-    private static func _makeKeyTable(_ events: [MIDI.Event],
-                                      _ beatMap: MIDI.BeatMap) -> KeyTable {
+    private static func _makeKeyTable<TimeMap: MIDI.ImportTimeMap>(_ events: [MIDI.Event],
+                                                                   _ timeMap: TimeMap) -> KeyTable<TimeMap.TimeType> {
         makeKeyTable(events.compactMap { event in
             guard case let .meta(eventTime, .keySignature(smfKeySignature)) = event,
                   let bytes = smfKeySignature.bytesValue,
@@ -487,7 +491,7 @@ extension MIDI.Importer {
                                          mode: bytes[1] == 1 ? .minor : .major)
             else { return nil }
 
-            return (beatMap[eventTime], key)
+            return (timeMap.time(at: eventTime), key)
         })
     }
 

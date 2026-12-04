@@ -36,7 +36,7 @@ extension OverlapCase {
             try keyTable([(0, key(0)), (Number(numerator: 1, denominator: 2), key(1))])
 
         default:
-            KeyTable()
+            KeyTable<BeatTime>()
         }
 
         return try Work(name: "Overlap",

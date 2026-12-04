@@ -113,8 +113,7 @@ extension Guido.Importer.Context {
 
     // MARK: Internal Instance Methods
 
-    // A fermata mark over `span` from `attack` (resolution 4 of the
-    // grace-notes plan); nothing for an empty span.
+    // A fermata mark over `span` from `attack`; nothing for an empty span.
     internal mutating func addFermataMark(at attack: BeatTime,
                                           span: BeatDuration,
                                           shape: FermataShape) {

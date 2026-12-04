@@ -105,20 +105,20 @@ internal func simplifyingPedals(of work: Work,
     case let .absoluteBeat(parts, tempoMap, meterTable, keyTable):
         try work.replaceContent(with: .absoluteBeat(_simplifyingPedals(of: parts, mode), tempoMap, meterTable, keyTable))
 
-    case let .absoluteWall(parts):
-        try work.replaceContent(with: .absoluteWall(_simplifyingPedals(of: parts, mode)))
+    case let .absoluteWall(parts, keyTable):
+        try work.replaceContent(with: .absoluteWall(_simplifyingPedals(of: parts, mode), keyTable))
 
     case let .keyboardBeat(parts, tempoMap, meterTable, keyTable):
         try work.replaceContent(with: .keyboardBeat(_simplifyingPedals(of: parts, mode), tempoMap, meterTable, keyTable))
 
-    case let .keyboardWall(parts):
-        try work.replaceContent(with: .keyboardWall(_simplifyingPedals(of: parts, mode)))
+    case let .keyboardWall(parts, keyTable):
+        try work.replaceContent(with: .keyboardWall(_simplifyingPedals(of: parts, mode), keyTable))
 
     case let .standardBeat(parts, tempoMap, meterTable, keyTable):
         try work.replaceContent(with: .standardBeat(_simplifyingPedals(of: parts, mode), tempoMap, meterTable, keyTable))
 
-    case let .standardWall(parts):
-        try work.replaceContent(with: .standardWall(_simplifyingPedals(of: parts, mode)))
+    case let .standardWall(parts, keyTable):
+        try work.replaceContent(with: .standardWall(_simplifyingPedals(of: parts, mode), keyTable))
     }
 
     return work

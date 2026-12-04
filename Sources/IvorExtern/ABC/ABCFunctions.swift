@@ -216,13 +216,12 @@ internal func convertToABCTempo(_ tempo: Tempo, text: String? = nil) -> ABCTempo
                     text: text)
 }
 
-// The Tier 1 bare-flag articulation/ornament names shared with Guido's
-// closed `Kind` enums and MusicXML's plain articulation/ornament/technical
-// cases — see the "Tier 1 — closed, shared-name bare flags" list in
-// `EXTRAS_CANDIDATES.md`. Matched case-insensitively against ABC's own
-// recommended decoration vocabulary (ABC 2.1 §4.16.1); anything outside
-// this set (a genuine off-scale dynamic mark like `sfz`, or an articulation
-// word this list doesn't cover) is left for the caller to route elsewhere.
+// The Tier 1 bare-flag articulation/ornament names shared with Guido's closed
+// `Kind` enums and MusicXML's plain articulation/ornament/technical cases.
+// Matched case-insensitively against ABC's own recommended decoration
+// vocabulary (ABC 2.1 §4.16.1); anything outside this set (a genuine off-scale
+// dynamic mark like `sfz`, or an articulation word this list doesn't cover) is
+// left for the caller to route elsewhere.
 internal func convertToArticulationExtra(_ name: ABCDecoration.Name) -> Extra? {
     switch name.stringValue.lowercased() {
     case "accent",
@@ -373,8 +372,8 @@ internal func convertToExportClef(_ clef: ABCClef) -> String? {
 
 // How many flags or beams a written note of `duration` has: none for a quarter
 // or longer, one for an eighth, two for a sixteenth, and so on (a dotted value
-// counts as its undotted base). A measured tremolo's strokes are its marks
-// plus these (resolution 8 of the grace-notes plan).
+// counts as its undotted base). A measured tremolo's strokes are its marks plus
+// these.
 internal func convertToFlagCount(_ duration: BeatDuration) -> UInt {
     var length = duration.numberValue
     var flags: UInt = 0

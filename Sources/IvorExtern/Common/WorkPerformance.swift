@@ -115,7 +115,7 @@ public struct WorkPerformance {
     public init?(work: Work,
                  realization: Realization? = nil,
                  partsWithoutExpression: Set<Int> = []) {
-        guard case let .keyboardWall(parts) = work.content.cases
+        guard case let .keyboardWall(parts, _) = work.content.cases
         else { return nil }
 
         let partGroups = parts.map(ChannelGroup.groups(of:))

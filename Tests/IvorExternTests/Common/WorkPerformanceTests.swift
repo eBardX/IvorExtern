@@ -35,7 +35,7 @@ extension WorkPerformanceTests {
                                             channel: 4)
         let realization = Realization(partTables: [part.partID: PatchTable([.vanilla: vanilla,
                                                                             chocolateInstrument: chocolate])])
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part])),
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable())),
                                                        realization: realization))
         let outputs = performance.channelOutputs(forPartOutputs: ["Synth"])
 
@@ -68,7 +68,7 @@ extension WorkPerformanceTests {
     func events_assignment_overridesGeneralMIDIName() throws {
         let part = Part<WallTime, NoteNumber>(name: "Part 1")
         let realization = try Realization(defaults: PatchTable([part.instrumentTable[.zero]: patchAssignment(.generalMIDI1(program: 20))]))
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part])),
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable())),
                                                        realization: realization))
 
         #expect(messagesWithoutExpression(performance) == [.programChange(1, 20),
@@ -84,7 +84,7 @@ extension WorkPerformanceTests {
                                             channel: 4)
         let realization = Realization(partTables: [part.partID: PatchTable([.vanilla: vanilla,
                                                                             chocolateInstrument: chocolate])])
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part])),
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable())),
                                                        realization: realization))
         let programs = performance.events.filter {
             if case .programChange = $0.message { true } else { false }
@@ -136,8 +136,8 @@ extension WorkPerformanceTests {
         let quieter = Part(name: "Quieter", strands: [Strand(noteTable: notes, balance: -6)])
         let louder = Part(name: "Louder", strands: [Strand(noteTable: notes, balance: 12)])
 
-        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([quieter]))))) == [55, 85])
-        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([louder]))))) == [127, 127])
+        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([quieter], KeyTable()))))) == [55, 85])
+        #expect(try noteOnVelocities(#require(WorkPerformance(work: Work(content: .keyboardWall([louder], KeyTable()))))) == [127, 127])
     }
 
     @Test
@@ -148,7 +148,7 @@ extension WorkPerformanceTests {
 
         piano.dynamicMap.insert(time: .zero, dynamic: .mf)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano], KeyTable()))))
         let velocities = Dictionary(uniqueKeysWithValues: performance.events.compactMap { event -> (UInt, UInt)? in
             guard case let .noteOn(_, key, velocity) = event.message
             else { return nil }
@@ -170,7 +170,7 @@ extension WorkPerformanceTests {
                                                      bank: 15_489,
                                                      name: nil))
         let realization = Realization(defaults: PatchTable([part.instrumentTable[.zero]: assignment]))
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part])),
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable())),
                                                        realization: realization))
         let expected: [MIDIChannelMessage] = [.controlChange(1, .bankSelectMSB, 121),
                                               .controlChange(1, .bankSelectLSB, 1),
@@ -186,7 +186,7 @@ extension WorkPerformanceTests {
 
         parts[0].pedals[.sustain] = wallSustainTable([(0, .down), (3, .up)])
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts, KeyTable()))))
 
         #expect(performance.duration == makeWallTime(3))
     }
@@ -198,7 +198,7 @@ extension WorkPerformanceTests {
         part.dynamicMap.insert(time: .zero, dynamic: .pp)
         part.dynamicMap.insert(time: makeWallTime(4), dynamic: .ff)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
 
         //
         // pp is 0.3 and ff 0.8, so halfway is 0.55: 38, 70 and 102 out of 127. No note lasts long enough to drift.
@@ -230,7 +230,7 @@ extension WorkPerformanceTests {
         part.strandNoteTable.updateExtras(noteID: second.noteID,
                                           extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(77)])]))
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
 
         #expect(noteOnVelocities(performance) == [89, 77])
     }
@@ -242,7 +242,7 @@ extension WorkPerformanceTests {
         part.dynamicMap.insert(time: .zero, dynamic: .p)
         part.dynamicMap.insert(time: makeWallTime(6), dynamic: .f)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
         let values = expressionValues(performance)
 
         //
@@ -262,7 +262,7 @@ extension WorkPerformanceTests {
         part.dynamicMap.insert(time: makeWallTime(2), dynamic: .f)
         part.dynamicMap.insert(time: makeWallTime(4), dynamic: .p)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
         let values = expressionValues(performance)
 
         //
@@ -286,7 +286,7 @@ extension WorkPerformanceTests {
         part.dynamicMap.insert(time: makeWallTime(1), dynamic: .p, extras: extras)
         part.dynamicMap.insert(time: makeWallTime(2), dynamic: .f)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
         let messages = performance.events.filter { $0.time == makeWallTime(1) }.map(\.message)
 
         #expect(messages == [.controlChange(1, .expressionControllerMSB, 90),
@@ -303,7 +303,7 @@ extension WorkPerformanceTests {
         part.dynamicMap.insert(time: .zero, dynamic: .p)
         part.dynamicMap.insert(time: makeWallTime(1), dynamic: .p, extras: extras)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part])),
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable())),
                                                        partsWithoutExpression: [0]))
 
         #expect(expressionValues(performance).isEmpty)
@@ -319,7 +319,7 @@ extension WorkPerformanceTests {
             parts[index].dynamicMap.insert(time: makeWallTime(6), dynamic: .f)
         }
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts)),
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts, KeyTable())),
                                                        partsWithoutExpression: [1]))
         let channels = Set(performance.events.compactMap { event -> UInt? in
             guard case let .controlChange(channel, .expressionControllerMSB, _) = event.message
@@ -344,7 +344,7 @@ extension WorkPerformanceTests {
         parts[15].dynamicMap.insert(time: .zero, dynamic: .p)
         parts[15].dynamicMap.insert(time: makeWallTime(2), dynamic: .f)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts, KeyTable()))))
         let channels = performance.events.compactMap { event -> UInt? in
             guard case let .controlChange(channel, .expressionControllerMSB, _) = event.message
             else { return nil }
@@ -370,7 +370,7 @@ extension WorkPerformanceTests {
         part.dynamicMap.insert(time: makeWallTime(5), dynamic: .p)
         part.dynamicMap.insert(time: makeWallTime(6), dynamic: .ff)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
         let values = expressionValues(performance)
 
         //
@@ -392,7 +392,7 @@ extension WorkPerformanceTests {
         part.dynamicMap.insert(time: makeWallTime(3), dynamic: .p)
         part.dynamicMap.insert(time: makeWallTime(4), dynamic: .f)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
         let values = expressionValues(performance)
 
         #expect(values.contains { $0.time > makeWallTime(2.96) && $0.time < makeWallTime(3) && (74..<127).contains($0.value) })
@@ -406,7 +406,7 @@ extension WorkPerformanceTests {
         part.dynamicMap.insert(time: makeWallTime(1), dynamic: .p)
         part.dynamicMap.insert(time: makeWallTime(1), dynamic: .f)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
 
         #expect(expressionValues(performance).map(\.value) == [127])
         #expect(noteOnVelocities(performance) == [51, 89])
@@ -420,7 +420,7 @@ extension WorkPerformanceTests {
         let chocolate = try patchAssignment(.generalMIDI1(program: 41))
         let realization = Realization(partTables: [part.partID: PatchTable([.vanilla: vanilla,
                                                                             chocolateInstrument: chocolate])])
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part])),
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable())),
                                                        realization: realization))
         let atTwo = performance.events.filter { $0.time == makeWallTime(2) }.map(\.message)
 
@@ -434,7 +434,7 @@ extension WorkPerformanceTests {
         let part = Part<WallTime, NoteNumber>(name: "Part 1")
         let realization = try Realization(defaults: PatchTable([part.instrumentTable[.zero]: patchAssignment(.generalMIDI2(program: 20,
                                                                                                                            variation: 1))]))
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part])),
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable())),
                                                        realization: realization))
 
         #expect(messagesWithoutExpression(performance) == [.controlChange(1, .bankSelectMSB, 121),
@@ -454,7 +454,7 @@ extension WorkPerformanceTests {
 
         let part = Part<WallTime, NoteNumber>(name: "Part 1",
                                               instrumentTable: instrumentTable)
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
         let programs = performance.events.filter {
             if case .programChange = $0.message { true } else { false }
         }
@@ -495,7 +495,7 @@ extension WorkPerformanceTests {
                            pan: .center,
                            extras: Extras(elements: [Extra(name: Extra.midiPan.name, values: [.int(64 * 128 + 8)])]))
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
 
         #expect(panMessages(performance) == [.controlChange(1, .panMSB, 64),
                                              .controlChange(1, .panLSB, 8)])
@@ -508,7 +508,7 @@ extension WorkPerformanceTests {
         part.panMap.insert(time: .zero, pan: .left)
         part.panMap.insert(time: makeWallTime(4), pan: .center)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()))))
         let pans = performance.events.compactMap { event -> (WallTime, UInt)? in
             guard case let .controlChange(_, .panMSB, value) = event.message
             else { return nil }
@@ -536,7 +536,7 @@ extension WorkPerformanceTests {
 
         parts[15].panMap.insert(time: .zero, pan: .right)
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts, KeyTable()))))
         let channelOnePans = panMessages(performance).filter { $0.channel == 1 }
 
         #expect(performance.partChannels[15] == 1)
@@ -549,7 +549,7 @@ extension WorkPerformanceTests {
 
         parts[0].pedals[.sustain] = wallSustainTable([(1, .down)])
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts, KeyTable()))))
         let messages = performance.events.filter { $0.time == makeWallTime(1) }.map(\.message)
         let pedalIndex = try #require(messages.firstIndex(of: .controlChange(1, .sustain, 127)))
         let noteOnIndex = try #require(messages.firstIndex { if case .noteOn = $0 { true } else { false } })
@@ -575,7 +575,7 @@ extension WorkPerformanceTests {
 
         parts[0].pedals[.sustain] = wallSustainTable([(0, .down)])
 
-        let work = Work(content: .keyboardWall(parts))
+        let work = Work(content: .keyboardWall(parts, KeyTable()))
         let realization = try Realization(defaults: PatchTable([parts[0].instrumentTable[.zero]: patchAssignment(.generalMIDI1Percussion)]))
         let performance = try #require(WorkPerformance(work: work,
                                                        realization: realization))
@@ -591,7 +591,7 @@ extension WorkPerformanceTests {
         portamento.insert(time: .zero, level: .down)
         parts[0].pedals[.portamento] = portamento
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts, KeyTable()))))
 
         #expect(pedalMessages(performance).isEmpty)
     }
@@ -638,7 +638,7 @@ extension WorkPerformanceTests {
 
         parts[0].pedals[.sustain] = wallSustainTable([(0, .down), (1, .up), (1, .down), (2, .up)])
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts, KeyTable()))))
         let atOne = performance.events.filter { $0.time == makeWallTime(1) }.map(\.message)
 
         #expect(pedalMessages(performance) == [.controlChange(1, .sustain, 127),
@@ -659,7 +659,7 @@ extension WorkPerformanceTests {
 
         parts[15].pedals[.sustain] = wallSustainTable([(0, .down)])
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts, KeyTable()))))
 
         #expect(performance.partChannels[15] == 1)
         #expect(pedalMessages(performance).isEmpty)
@@ -671,7 +671,7 @@ extension WorkPerformanceTests {
 
         parts[1].pedals[.sustain] = wallSustainTable([(0, .down), (2, .up)])
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall(parts, KeyTable()))))
 
         #expect(pedalMessages(performance) == [.controlChange(2, .sustain, 127),
                                                .controlChange(2, .sustain, 0)])
@@ -693,7 +693,7 @@ extension WorkPerformanceTests {
                          strands: [Strand(name: "RH", noteTable: wallNotes([(0, 6, 72)])), lower])
         let realization = try Realization(partTables: [piano.partID: PatchTable([violin: patchAssignment(.generalMIDI1(program: 41),
                                                                                                          channel: 1)])])
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano])),
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano], KeyTable())),
                                                        realization: realization))
         let plain = try #require(convertToMIDIKeyVelocity(.p)).uintValue
 
@@ -709,7 +709,7 @@ extension WorkPerformanceTests {
                          strands: [Strand(name: "RH", noteTable: wallNotes([(0, 1, 72)])),
                                    wallStrand("LH", [], instrument: Instrument("Violin"))])
         let flute = Part(name: "Flute", noteTable: wallNotes([(0, 1, 84)]))
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano, flute]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano, flute], KeyTable()))))
 
         #expect(performance.partChannels.map(\.uintValue) == [1, 2])
     }
@@ -735,7 +735,7 @@ extension WorkPerformanceTests {
 
         piano.pedals[.sustain] = wallSustainTable([(0, .down), (2, .up)])
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano], KeyTable()))))
 
         #expect(performance.partChannelSets.map { $0.map(\.uintValue) } == [[1]])
         #expect(noteOnChannels(performance) == [1, 1])
@@ -747,7 +747,7 @@ extension WorkPerformanceTests {
         let piano = Part(name: "Piano",
                          strands: [Strand(name: "RH", noteTable: wallNotes([(0, 1, 72)])),
                                    Strand(name: "LH", noteTable: wallNotes([(1, 1, 48)]))])
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano], KeyTable()))))
         let notes = performance.events.filter { isNoteMessage($0.message) }
         let unmuted = notes.filter { $0.strandIndex != 1 }
 
@@ -766,7 +766,7 @@ extension WorkPerformanceTests {
 
         organ.pedals[.sustain] = wallSustainTable([(0, .down), (2, .up)])
 
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([organ]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([organ], KeyTable()))))
         let programChannels = performance.events.compactMap { event -> UInt? in
             guard case let .programChange(channel, _) = event.message
             else { return nil }
@@ -797,7 +797,7 @@ extension WorkPerformanceTests {
         let piano = Part(name: "Piano",
                          strands: [Strand(name: "RH", noteTable: wallNotes([(0, 6, 72)])),
                                    Strand(name: "LH", noteTable: wallNotes([(0, 6, 48)]), dynamicMap: hairpin)])
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([piano], KeyTable()))))
         let leftValues = channelExpressionValues(performance, on: 2)
 
         #expect(performance.partChannelSets.map { $0.map(\.uintValue) } == [[1, 2]])
@@ -809,7 +809,7 @@ extension WorkPerformanceTests {
 
     @Test
     func init_velocityFollowsEachNotesStrand() throws {
-        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([ownStrandWallPart()]))))
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([ownStrandWallPart()], KeyTable()))))
         let forte = try #require(convertToMIDIKeyVelocity(.f)).uintValue
         let piano = try #require(convertToMIDIKeyVelocity(.p)).uintValue
 

@@ -20,12 +20,12 @@ internal import XestiNumbers
 //   rate (a sequence of 1/`dur` notes). guidolib's `begin` needs nothing: every note of a
 //   trill's range gets the trill.
 // - `\tremolo`: `speed` is the subdivision, else `style` gives the strokes beyond the written
-//   note's flags or beams (resolution 8 of the grace-notes plan). With `pitch`, it's a two-note
-//   tremolo: as in guidolib, the note is written at half the length of the whole tremolo.
+//   note's flags or beams. With `pitch`, it's a two-note tremolo: as in guidolib, the note is
+//   written at half the length of the whole tremolo.
 // - `\arpeggio` rolls each chord in it, with a group of its own, and its `direction`.
-// - `\fermata` with `type` (`short`, `regular`, `long`) on a note is the note's own; on a rest,
-//   a mark over the rest; on a bar line, or bodiless between notes, a mark over the
-//   last event before it (resolution 4).
+// - `\fermata` with `type` (`short`, `regular`, `long`) on a note is the note's own; on a rest, a
+//   mark over the rest; on a bar line, or bodiless between notes, a mark over the last event before
+//   it.
 extension Guido.Importer.Walker {
 
     // MARK: Internal Type Methods

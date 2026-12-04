@@ -14,15 +14,14 @@ private import XestiNumbers
 //   grace note joining the one before it; the run becomes a figure before the next regular note,
 //   or after the one before it.
 // - `<trill-mark>`, `<inverted-mordent>` (a partner above) and `<mordent>` (below) take their
-//   `trill-sound` as execution and an `<accidental-mark>` as the written partner; a `long`
-//   mordent sounds its partner twice. A `<wavy-line>` start puts the trill on every note until
-//   its stop. `<tremolo>` is a single, unmeasured or two-note tremolo, its strokes the marks
-//   plus the written note's flags or beams (resolution 8 of the grace-notes plan).
+//   `trill-sound` as execution and an `<accidental-mark>` as the written partner; a `long` mordent
+//   sounds its partner twice. A `<wavy-line>` start puts the trill on every note until its stop.
+//   `<tremolo>` is a single, unmeasured or two-note tremolo, its strokes the marks plus the written
+//   note's flags or beams.
 // - `<arpeggiate>` rolls a chord: one group per `number` at each attack in the MusicXML part,
 //   shared by every voice made from it. `<non-arpeggiate>` is dropped, with a warning.
-// - `<fermata>` on a note is its own; on a rest or bar line, a mark over the rest or the
-//   last event before the bar line (resolution 4). `<caesura>` is a mark at the note's or
-//   rest's release.
+// - `<fermata>` on a note is its own; on a rest or bar line, a mark over the rest or the last event
+//   before the bar line. `<caesura>` is a mark at the note's or rest's release.
 extension MusicXML.Importer.Walker {
 
     // MARK: Internal Type Methods
@@ -377,15 +376,13 @@ extension MusicXML.Importer.Walker {
 
     // MARK: Private Instance Methods
 
-    // A trill or mordent with its `trill-sound` as execution (resolution 12
-    // of the grace-notes plan for `start-note`) and its first accidental mark
-    // as the written partner: the diatonic neighbor of the written note on
-    // the partner's side, with that accidental, transposed like the note.
-    // What the model can't hold — `start-note` on the wrong side, a `unison`
-    // step, `accelerate`, `second-beat`, a `two-note-turn` — is dropped with a
-    // warning. `beats` counts the notes from the start note, so the partner
-    // sounds half of them; `last-beat` is the share of the note the ornament
-    // fills, used when `beats` isn't written.
+    // A trill or mordent with its `trill-sound` as execution, `start-note` saying whether it starts
+    // on the main note or the partner, and its first accidental mark as the written partner: the
+    // diatonic neighbor of the written note on the partner's side, with that accidental, transposed
+    // like the note. What the model can't hold — `start-note` on the wrong side, a `unison` step,
+    // `accelerate`, `second-beat`, a `two-note-turn` — is dropped with a warning. `beats` counts
+    // the notes from the start note, so the partner sounds half of them; `last-beat` is the share
+    // of the note the ornament fills, used when `beats` isn't written.
     private func _ornament(sign: NoteTable<BeatTime, Pitch>.Ornament.Sign,
                            side: PartnerSide,
                            trillSound: MXLTrillSound,

@@ -53,9 +53,8 @@ internal func convertToBeatDuration(kind: MXLNoteKindValue,
 }
 
 // The fermata shape a `<fermata>` draws: `angled` is short, `square` long,
-// `double-angled` very short and `double-square` very long; every other
-// shape is normal. Whether it's inverted is layout (resolution 16 of the
-// grace-notes plan).
+// `double-angled` very short and `double-square` very long; every other shape
+// is normal. Whether it's inverted is layout.
 internal func convertToFermataShape(_ shape: MXLFermata.Shape) -> FermataShape {
     switch shape {
     case .angled:

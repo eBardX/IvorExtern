@@ -683,7 +683,7 @@ extension MIDIExporterTests {
     @Test
     func convert_options_invalidTimeCode_throws() {
         let work = Work(name: "Test",
-                        content: .keyboardWall([]))
+                        content: .keyboardWall([], KeyTable()))
 
         #expect(throws: MIDI.Error.self) {
             try MIDI.Exporter().convert(work,
@@ -704,7 +704,7 @@ extension MIDIExporterTests {
     @Test
     func convert_options_timeCode_setsWallTimeDivision() throws {
         let work = Work(name: "Test",
-                        content: .keyboardWall([]))
+                        content: .keyboardWall([], KeyTable()))
         let sequence = try MIDI.Exporter().convert(work,
                                                    options: MIDIExportOptions(timeCodeFrameRate: .fps30,
                                                                               ticksPerFrame: 80))
@@ -807,7 +807,7 @@ extension MIDIExporterTests {
     @Test
     func convert_smpteOffset_impliedByTimeCodeDivision_omitted() throws {
         let work = try Work(name: "Offset",
-                            content: .keyboardWall([]),
+                            content: .keyboardWall([], KeyTable()),
                             smpteStartTime: #require(SMPTETime(string: "00:00:00:00", frameRate: .fps25)))
 
         #expect(try smpteOffsets(in: MIDI.Exporter().convert(work)).isEmpty)
@@ -1044,7 +1044,7 @@ extension MIDIExporterTests {
     @Test
     func convert_unsupportedContent_throws() {
         let work = Work(name: "Wall",
-                        content: .standardWall([]))
+                        content: .standardWall([], KeyTable()))
 
         #expect(throws: (any Error).self) {
             try MIDI.Exporter().convert(work)
@@ -1057,7 +1057,7 @@ extension MIDIExporterTests {
 
         table.insert(attack: WallTime(1_000_000), duration: WallDuration(500_000), pitch: NoteNumber(60))
 
-        let work = Work(name: "Wall", content: .keyboardWall([Part(name: "Piano", noteTable: table)]))
+        let work = Work(name: "Wall", content: .keyboardWall([Part(name: "Piano", noteTable: table)], KeyTable()))
         let sequence = try MIDI.Exporter().convert(work)
         let noteTimes = sequence.tracks[1].events.compactMap { event -> UInt? in
             guard case let .midi(eventTime, .noteOn) = event
@@ -1142,6 +1142,58 @@ extension MIDIExporterTests {
         #expect(offsets == [offset])
         #expect(notes.map(\.0) == [1_001, 9_999])
         #expect(notes.map(\.1) == [5, 5])
+    }
+
+    @Test
+    func convert_wallTime_keysRoundTrip() throws {
+        let timeCode = try #require(SMFTimeCode(frameRate: .fps25, ticksPerFrame: 40))
+        let noteKey = MIDIData1Value(60)
+        let track = SMFTrack(events: [.meta(.zero, .keySignature(.dMajor)),
+                                      .midi(.zero, .noteOn(MIDIChannel(1), noteKey, MIDIData1Value(100))),
+                                      .meta(SMFEventTime(1_500), .keySignature(.fSharpMinor)),
+                                      .midi(SMFEventTime(3_000), .noteOff(MIDIChannel(1), noteKey, MIDIData1Value(64))),
+                                      .meta(SMFEventTime(3_000), .endOfTrack)])
+        let work = try MIDI.Importer().convert(SMFSequence(format: .format0,
+                                                           division: .timeCode(timeCode),
+                                                           tracks: [track]))
+        let exported = try MIDI.Exporter().convert(work)
+        let keyTicks = exported.tracks[0].events.compactMap { event -> UInt? in
+            guard case let .meta(eventTime, .keySignature) = event
+            else { return nil }
+
+            return eventTime.uintValue
+        }
+        let reimported = try MIDI.Importer().convert(exported)
+
+        #expect(exported.division == .timeCode(timeCode))
+        #expect(keyTicks == [0, 1_500])
+        #expect(reimported.wallKeyTable?.map(\.time) == work.wallKeyTable?.map(\.time))
+        #expect(reimported.wallKeyTable?.map(\.key) == work.wallKeyTable?.map(\.key))
+    }
+
+    @Test
+    func convert_wallTime_writesKeySignatures() throws {
+        var noteTable = NoteTable<WallTime, NoteNumber>()
+
+        noteTable.insert(attack: .zero, duration: WallDuration(3_000_000), pitch: NoteNumber(60))
+
+        var keyTable = KeyTable<WallTime>()
+
+        try keyTable.insert(time: .zero, key: key(-1, .major))
+        try keyTable.insert(time: WallTime(2_000_000), key: key(1, .minor))
+
+        let work = Work(content: .keyboardWall([Part(name: "Piano", noteTable: noteTable)], keyTable))
+        let exported = try MIDI.Exporter().convert(work)
+        let keyTicks = exported.tracks[0].events.compactMap { event -> UInt? in
+            guard case let .meta(eventTime, .keySignature) = event
+            else { return nil }
+
+            return eventTime.uintValue
+        }
+
+        // 25 frames per second at 40 ticks per frame: one tick per millisecond.
+        #expect(keyTicks == [0, 2_000])
+        #expect(try MIDI.Importer().convert(exported).wallKeyTable?.map(\.key) == [key(-1, .major), key(1, .minor)])
     }
 
     @Test
@@ -1434,7 +1486,7 @@ extension MIDIExporterTests {
                                   (frac(3, 2), key(-7, .minor))])
         let work = try MIDI.Importer().convert(MIDI.Exporter().convert(keyedKeyboardWork(table)))
 
-        #expect(keySummary(work.keyTable) == ["0 D minor", "1 E major", "3/2 Ab minor"])
+        #expect(keySummary(work.beatKeyTable) == ["0 D minor", "1 E major", "3/2 Ab minor"])
     }
 
     @Test
@@ -1445,7 +1497,7 @@ extension MIDIExporterTests {
                                   (frac(3, 2), .atonal)])
         let work = try MIDI.Importer().convert(MIDI.Exporter().convert(keyedKeyboardWork(table)))
 
-        #expect(keySummary(work.keyTable) == ["0 D major", "1 F major", "3/2 C major"])
+        #expect(keySummary(work.beatKeyTable) == ["0 D major", "1 F major", "3/2 C major"])
     }
 
     @Test

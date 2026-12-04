@@ -52,7 +52,7 @@ extension MusicXMLKeyFunctionsTests {
         let work = try readMusicXMLMeteredMeasures([(nontraditionalKeyXML([("F", "1"), ("G", "2")]), musicXMLNote("C")),
                                                     (nontraditionalKeyXML([("B", "-0.5")]), musicXMLNote("C"))])
 
-        #expect(keySummary(work.keyTable).isEmpty)
+        #expect(keySummary(work.beatKeyTable).isEmpty)
     }
 
     @Test
@@ -62,7 +62,7 @@ extension MusicXMLKeyFunctionsTests {
                                                         + "<attributes>\(traditionalKeyXML(-3))</attributes>"
                                                         + musicXMLNote("D", duration: 2))])
 
-        #expect(keySummary(work.keyTable) == ["0 F#", "1/2 Bb Eb Ab"])
+        #expect(keySummary(work.beatKeyTable) == ["0 F#", "1/2 Bb Eb Ab"])
     }
 
     @Test
@@ -71,7 +71,7 @@ extension MusicXMLKeyFunctionsTests {
                                                     (nontraditionalKeyXML([("C", "1"), ("F", "1")]), musicXMLNote("C"))])
 
         // The second is the usual two sharps, so it's diatonic, with no mode.
-        #expect(keySummary(work.keyTable) == ["0 Bb F#", "1 F# C#"])
+        #expect(keySummary(work.beatKeyTable) == ["0 Bb F#", "1 F# C#"])
     }
 
     @Test
@@ -81,7 +81,7 @@ extension MusicXMLKeyFunctionsTests {
                                                      musicXMLNote("C") + #"<barline location="right"><repeat direction="backward"/></barline>"#),
                                                     (traditionalKeyXML(-1), musicXMLNote("C"))])
 
-        #expect(keySummary(work.keyTable) == ["0 F# C#", "2 Bb"])
+        #expect(keySummary(work.beatKeyTable) == ["0 F# C#", "2 Bb"])
     }
 
     @Test
@@ -90,7 +90,7 @@ extension MusicXMLKeyFunctionsTests {
                                                     (traditionalKeyXML(3, mode: "minor"), musicXMLNote("C")),
                                                     (traditionalKeyXML(3, mode: "major"), musicXMLNote("C"))])
 
-        #expect(keySummary(work.keyTable) == ["0 F# minor", "2 A major"])
+        #expect(keySummary(work.beatKeyTable) == ["0 F# minor", "2 A major"])
     }
 
     @Test
@@ -98,7 +98,7 @@ extension MusicXMLKeyFunctionsTests {
         let keys = #"<key number="2"><fifths>-2</fifths></key><key number="1"><fifths>1</fifths></key>"#
         let work = try readMusicXMLMeteredMeasures([(keys, musicXMLNote("C"))])
 
-        #expect(keySummary(work.keyTable) == ["0 F#"])
+        #expect(keySummary(work.beatKeyTable) == ["0 F#"])
     }
 
     @Test
@@ -112,7 +112,7 @@ extension MusicXMLKeyFunctionsTests {
 
         // 9♯ folds to 3♭; "none" is atonal; an unknown mode is no mode; ionian
         // and aeolian are major and minor.
-        #expect(keySummary(work.keyTable) == ["0 F dorian", "1 Atonal", "2 Bb Eb", "3 G major", "4 A minor", "5 (no accidentals)"])
+        #expect(keySummary(work.beatKeyTable) == ["0 F dorian", "1 Atonal", "2 Bb Eb", "3 G major", "4 A minor", "5 (no accidentals)"])
     }
 
     @Test
@@ -129,7 +129,7 @@ extension MusicXMLKeyFunctionsTests {
                                       fileFormat: .musicXML)
 
         // MusicXML loses nothing: modes, no mode, custom and atonal all survive.
-        #expect(keySummary(recovered.keyTable) == ["0 C minor", "1 F# G#", "5/2 B mixolydian", "3 Atonal", "7/2 F# C#"])
+        #expect(keySummary(recovered.beatKeyTable) == ["0 C minor", "1 F# G#", "5/2 B mixolydian", "3 Atonal", "7/2 F# C#"])
     }
 
     @Test
@@ -140,7 +140,7 @@ extension MusicXMLKeyFunctionsTests {
                                       importer: MusicXML.Importer(),
                                       fileFormat: .musicXML)
 
-        #expect(recovered.keyTable?.isEmpty == true)
+        #expect(recovered.beatKeyTable?.isEmpty == true)
     }
 
     @Test
@@ -160,7 +160,7 @@ extension MusicXMLKeyFunctionsTests {
                                       fileFormat: .musicXML)
         let notes = try namedStandardPart(recovered, "Piano").mergedNoteTable
 
-        #expect(keySummary(recovered.keyTable) == ["0 G major", "1/4 F major"])
+        #expect(keySummary(recovered.beatKeyTable) == ["0 G major", "1/4 F major"])
         #expect(notes.count == 1)
         #expect(notes.first?.duration == .half)
     }

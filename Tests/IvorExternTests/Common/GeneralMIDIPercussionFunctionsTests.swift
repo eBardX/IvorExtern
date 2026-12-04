@@ -3,12 +3,12 @@
 @testable import IvorExtern
 import Testing
 
-struct GeneralMIDIPercussionTests {
+struct GeneralMIDIPercussionFunctionsTests {
 }
 
 // MARK: -
 
-extension GeneralMIDIPercussionTests {
+extension GeneralMIDIPercussionFunctionsTests {
     @Test
     func generalMIDIPercussionName_acousticSnareNote_returnsAcousticSnare() {
         #expect(generalMIDIPercussionName(note: 38) == "Acoustic Snare")

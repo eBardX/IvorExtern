@@ -135,10 +135,11 @@ extension MIDI.Exporter {
     // `exportTimeCode` (by default 25 frames per second at 40 ticks per
     // frame — one tick per millisecond). Its first track carries the work's name and SMPTE
     // Offset (see `_smpteOffset`), but neither tempo nor time signature
-    // events.
+    // events. Its key signatures go on that track too.
     private static func _convert(name: String,
                                  info: Work.Info,
                                  parts: [Part<WallTime, NoteNumber>],
+                                 keyTable: KeyTable<WallTime>,
                                  fermataTimes: [WallTime],
                                  timeCode: MIDI.TimeCode?,
                                  exportTimeCode: MIDI.TimeCode,
@@ -149,7 +150,9 @@ extension MIDI.Exporter {
                                          info: info,
                                          smpteOffset: _smpteOffset(smpteStartTime,
                                                                    .timeCode(timeCode)))
-        var tracks = [MIDI.Track(events: headerEvents + _fermataMarkerEvents(fermataTimes, tickMap: tickMap))]
+        var tracks = [MIDI.Track(events: headerEvents
+                                     + keySignatureEvents(keyTable, tickMap: tickMap)
+                                     + _fermataMarkerEvents(fermataTimes, tickMap: tickMap))]
 
         tracks += try _convert(parts: parts,
                                tickMap: tickMap)
@@ -164,7 +167,7 @@ extension MIDI.Exporter {
                                  smpteOffset: SMPTETime?,
                                  tempoChanges: [(beatTime: BeatTime, tempo: MIDI.Tempo)],
                                  meterTable: MeterTable,
-                                 keyTable: KeyTable,
+                                 keyTable: KeyTable<BeatTime>,
                                  fermataTimes: [BeatTime],
                                  tickMap: MIDI.TickMap) throws(MIDI.Error) -> MIDI.Track {
         var events = _headerEvents(name: name,
@@ -174,8 +177,8 @@ extension MIDI.Exporter {
         events += _meterEvents(meterTable,
                                tickMap: tickMap)
 
-        events += _keyEvents(keyTable,
-                             tickMap: tickMap)
+        events += keySignatureEvents(keyTable,
+                                     tickMap: tickMap)
 
         events += _fermataMarkerEvents(fermataTimes,
                                        tickMap: tickMap)
@@ -277,10 +280,11 @@ extension MIDI.Exporter {
                                 timeCode: timeCode,
                                 tickRate: tickRate)
 
-        case let .keyboardWall(parts):
+        case let .keyboardWall(parts, keyTable):
             return try _convert(name: work.info.title ?? work.name,
                                 info: work.info,
                                 parts: parts,
+                                keyTable: keyTable,
                                 fermataTimes: fermataTimes.compactMap { if case let .wall(time) = $0 { time } else { nil } },
                                 timeCode: timeCode,
                                 exportTimeCode: exportTimeCode,
@@ -301,7 +305,7 @@ extension MIDI.Exporter {
                                  parts: [Part<BeatTime, NoteNumber>],
                                  tempoMap: TempoMap,
                                  meterTable: MeterTable,
-                                 keyTable: KeyTable,
+                                 keyTable: KeyTable<BeatTime>,
                                  fermataTimes: [BeatTime],
                                  timeCode: MIDI.TimeCode?,
                                  tickRate: MIDI.TickRate) throws(MIDI.Error) -> MIDI.Sequence {
@@ -460,24 +464,6 @@ extension MIDI.Exporter {
     // the marker alone. A pickup is written as a restart of the first meter
     // where the pickup ends, so that the first bar comes back short. A
     // meterless work is written in 4/4.
-    // A key signature meta event for each entry, on the conductor track.
-    // `sf` can only express a diatonic signature, so a custom key is written
-    // as its nearest diatonic signature (see `Key.nearestDiatonicFifths`), and
-    // an atonal one as no sharps or flats; `mi` is 1 for a minor key, and 0
-    // otherwise, so other modes and no mode read back as major. An empty
-    // table writes none.
-    private static func _keyEvents(_ keyTable: KeyTable,
-                                   tickMap: MIDI.TickMap) -> [MIDI.Event] {
-        keyTable.compactMap { entry in
-            guard let smfKeySignature = SMFKeySignature(bytesValue: [UInt8(bitPattern: Int8(entry.key.nearestDiatonicFifths)),
-                                                                     entry.key.mode == .minor ? 1 : 0]),
-                  let eventTime = tickMap[entry.beatTime]
-            else { return nil }
-
-            return .meta(eventTime, .keySignature(smfKeySignature))
-        }
-    }
-
     private static func _meterEvents(_ meterTable: MeterTable,
                                      tickMap: MIDI.TickMap) -> [MIDI.Event] {
         guard !meterTable.isEmpty

@@ -220,7 +220,7 @@ extension MusicXML.Exporter {
         let frame = WorkFrame(bars: bars,
                               divisions: divisions,
                               keys: keys,
-                              keyTimes: keyTable.map(\.beatTime),
+                              keyTimes: keyTable.map(\.time),
                               tempoMap: tempoMap)
 
         let hiddenPedals = repeatedPedals(parts.map(\.pedals))

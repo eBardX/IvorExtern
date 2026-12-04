@@ -25,21 +25,21 @@ internal func key(_ fifths: Int,
 
 // Each entry of a key table as `"<beat time> <full name>"`, in ASCII:
 // `"0 B minor"`, `"2 F# C#"`, `"4 Bb F#"`, `"6 Atonal"`.
-internal func keySummary(_ table: KeyTable?) -> [String] {
+internal func keySummary(_ table: KeyTable<BeatTime>?) -> [String] {
     guard let table
     else { return ["no table"] }
 
     return table.map { entry in
-        "\(simpleFraction(entry.beatTime.numberValue)) \(String(entry.key.formatted(Key.FormatStyle(ascii: true)).characters))"
+        "\(simpleFraction(entry.time.numberValue)) \(String(entry.key.formatted(Key.FormatStyle(ascii: true)).characters))"
     }
 }
 
 // A key table with an entry at each beat time.
-internal func keyTable(_ entries: [(Number, Key)]) throws -> KeyTable {
-    var table = KeyTable()
+internal func keyTable(_ entries: [(Number, Key)]) throws -> KeyTable<BeatTime> {
+    var table = KeyTable<BeatTime>()
 
     for (time, key) in entries {
-        try table.insert(beatTime: #require(BeatTime(numberValue: time)),
+        try table.insert(time: #require(BeatTime(numberValue: time)),
                          key: key)
     }
 
@@ -48,7 +48,7 @@ internal func keyTable(_ entries: [(Number, Key)]) throws -> KeyTable {
 
 // A one-part keyboard-beat work with the given key table: a C4
 // on every beat for `beats` quarter notes.
-internal func keyedKeyboardWork(_ table: KeyTable,
+internal func keyedKeyboardWork(_ table: KeyTable<BeatTime>,
                                 beats: Int = 8) -> Work {
     var noteTable = NoteTable<BeatTime, NoteNumber>()
 
@@ -67,7 +67,7 @@ internal func keyedKeyboardWork(_ table: KeyTable,
 
 // A one-part standard-beat work with the given key table and
 // pitches, one per quarter note from 0.
-internal func keyedStandardWork(_ table: KeyTable,
+internal func keyedStandardWork(_ table: KeyTable<BeatTime>,
                                 pitches: [Pitch],
                                 meterTable: MeterTable = MeterTable()) -> Work {
     var noteTable = NoteTable<BeatTime, Pitch>()

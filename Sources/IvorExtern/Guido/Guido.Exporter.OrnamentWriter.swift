@@ -12,16 +12,15 @@ extension Guido.Exporter {
     // MARK: Internal Nested Types
 
     // Writes one part's ornamentation as Guido, the reverse of
-    // `Guido.Importer.Walker+Ornaments`: grace figures as `\grace` before
-    // their note (a figure after a note goes before the next note, and loses
-    // its slash, since Guido has neither), trills and mordents (by their
-    // partner's side) with a written partner as `note` and a rate of 1/n
-    // notes as `dur`, tremolos with `style` and `speed` (a two-note tremolo
-    // with `pitch`, its note at half its length), rolls with their
-    // direction, and fermatas with their shape, on notes, on rests and on
-    // bar lines (resolution 18 of the grace-notes plan). Caesuras, unsigned
-    // ornaments and the executions Guido can't hold are dropped, and
-    // reported (see `ExternWarning.Kind`).
+    // `Guido.Importer.Walker+Ornaments`: grace figures as `\grace` before their
+    // note (a figure after a note goes before the next note, and loses its
+    // slash, since Guido has neither), trills and mordents (by their partner's
+    // side) with a written partner as `note` and a rate of 1/n notes as `dur`,
+    // tremolos with `style` and `speed` (a two-note tremolo with `pitch`, its
+    // note at half its length), rolls with their direction, and fermatas with
+    // their shape, on notes, on rests and on bar lines. Caesuras, unsigned
+    // ornaments and the executions Guido can't hold are dropped, and reported
+    // (see `ExternWarning.Kind`).
     internal struct OrnamentWriter {
 
         // MARK: Internal Initializers

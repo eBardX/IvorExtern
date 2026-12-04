@@ -251,13 +251,15 @@ extension Guido.Importer {
     // The key is work-wide, so, like the meter, it's read from the
     // first voice. A `\key` at or after the end of its music is dropped,
     // except at time 0.
-    private static func _makeKeyTable(_ context: Guido.Importer.Context?) -> KeyTable {
+    private static func _makeKeyTable(_ context: Guido.Importer.Context?) -> KeyTable<BeatTime> {
         guard let context
-        else { return KeyTable() }
+        else { return KeyTable<BeatTime>() }
 
         let end = context.currentBeatTime
 
-        return makeKeyTable(context.keyEvents.filter { $0.beatTime < end || $0.beatTime == .zero })
+        return makeKeyTable(context.keyEvents
+            .filter { $0.beatTime < end || $0.beatTime == .zero }
+            .map { (time: $0.beatTime, key: $0.key) })
     }
 
     private static func _makeMeterTable(_ context: Guido.Importer.Context?) -> MeterTable {

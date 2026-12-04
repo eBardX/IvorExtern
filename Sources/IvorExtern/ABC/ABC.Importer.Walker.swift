@@ -122,7 +122,7 @@ extension ABC.Importer.Walker {
         let advance = try convertToBeatDuration(rhythm.advanceDuration(pending.event))
 
         //
-        // A rest's fermata is a mark over the rest (resolution 4 of the grace-notes plan).
+        // A rest's fermata is a mark over the rest.
         //
         if case .rest = pending.event,
            pending.ornaments.fermata {

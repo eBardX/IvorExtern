@@ -25,10 +25,10 @@ extension ABC.Exporter {
 
         // MARK: Internal Initializers
 
-        internal init(keyTable: KeyTable) {
-            let first = keyTable.first.flatMap { $0.beatTime == .zero ? $0 : nil }
+        internal init(keyTable: KeyTable<BeatTime>) {
+            let first = keyTable.first.flatMap { $0.time == .zero ? $0 : nil }
 
-            self.keyChanges = keyTable.filter { $0.beatTime > .zero }
+            self.keyChanges = keyTable.filter { $0.time > .zero }
             self.key = first?.key
         }
 
@@ -37,7 +37,7 @@ extension ABC.Exporter {
         private var byLetter: [Pitch.Letter: Pitch.Accidental] = [:]
         private var byPitch: [Pitch.Letter: [Int: Pitch.Accidental]] = [:]     // by octave
         private var key: Key?
-        private var keyChanges: [KeyTable.Entry]
+        private var keyChanges: [KeyTable<BeatTime>.Entry]
     }
 }
 
@@ -76,7 +76,7 @@ extension ABC.Exporter.AccidentalState {
         var symbols: [ABCSymbol] = []
 
         while let entry = keyChanges.first,
-              entry.beatTime <= beatTime {
+              entry.time <= beatTime {
             symbols.append(.inlineField(.key(convertToABCKeySignature(entry.key))))
             keyChanges.removeFirst()
             key = entry.key

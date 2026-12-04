@@ -728,7 +728,7 @@ extension MusicXMLExporterTests {
 
     @Test
     func convert_wallTimeContent_throwsUnsupportedTimeBasis() {
-        let work = Work(name: "Test", content: .standardWall([]))
+        let work = Work(name: "Test", content: .standardWall([], KeyTable()))
 
         #expect(throws: MusicXML.Error.self) {
             try MusicXML.Exporter().convert(work)
@@ -1401,9 +1401,9 @@ extension MusicXMLExporterTests {
 
     @Test
     func write_harpPedals_roundTrip_givesBackTheTable() throws {
-        var keyTable = KeyTable()
+        var keyTable = KeyTable<BeatTime>()
 
-        try keyTable.insert(beatTime: beat(1), key: key(2))
+        try keyTable.insert(time: beat(1), key: key(2))
 
         let table = try harpPedalTable([(.zero, "---|----"),
                                         (beat(1, 4), "-v-|-v--"),

@@ -4,10 +4,10 @@ internal import IvorModel
 internal import IvorTiming
 
 //
-// Where a notation exporter writes each fermata mark of a part (resolution 18 of the grace-notes
-// plan): before the bar line it ends at, by the bar line's time, or else on the note or rest that
-// starts at its time. A mark at no event's start is dropped, and so is every caesura, unless the
-// format has them (`keepsCaesuras`, for MusicXML); a mark's execution is dropped too.
+// Where a notation exporter writes each fermata mark of a part: before the bar line it ends at, by
+// the bar line's time, or else on the note or rest that starts at its time. A mark at no event's
+// start is dropped, and so is every caesura, unless the format has them (`keepsCaesuras`, for
+// MusicXML); a mark's execution is dropped too.
 //
 internal struct FermataMarkPlacements {
 

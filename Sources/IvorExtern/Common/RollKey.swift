@@ -5,8 +5,7 @@ internal import IvorTiming
 internal import IvorTuning
 
 //
-// What makes tones one rolled chord: their attack and their arpeggio group, anywhere in the work
-// (resolution 13 of the grace-notes plan).
+// What makes tones one rolled chord: their attack and their arpeggio group, anywhere in the work.
 //
 internal struct RollKey {
 

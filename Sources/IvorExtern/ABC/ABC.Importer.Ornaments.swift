@@ -66,9 +66,8 @@ extension ABC.Importer.Ornaments {
 
     //
     // One tone's ornamentation. A chord's grace figures belong to its lowest tone; its ornament,
-    // tremolo, roll and fermata to every tone. A measured tremolo's strokes are its marks plus
-    // the flags or beams of the written note (resolution 8 of the grace-notes plan): `duration`
-    // is the written value.
+    // tremolo, roll and fermata to every tone. A measured tremolo's strokes are its marks plus the
+    // flags or beams of the written note: `duration` is the written value.
     //
     internal func ornamentation(isLowest: Bool,
                                 duration: BeatDuration) -> NoteTable<BeatTime, Pitch>.Ornamentation? {

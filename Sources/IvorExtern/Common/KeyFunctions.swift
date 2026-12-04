@@ -35,22 +35,22 @@ internal func foldedFifths(_ fifths: Int) -> Int {
 // time order. Two at the same time: the later one wins. An entry that
 // repeats the key in effect before it is dropped (MusicXML restates keys
 // freely).
-internal func makeKeyTable(_ changes: [(beatTime: BeatTime, key: Key)]) -> KeyTable {
-    var latest: [(beatTime: BeatTime, key: Key)] = []
+internal func makeKeyTable<TimeType: TimeProtocol>(_ changes: [(time: TimeType, key: Key)]) -> KeyTable<TimeType> {
+    var latest: [(time: TimeType, key: Key)] = []
 
     for change in changes {
-        if latest.last?.beatTime == change.beatTime {
+        if latest.last?.time == change.time {
             latest.removeLast()
         }
 
         latest.append(change)
     }
 
-    var table = KeyTable()
+    var table = KeyTable<TimeType>()
     var previous: Key?
 
     for change in latest where change.key != previous {
-        _ = try? table.insert(beatTime: change.beatTime,
+        _ = try? table.insert(time: change.time,
                               key: change.key)
 
         previous = change.key

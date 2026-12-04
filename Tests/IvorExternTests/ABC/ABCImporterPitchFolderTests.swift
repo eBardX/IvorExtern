@@ -57,23 +57,16 @@ extension ABCImporterPitchFolderTests {
     }
 
     @Test
-    func foldedPitch_noClef_appliesNoShift() throws {
+    func foldedPitch_beyondDoubleAccidentalFallsBackToSharps() throws {
+        let clef = try #require(ABCClef(transpose: 1))
         let octave = try #require(ABCPitch.Octave(uintValue: 4))
-        let pitch = ABCPitch(letter: .c, accidental: .natural, octave: octave)
+        let pitch = ABCPitch(letter: .c, accidental: .doubleFlat, octave: octave)
 
-        let folded = try pitchFolder.foldedPitch(pitch, nil)
+        let folded = try pitchFolder.foldedPitch(pitch, clef)
 
-        #expect(folded == pitch)
-    }
-
-    @Test
-    func foldedPitch_keepsWrittenSpelling() throws {
-        let octave = try #require(ABCPitch.Octave(uintValue: 4))
-        let pitch = ABCPitch(letter: .d, accidental: .flat, octave: octave)
-
-        let folded = try pitchFolder.foldedPitch(pitch, nil)
-
-        #expect(folded == pitch)
+        #expect(folded.letter == .b)
+        #expect(folded.accidental == .natural)
+        #expect(folded.octave.uintValue == 3)
     }
 
     @Test
@@ -90,6 +83,26 @@ extension ABCImporterPitchFolderTests {
     }
 
     @Test
+    func foldedPitch_keepsWrittenSpelling() throws {
+        let octave = try #require(ABCPitch.Octave(uintValue: 4))
+        let pitch = ABCPitch(letter: .d, accidental: .flat, octave: octave)
+
+        let folded = try pitchFolder.foldedPitch(pitch, nil)
+
+        #expect(folded == pitch)
+    }
+
+    @Test
+    func foldedPitch_noClef_appliesNoShift() throws {
+        let octave = try #require(ABCPitch.Octave(uintValue: 4))
+        let pitch = ABCPitch(letter: .c, accidental: .natural, octave: octave)
+
+        let folded = try pitchFolder.foldedPitch(pitch, nil)
+
+        #expect(folded == pitch)
+    }
+
+    @Test
     func foldedPitch_octaveShiftKeepsSpelling() throws {
         let clef = try #require(ABCClef(ottava: .bassa))
         let octave = try #require(ABCPitch.Octave(uintValue: 4))
@@ -100,6 +113,17 @@ extension ABCImporterPitchFolderTests {
         #expect(folded.letter == .e)
         #expect(folded.accidental == .flat)
         #expect(folded.octave.uintValue == 3)
+    }
+
+    @Test
+    func foldedPitch_throwsWhenOutOfRepresentableRange() throws {
+        let clef = try #require(ABCClef(octave: 1))
+        let octave = try #require(ABCPitch.Octave(uintValue: 9))
+        let pitch = ABCPitch(letter: .c, accidental: .natural, octave: octave)
+
+        #expect(throws: ABC.Error.self) {
+            try pitchFolder.foldedPitch(pitch, clef)
+        }
     }
 
     @Test(arguments: [(-2, ABCPitch.Letter.c, ABCPitch.Accidental.flat, 4),      // D♭4 down a major second
@@ -120,30 +144,6 @@ extension ABCImporterPitchFolderTests {
         #expect(folded.letter == letter)
         #expect(folded.accidental == accidental)
         #expect(folded.octave.uintValue == octaveValue)
-    }
-
-    @Test
-    func foldedPitch_beyondDoubleAccidentalFallsBackToSharps() throws {
-        let clef = try #require(ABCClef(transpose: 1))
-        let octave = try #require(ABCPitch.Octave(uintValue: 4))
-        let pitch = ABCPitch(letter: .c, accidental: .doubleFlat, octave: octave)
-
-        let folded = try pitchFolder.foldedPitch(pitch, clef)
-
-        #expect(folded.letter == .b)
-        #expect(folded.accidental == .natural)
-        #expect(folded.octave.uintValue == 3)
-    }
-
-    @Test
-    func foldedPitch_throwsWhenOutOfRepresentableRange() throws {
-        let clef = try #require(ABCClef(octave: 1))
-        let octave = try #require(ABCPitch.Octave(uintValue: 9))
-        let pitch = ABCPitch(letter: .c, accidental: .natural, octave: octave)
-
-        #expect(throws: ABC.Error.self) {
-            try pitchFolder.foldedPitch(pitch, clef)
-        }
     }
 
     @Test

@@ -142,7 +142,7 @@ extension MIDIImporterTests {
                                                            division: .metrical(SMFTickRate(480)),
                                                            tracks: [conductor, notes]))
 
-        #expect(keySummary(work.keyTable) == ["1/2 D major"])
+        #expect(keySummary(work.beatKeyTable) == ["1/2 D major"])
     }
 
     @Test
@@ -156,14 +156,14 @@ extension MIDIImporterTests {
                                                            division: .metrical(SMFTickRate(480)),
                                                            tracks: [conductor, notes]))
 
-        #expect(keySummary(work.keyTable) == ["0 Eb major"])
+        #expect(keySummary(work.beatKeyTable) == ["0 Eb major"])
     }
 
     @Test
     func convert_key_noKeys_givesEmptyTable() throws {
         let work = try MIDI.Importer().convert(MIDI.Exporter().convert(keyedKeyboardWork(KeyTable())))
 
-        #expect(work.keyTable?.isEmpty == true)
+        #expect(work.beatKeyTable?.isEmpty == true)
     }
 
     @Test
@@ -598,6 +598,26 @@ extension MIDIImporterTests {
 
         #expect(timeCodeValues(work.extras) == [.string("25"), .int(40)])
         #expect(tempoMapExtras(work, at: .zero) == nil)
+    }
+
+    @Test
+    func convert_timeCodeDivision_withoutTempoEvents_importsKeysAtWallTimes() throws {
+        let timeCode = try #require(SMFTimeCode(frameRate: .fps25, ticksPerFrame: 40))
+        let noteKey = MIDIData1Value(60)
+        let track = SMFTrack(events: [.meta(.zero, .keySignature(.dMajor)),
+                                      .midi(.zero, .noteOn(MIDIChannel(1), noteKey, MIDIData1Value(100))),
+                                      .meta(SMFEventTime(2_000), .keySignature(.eFlatMajor)),
+                                      .midi(SMFEventTime(3_000), .noteOff(MIDIChannel(1), noteKey, MIDIData1Value(64))),
+                                      .meta(SMFEventTime(3_000), .endOfTrack)])
+        let work = try MIDI.Importer().convert(SMFSequence(format: .format0,
+                                                           division: .timeCode(timeCode),
+                                                           tracks: [track]))
+        let keyTable = try #require(work.wallKeyTable)
+
+        // 1,000 ticks per second.
+        #expect(work.beatKeyTable == nil)
+        #expect(keyTable.map(\.time) == [WallTime.zero, WallTime(2_000_000)])
+        #expect(try keyTable.map(\.key) == [key(2, .major), key(-3, .major)])
     }
 
     @Test

@@ -308,9 +308,8 @@ extension MusicXML.Importer.Walker {
                                                                                           ornamentation: tie.ornamentation))
     }
 
-    // A tremolo's strokes: its marks plus the flags or beams of the written
-    // note — its `<type>`, or else `written` (resolution 8 of the grace-notes
-    // plan).
+    // A tremolo's strokes: its marks plus the flags or beams of the written note — its `<type>`, or
+    // else `written`.
     private static func _strokes(_ tremolo: MXLTremolo,
                                  note: MXLNote,
                                  written: BeatDuration) -> TremoloStrokes? {
