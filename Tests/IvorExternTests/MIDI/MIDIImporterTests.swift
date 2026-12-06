@@ -2,6 +2,7 @@
 
 import Foundation
 @testable import IvorExtern
+import IvorInstrument
 import IvorMIDI
 import IvorModel
 import IvorSMF
@@ -38,14 +39,11 @@ extension MIDIImporterTests {
         guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
-        var foundBank: Int?
-
-        for entry in parts.first?.instrumentTable ?? InstrumentTable() {
-            foundBank = intValue(entry.extras, .midiBank)
-        }
+        let defaultProgram = try work.instrument(in: #require(parts.first), at: .zero).profile.defaultProgram
 
         // MSB 1, LSB 2 -> (1 << 7) | 2 == 130.
-        #expect(foundBank == 130)
+        #expect(defaultProgram?.program == 41)
+        #expect(defaultProgram?.bank == 130)
     }
 
     @Test
@@ -100,7 +98,7 @@ extension MIDIImporterTests {
         guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
-        #expect(parts.first?.instrumentTable[.zero] == Instrument("Violin"))
+        #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
     }
 
     @Test
@@ -118,7 +116,7 @@ extension MIDIImporterTests {
         guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
-        #expect(parts.first?.instrumentTable[.zero] == Instrument("Fiddle"))
+        #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Fiddle")
     }
 
     @Test
@@ -199,7 +197,7 @@ extension MIDIImporterTests {
         #expect(info.rights == [RightsNotice(text: "(C) 1998 Acme")].compactMap(\.self))
         #expect(info.dedication == "For Anna")
         #expect(info.remarks == [Remark(text: "Arranged for the festival")].compactMap(\.self))
-        #expect(stringValue(entry.extras, .instrumentName) == "Flauto 1")
+        #expect(instrument(entry.instrumentID, in: work).name == "Flauto 1")
     }
 
     @Test
@@ -375,7 +373,7 @@ extension MIDIImporterTests {
         guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
-        #expect(parts.first?.instrumentTable[.zero] == Instrument("Violin"))
+        #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
     }
 
     @Test
@@ -400,6 +398,33 @@ extension MIDIImporterTests {
 
         #expect(intValue(parts.first?.extras, .midiChannel) == 3)
         #expect(entryChannels == [nil])
+    }
+
+    @Test
+    func convert_programChanges_giveADefinitionEach() throws {
+        let channel = MIDIChannel(1)
+        let key = MIDIData1Value(60)
+        let track = SMFTrack(events: [.midi(.zero, .programChange(channel, MIDIProgram(41))),
+                                      .midi(.zero, .noteOn(channel, key, MIDIData1Value(100))),
+                                      .midi(SMFEventTime(480), .noteOff(channel, key, MIDIData1Value(64))),
+                                      .midi(SMFEventTime(480), .programChange(channel, MIDIProgram(43))),
+                                      .midi(SMFEventTime(480), .noteOn(channel, key, MIDIData1Value(100))),
+                                      .midi(SMFEventTime(960), .noteOff(channel, key, MIDIData1Value(64))),
+                                      .midi(SMFEventTime(960), .programChange(channel, MIDIProgram(41))),
+                                      .midi(SMFEventTime(960), .noteOn(channel, key, MIDIData1Value(100))),
+                                      .midi(SMFEventTime(1_440), .noteOff(channel, key, MIDIData1Value(64))),
+                                      .meta(SMFEventTime(1_440), .endOfTrack)])
+        let sequence = SMFSequence(format: .format1,
+                                   division: .metrical(SMFTickRate(480)),
+                                   tracks: [track])
+        let work = try MIDI.Importer().convert(sequence)
+        let part = try #require(keyboardBeatParts(of: work)?.first)
+        let definitions = part.instrumentTable.map { instrument($0.instrumentID, in: work) }
+
+        #expect(definitions.map(\.name) == ["Violin", "Cello", "Violin"])
+        #expect(definitions.map { $0.profile.defaultProgram?.program } == [41, 43, 41])
+        #expect(part.instrumentTable.map(\.instrumentID).first == part.instrumentTable.map(\.instrumentID).last)
+        #expect(work.instruments.count == 3)
     }
 
     @Test
@@ -679,13 +704,10 @@ extension MIDIImporterTests {
             entryCount += 1
         }
 
-        let startExtras = try #require(instrumentTableExtras(parts[0], at: .zero))
-
         #expect(entryCount == 1)
-        #expect(intValue(startExtras, .midiProgram) == 41)
-        #expect(timeCodeValues(startExtras) == nil)
+        #expect(work.instrument(in: parts[0], at: .zero).profile.defaultProgram?.program == 41)
+        #expect(instrumentTableExtras(parts[0], at: .zero) == nil)
         #expect(timeCodeValues(work.extras) == [.string("30"), .int(10)])
-        #expect(!startExtras.elements.contains { $0.name == "smpteOffset" })
         #expect(work.smpteStartTime == offset)
     }
 

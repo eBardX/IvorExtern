@@ -83,7 +83,9 @@ extension MusicXMLExporterOrnamentWriterTests {
         try part.strandNoteTable.insert(attack: beat(1, 2), duration: dur(1, 1), pitch: .c4, ornamentation: .init(ornament: trill))
 
         let work = try Work(name: "Metered",
-                            content: .standardBeat([part], TempoMap(), meterTable([(.zero, "4/4")]), KeyTable()))
+                            content: .standardBeat([part], TempoMap(), meterTable([(.zero, "4/4")]), KeyTable()),
+                            instruments: testInstruments(),
+                            defaultInstrumentID: vanillaID)
         let text = try writeMusicXML(work)
 
         #expect(text.contains(#"<wavy-line type="start"/>"#))

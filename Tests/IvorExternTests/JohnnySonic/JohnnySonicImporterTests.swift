@@ -3,6 +3,7 @@
 import Foundation
 import IvorDKM
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorTiming
 import IvorTuning
@@ -74,14 +75,11 @@ extension JohnnySonicImporterTests {
         // first note's instrument speaks for the whole part. The first
         // note's entry starts at zero, so the default instrument isn't in
         // effect for the leading rest.
-        var entries: [(beatTime: BeatTime, instrument: Instrument)] = []
+        let instrumentTable = parts.first?.instrumentTable ?? InstrumentTable()
 
-        for entry in parts.first?.instrumentTable ?? InstrumentTable() {
-            entries.append((entry.time, entry.instrument))
-        }
-
-        #expect(entries.map(\.beatTime) == [.zero, convertToBeatTime(5)])
-        #expect(entries.allSatisfy { $0.instrument == Instrument("Piano") })
+        #expect(instrumentTable.map(\.time) == [.zero, convertToBeatTime(5)])
+        #expect(instrumentNames(instrumentTable, in: work) == ["Piano", "Piano"])
+        #expect(work.instruments.count == 2)
     }
 
     @Test
@@ -99,7 +97,8 @@ extension JohnnySonicImporterTests {
         guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected keyboardBeat content"); return }
 
-        #expect(parts[0].instrumentTable[.zero] == Instrument("Piano"))
+        #expect(work.instrument(in: parts[0], at: .zero).name == "Piano")
+        #expect(work.instrument(in: parts[0], at: .zero).profile.defaultProgram == nil)
     }
 
     @Test
@@ -289,7 +288,9 @@ extension JohnnySonicImporterTests {
 
         let part = Part(name: "", noteTable: noteTable)
         let work = Work(name: "",
-                        content: .absoluteBeat([part], TempoMap(), MeterTable(), KeyTable()))
+                        content: .absoluteBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
                                                        as: .dkm)
         let read = try JohnnySonic.Importer().read(from: written,
@@ -334,7 +335,9 @@ extension JohnnySonicImporterTests {
 
         let part = Part(name: "", noteTable: noteTable)
         let work = Work(name: "Round Trip",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
                                                        as: .dkm)
         let read = try JohnnySonic.Importer().read(from: written,
@@ -365,7 +368,10 @@ extension JohnnySonicImporterTests {
                           dynamic: .mp)
 
         let part = Part(name: "", noteTable: noteTable, dynamicMap: dynamicMap)
-        let work = Work(name: "", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "",
+                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
                                                        as: .dkm)
         let read = try JohnnySonic.Importer().read(from: written,
@@ -394,7 +400,9 @@ extension JohnnySonicImporterTests {
                         noteTable: noteTable,
                         panMap: panMap)
         let work = Work(name: "",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
                                                        as: .dkm)
         let read = try JohnnySonic.Importer().read(from: written,
@@ -427,7 +435,9 @@ extension JohnnySonicImporterTests {
                         tempo: Tempo(120))
 
         let work = Work(name: "",
-                        content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()))
+                        content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
                                                        as: .dkm)
         let read = try JohnnySonic.Importer().read(from: written,

@@ -2,6 +2,7 @@
 
 import Foundation
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorMXL
 import IvorTiming
@@ -102,7 +103,10 @@ extension MusicXMLExporterTests {
 
         tempoMap.insert(beatTime: .zero, tempo: tempo("3/8=67"))
 
-        let work = Work(name: "Test", content: .standardBeat([Part(name: "", noteTable: NoteTable())], tempoMap, MeterTable(), KeyTable()))
+        let work = Work(name: "Test",
+                        content: .standardBeat([Part(name: "", noteTable: NoteTable())], tempoMap, MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let score = try MusicXML.Exporter().convert(work)
         let metronome = try #require(directions(in: score).compactMap(extractMetronome).first)
 
@@ -294,8 +298,7 @@ extension MusicXMLExporterTests {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         try instrumentTable.insert(time: BeatTime(0),
-                                   instrument: #require(Instrument(stringValue: "Acoustic Grand Piano")),
-                                   extras: Extras(elements: [Extra(name: Extra.midiBank.name, values: [.int(130)])]))
+                                   instrumentID: instrumentID("Acoustic Grand Piano", program: 1, bank: 130))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable, extras: channelExtras(3))
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -319,7 +322,7 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: "Acoustic Grand Piano")))
+        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -342,7 +345,7 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: "Acoustic Snare")))
+        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Snare"))
 
         let part = Part(name: "Drums", noteTable: table, instrumentTable: instrumentTable)
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -366,7 +369,7 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: "Kazoo Ensemble")))
+        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -387,7 +390,10 @@ extension MusicXMLExporterTests {
 
         tempoMap.insert(beatTime: .zero, tempo: tempo("5/8=40"))
 
-        let work = Work(name: "Test", content: .standardBeat([Part(name: "", noteTable: NoteTable())], tempoMap, MeterTable(), KeyTable()))
+        let work = Work(name: "Test",
+                        content: .standardBeat([Part(name: "", noteTable: NoteTable())], tempoMap, MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let score = try MusicXML.Exporter().convert(work)
         let metronome = try #require(directions(in: score).compactMap(extractMetronome).first)
 
@@ -475,9 +481,8 @@ extension MusicXMLExporterTests {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         try instrumentTable.insert(time: .zero,
-                                   instrument: #require(Instrument(stringValue: "Acoustic Grand Piano")),
-                                   extras: Extras(elements: [Extra(name: Extra.midiProgram.name, values: [.int(-1)]),
-                                                             Extra(name: Extra.midiUnpitched.name, values: [.int(-1)])]))
+                                   instrumentID: instrumentID("Kazoo Ensemble"),
+                                   extras: Extras(elements: [Extra(name: Extra.midiUnpitched.name, values: [.int(-1)])]))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable, extras: channelExtras(-1))
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -709,7 +714,10 @@ extension MusicXMLExporterTests {
         // has to live inside a `<direction>` inside a part, so at least one
         // part (even an empty one) is required for the tempo to have
         // anywhere to attach.
-        let work = Work(name: "Test", content: .standardBeat([Part(name: "", noteTable: NoteTable())], tempoMap, MeterTable(), KeyTable()))
+        let work = Work(name: "Test",
+                        content: .standardBeat([Part(name: "", noteTable: NoteTable())], tempoMap, MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let score = try MusicXML.Exporter().convert(work)
         let tempo = try #require(sounds(in: score).compactMap(\.tempo).first)
 
@@ -728,7 +736,10 @@ extension MusicXMLExporterTests {
 
     @Test
     func convert_wallTimeContent_throwsUnsupportedTimeBasis() {
-        let work = Work(name: "Test", content: .standardWall([], KeyTable()))
+        let work = Work(name: "Test",
+                        content: .standardWall([], KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         #expect(throws: MusicXML.Error.self) {
             try MusicXML.Exporter().convert(work)
@@ -758,7 +769,10 @@ extension MusicXMLExporterTests {
 
     @Test
     func convert_wrongPitchNotation_throwsUnsupportedPitchNotation() {
-        let work = Work(name: "Test", content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Test",
+                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         #expect(throws: MusicXML.Error.self) {
             try MusicXML.Exporter().convert(work)
@@ -780,7 +794,10 @@ extension MusicXMLExporterTests {
                      extras: Extras(elements: [Extra(name: Extra.slurEnd.name, values: [.string("1")])]))
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Articulation", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Articulation",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -809,7 +826,10 @@ extension MusicXMLExporterTests {
         table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Chord", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Chord",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -841,7 +861,10 @@ extension MusicXMLExporterTests {
         table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Compressed", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Compressed",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -872,8 +895,7 @@ extension MusicXMLExporterTests {
         expected.rights = [RightsNotice(text: "© 1998 Acme Line two", scope: .music)].compactMap(\.self)
 
         #expect(recovered.info == expected)
-        #expect(stringValue(entry.extras, .instrumentName) == "Flauto 1")
-        #expect(stringValue(entry.extras, .instrumentAbbreviation) == "Fl. 1")
+        #expect(instrument(entry.instrumentID, in: recovered) == testInstrument("Flauto 1", shortName: "Fl. 1", program: 74))
     }
 
     @Test
@@ -884,10 +906,13 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: "Acoustic Grand Piano")))
+        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
-        let work = Work(name: "Instrument", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Instrument",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -895,13 +920,7 @@ extension MusicXMLExporterTests {
                                       fileFormat: .musicXML)
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
-        var instruments: [Instrument] = []
-
-        for entry in recoveredPart.instrumentTable {
-            instruments.append(entry.instrument)
-        }
-
-        #expect(instruments.contains { $0.stringValue == "Acoustic Grand Piano" })
+        #expect(instrumentNames(recoveredPart.instrumentTable, in: recovered).contains("Acoustic Grand Piano"))
     }
 
     @Test(arguments: [["0 6/8"],
@@ -935,13 +954,15 @@ extension MusicXMLExporterTests {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         try instrumentTable.insert(time: BeatTime(0),
-                                   instrument: #require(Instrument(stringValue: "Acoustic Grand Piano")),
-                                   extras: Extras(elements: [Extra(name: Extra.midiProgram.name, values: [.int(1)]),
-                                                             Extra(name: Extra.midiVolume.name, values: [.double(80)]),
+                                   instrumentID: instrumentID("Acoustic Grand Piano", program: 1),
+                                   extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(80)]),
                                                              Extra(name: Extra.midiUnpitched.name, values: [.int(38)])]))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
-        let work = Work(name: "InstrumentExtras", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "InstrumentExtras",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -954,7 +975,7 @@ extension MusicXMLExporterTests {
         var unpitched: Int?
 
         for entry in recoveredPart.instrumentTable {
-            program = intValue(entry.extras, .midiProgram)
+            program = instrument(entry.instrumentID, in: recovered).profile.defaultProgram?.program
             volume = doubleValue(entry.extras, .midiVolume)
             unpitched = intValue(entry.extras, .midiUnpitched)
         }
@@ -975,7 +996,10 @@ extension MusicXMLExporterTests {
         table2.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "G3")
 
         let parts = [Part(name: "Lead", noteTable: table1), Part(name: "Bass", noteTable: table2)]
-        let work = Work(name: "MultiPart", content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "MultiPart",
+                        content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -999,7 +1023,10 @@ extension MusicXMLExporterTests {
         table.insert(attack: BeatTime(3), duration: BeatDuration(2), pitch: "C4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Tie", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Tie",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -1022,7 +1049,10 @@ extension MusicXMLExporterTests {
         table.insert(attack: BeatTime(3), duration: BeatDuration(1), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Notes", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Notes",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -1108,7 +1138,10 @@ extension MusicXMLExporterTests {
         panMap.insert(time: BeatTime(4), pan: Pan(horizontal: 90, vertical: 30))
 
         let part = Part(name: "Piano", noteTable: table, panMap: panMap)
-        let work = Work(name: "Elevation", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Elevation",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -1137,7 +1170,10 @@ extension MusicXMLExporterTests {
         panMap.insert(time: BeatTime(0), pan: .right)
 
         let part = Part(name: "Piano", noteTable: table, panMap: panMap)
-        let work = Work(name: "Pan", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Pan",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -1159,7 +1195,10 @@ extension MusicXMLExporterTests {
         panMap.insert(time: BeatTime(0), pan: Pan(horizontal: 135))
 
         let part = Part(name: "Piano", noteTable: table, panMap: panMap)
-        let work = Work(name: "PanDegree", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "PanDegree",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -1185,7 +1224,10 @@ extension MusicXMLExporterTests {
         panMap.insert(time: BeatTime(0), pan: Pan(vertical: 45))
 
         let part = Part(name: "Piano", noteTable: table, panMap: panMap)
-        let work = Work(name: "Elevation", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Elevation",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -1225,7 +1267,10 @@ extension MusicXMLExporterTests {
                      extras: velocity.map { Extras(elements: [Extra(name: Extra.releaseVelocity.name, values: [.int($0)])]) })
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "ReleaseVelocity", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "ReleaseVelocity",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -1286,7 +1331,10 @@ extension MusicXMLExporterTests {
         table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Tempo", content: .standardBeat([part], tempoMap, MeterTable(), KeyTable()))
+        let work = Work(name: "Tempo",
+                        content: .standardBeat([part], tempoMap, MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -1315,7 +1363,10 @@ extension MusicXMLExporterTests {
                      pitch: "E4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Triplet", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Triplet",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: MusicXML.Exporter(),
@@ -1452,7 +1503,10 @@ extension MusicXMLExporterTests {
 
     @Test
     func write_noTitle_writesWorkNameAsWorkTitle() throws {
-        let score = try MusicXML.Exporter().convert(Work(name: "Sketch 3", content: .standardBeat([], TempoMap(), MeterTable(), KeyTable())))
+        let score = try MusicXML.Exporter().convert(Work(name: "Sketch 3",
+                                                         content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                                                         instruments: testInstruments(),
+                                                         defaultInstrumentID: vanillaID))
 
         #expect(score.work?.title == "Sketch 3")
         #expect(score.movementTitle == nil)

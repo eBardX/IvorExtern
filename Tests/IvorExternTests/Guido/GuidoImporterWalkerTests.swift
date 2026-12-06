@@ -292,7 +292,7 @@ extension GuidoImporterWalkerTests {
 
         #expect(context.instrumentEvents.count == 1)
         #expect(context.instrumentEvents.first?.beatTime == .zero)
-        #expect(context.instrumentEvents.first?.instrument == Instrument("Piano"))
+        #expect(context.instrumentEvents.first?.tag == instrument)
     }
 
     @Test

@@ -15,8 +15,9 @@ extension ABC.Exporter {
     // voices, or a strand with a clef hint, writes a clef; and only a work with a part of
     // several voices writes `%%score`: parentheses around the voices of a staff, and braces
     // around a part's staves.
-    internal static func voiceLayout(parts: [Part<BeatTime, Pitch>]) -> (clefs: [ABCClef?], score: String?) {
-        let layouts = parts.map(ExportLayout.init(part:))
+    internal static func voiceLayout(parts: [Part<BeatTime, Pitch>],
+                                     in work: Work) -> (clefs: [ABCClef?], score: String?) {
+        let layouts = parts.map { ExportLayout(part: $0, in: work) }
         var clefs: [ABCClef?] = []
         var groups: [String] = []
         var voiceIndex = 0

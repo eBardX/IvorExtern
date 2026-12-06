@@ -18,12 +18,12 @@ extension ExportLayoutTests {
         let part = Part(name: "Viola",
                         strands: [Strand(noteTable: quarterNotes([.c4]), extras: staffExtras(1, clef: "alto"))])
 
-        #expect(ExportLayout(part: part).clefs == ["alto"])
+        #expect(ExportLayout(part: part, in: testWork()).clefs == ["alto"])
     }
 
     @Test
     func init_emptyStrand_isOneVoiceOfNoNotes() {
-        let layout = ExportLayout(part: Part(name: "Rest", strands: [Strand()]))
+        let layout = ExportLayout(part: Part(name: "Rest", strands: [Strand()]), in: testWork())
 
         #expect(layout.staffCount == 1)
         #expect(layout.voices.count == 1)
@@ -39,7 +39,7 @@ extension ExportLayoutTests {
 
         noteTable.merge(with: lower)
 
-        let layout = ExportLayout(part: Part(name: "Flutes", noteTable: noteTable))
+        let layout = ExportLayout(part: Part(name: "Flutes", noteTable: noteTable), in: testWork())
 
         #expect(layout.voices.map { $0.noteTable.map(\.startPitch) } == [[.e5, .f5], [.c5, .d5]])
         #expect(layout.voices.map(\.isFirstOfStrand) == [true, false])
@@ -48,7 +48,7 @@ extension ExportLayoutTests {
 
     @Test
     func init_keyboardWithoutHints_aStaffPerStrand_clefsFromPitches() {
-        let layout = ExportLayout(part: unhintedPart(instrument: "Acoustic Grand Piano"))
+        let layout = ExportLayout(part: unhintedPart(instrument: "Acoustic Grand Piano"), in: testWork())
 
         #expect(layout.staffCount == 2)
         #expect(layout.clefs == ["treble", "bass"])
@@ -59,14 +59,14 @@ extension ExportLayoutTests {
 
     @Test
     func init_lowNotes_takeTheBassClef() {
-        let layout = ExportLayout(part: Part(name: "Cello", noteTable: quarterNotes([.c3, .e3])))
+        let layout = ExportLayout(part: Part(name: "Cello", noteTable: quarterNotes([.c3, .e3])), in: testWork())
 
         #expect(layout.clefs == ["bass"])
     }
 
     @Test
     func init_otherInstrumentWithoutHints_sharesOneStaff() {
-        let layout = ExportLayout(part: unhintedPart(instrument: "Flute"))
+        let layout = ExportLayout(part: unhintedPart(instrument: "Flute"), in: testWork())
 
         #expect(layout.staffCount == 1)
         #expect(layout.voices.map(\.staff) == [1, 1])
@@ -75,7 +75,7 @@ extension ExportLayoutTests {
 
     @Test
     func init_singleStrand_isOneStaffOfOneVoice() {
-        let layout = ExportLayout(part: Part(name: "Flute", noteTable: quarterNotes([.c5, .d5])))
+        let layout = ExportLayout(part: Part(name: "Flute", noteTable: quarterNotes([.c5, .d5])), in: testWork())
 
         #expect(layout.staffCount == 1)
         #expect(layout.clefs == ["treble"])
@@ -88,7 +88,7 @@ extension ExportLayoutTests {
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.c3]), extras: staffExtras(5)),
                                   Strand(noteTable: quarterNotes([.c5]), extras: staffExtras(2))])
-        let layout = ExportLayout(part: part)
+        let layout = ExportLayout(part: part, in: testWork())
 
         #expect(layout.staffCount == 2)
         #expect(layout.voices.map(\.strandIndex) == [1, 0])
@@ -102,7 +102,7 @@ extension ExportLayoutTests {
                                   Strand(name: "LH", noteTable: quarterNotes([.c3]), extras: staffExtras(2))],
                         pedals: [.sustain: beatSustainTable([(.zero, .down), (beat(1, 4), .up)])])
 
-        let voiceParts = ExportLayout(part: part).voiceParts(of: part)
+        let voiceParts = ExportLayout(part: part, in: testWork()).voiceParts(of: part)
 
         #expect(voiceParts.map(\.name) == ["Piano", "LH"])
         #expect(voiceParts.map { $0.mergedNoteTable.map(\.startPitch) } == [[.c5], [.c3]])
@@ -122,13 +122,13 @@ extension ExportLayoutTests {
                         strands: [Strand(noteTable: quarterNotes([.c5]), dynamicMap: ownDynamics, extras: staffExtras(1)),
                                   Strand(noteTable: quarterNotes([.c3]), extras: staffExtras(2))],
                         dynamicMap: partDynamics)
-        let voiceParts = ExportLayout(part: part).voiceParts(of: part)
+        let voiceParts = ExportLayout(part: part, in: testWork()).voiceParts(of: part)
 
         #expect(voiceParts.map { $0.dynamicMap.map(\.dynamic) } == [[.p], [.f]])
     }
 
     @Test
     func writesVoices_severalStaves() {
-        #expect(ExportLayout(part: unhintedPart(instrument: "Acoustic Grand Piano")).writesVoices)
+        #expect(ExportLayout(part: unhintedPart(instrument: "Acoustic Grand Piano"), in: testWork()).writesVoices)
     }
 }

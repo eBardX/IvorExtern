@@ -53,7 +53,10 @@ extension WorkMIDITests {
 
     @Test
     func hasMIDITimeCode_newWork() {
-        let work = Work(name: "New", content: .keyboardWall([Part(name: "Piano")], KeyTable()))
+        let work = Work(name: "New",
+                        content: .keyboardWall([Part(name: "Piano")], KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         #expect(!work.hasMIDITimeCode)
     }
@@ -63,7 +66,9 @@ extension WorkMIDITests {
         let work = Work(name: "Wall",
                         content: .keyboardWall([Part(name: "Piano")], KeyTable()),
                         extras: Extras(elements: [Extra(name: Extra.midiTimeCode.name,
-                                                        values: [.string("29.97"), .int(40)])]))
+                                                        values: [.string("29.97"), .int(40)])]),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         #expect(!work.hasMIDITimeCode)
     }

@@ -2,6 +2,7 @@
 
 import Foundation
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorTiming
 import IvorTuning
@@ -415,7 +416,7 @@ extension ABCImporterTests {
 
         let foundChannel = intValue(parts.first?.extras, .midiChannel)
 
-        #expect(parts.first?.instrumentTable[.zero] == Instrument("Violin"))
+        #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
         #expect(foundChannel == 2)
     }
 
@@ -435,13 +436,11 @@ extension ABCImporterTests {
         let work = try #require(ABC.Importer().read(from: wrapper, as: .abc).first)
         let parts = try #require(standardBeatParts(of: work))
 
-        var programs: [Int?] = []
-
-        for entry in parts.first?.instrumentTable ?? InstrumentTable() {
-            programs.append(intValue(entry.extras, .midiProgram))
+        let programs = (parts.first?.instrumentTable ?? InstrumentTable()).map {
+            instrument($0.instrumentID, in: work).profile.defaultProgram?.program
         }
 
-        #expect(parts.first?.instrumentTable[.zero] == Instrument("Violin"))
+        #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
         #expect(programs == [41])
     }
 
@@ -460,12 +459,12 @@ extension ABCImporterTests {
         let work = try #require(works.first)
         let parts = try #require(standardBeatParts(of: work))
 
-        #expect(parts.first?.instrumentTable[.zero] == Instrument("Violin"))
+        #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
     }
 
     @Test
     func read_midiProgramDirectivesAfterInlineVoiceFields_assignEachVoice() throws {
-        let parts = try #require(standardBeatParts(of: readABC("""
+        let work = try readABC("""
             X:1
             T:Tune
             L:1/4
@@ -474,9 +473,10 @@ extension ABCImporterTests {
             %%MIDI program 40
             [V:B] D
             %%MIDI program 41
-            """)))
+            """)
+        let parts = try #require(standardBeatParts(of: work))
 
-        #expect(parts.map { $0.instrumentTable.map { intValue($0.extras, .midiProgram) } } == [[41], [42]])
+        #expect(parts.map { $0.instrumentTable.map { instrument($0.instrumentID, in: work).profile.defaultProgram?.program } } == [[41], [42]])
     }
 
     @Test
@@ -499,7 +499,7 @@ extension ABCImporterTests {
         let work = try #require(ABC.Importer().read(from: wrapper, as: .abc).first)
         let parts = try #require(standardBeatParts(of: work))
 
-        #expect(parts.map { $0.instrumentTable[.zero] } == [Instrument("Flute"), Instrument("Bassoon")])
+        #expect(parts.map { work.instrument(in: $0, at: .zero).name } == ["Flute", "Bassoon"])
     }
 
     @Test
@@ -544,17 +544,11 @@ extension ABCImporterTests {
         let rueckpos = try namedStandardPart(work, "Rueckpos")
         let organo = try namedStandardPart(work, "Organo")
 
-        #expect(rueckpos.instrumentTable[.zero] == Instrument("Choir Aahs"))
-        #expect(organo.instrumentTable[.zero] == Instrument("Piccolo"))
+        #expect(work.instrument(in: rueckpos, at: .zero).name == "Choir Aahs")
+        #expect(work.instrument(in: organo, at: .zero).name == "Piccolo")
 
-        var banks: [Int?] = []
-
-        for entry in rueckpos.instrumentTable {
-            banks.append(intValue(entry.extras, .midiBank))
-        }
-
-        for entry in organo.instrumentTable {
-            banks.append(intValue(entry.extras, .midiBank))
+        let banks = (rueckpos.instrumentTable.map(\.instrumentID) + organo.instrumentTable.map(\.instrumentID)).map {
+            instrument($0, in: work).profile.defaultProgram?.bank
         }
 
         #expect(banks == [1, nil])
@@ -582,8 +576,8 @@ extension ABCImporterTests {
         let tuba = try namedStandardPart(work, "Tb")
         let cello = try namedStandardPart(work, "Vc")
 
-        #expect(tuba.instrumentTable[.zero] == Instrument("Tuba"))
-        #expect(cello.instrumentTable[.zero] == Instrument("Cello"))
+        #expect(work.instrument(in: tuba, at: .zero).name == "Tuba")
+        #expect(work.instrument(in: cello, at: .zero).name == "Cello")
 
         #expect(intValue(tuba.extras, .midiChannel) == 2)
     }

@@ -16,8 +16,9 @@ extension Guido.Exporter {
     // numbered through the work; a part of several staves puts a
     // `curlyBrace` accolade around them in its first voice; and only a part
     // of several voices, or a strand with a clef hint, writes a clef.
-    internal static func layoutTags(parts: [Part<BeatTime, Pitch>]) -> [[GMNTag]] {
-        let layouts = parts.map(ExportLayout.init(part:))
+    internal static func layoutTags(parts: [Part<BeatTime, Pitch>],
+                                    in work: Work) -> [[GMNTag]] {
+        let layouts = parts.map { ExportLayout(part: $0, in: work) }
         let placesStaves = layouts.contains { $0.voices.count > 1 }
         var tags: [[GMNTag]] = []
         var firstStaff = 1

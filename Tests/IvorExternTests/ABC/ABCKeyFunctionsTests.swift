@@ -229,7 +229,9 @@ extension ABCKeyFunctionsTests {
 
         let table = try keyTable([(0, key(1, .major)), (frac(1, 4), key(-1, .major))])
         let work = Work(name: "Keyed",
-                        content: .standardBeat([Part(name: "Piano", noteTable: noteTable)], TempoMap(), MeterTable(), table))
+                        content: .standardBeat([Part(name: "Piano", noteTable: noteTable)], TempoMap(), MeterTable(), table),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
                                       importer: ABC.Importer(),

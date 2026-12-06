@@ -72,7 +72,7 @@ internal func hasSameEntries<T>(_ lhs: DynamicMap<T>,
 internal func hasSameEntries<T>(_ lhs: InstrumentTable<T>,
                                 _ rhs: InstrumentTable<T>) -> Bool {
     lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { lhsEntry, rhsEntry in
-        lhsEntry.time == rhsEntry.time && lhsEntry.instrument == rhsEntry.instrument && lhsEntry.extras == rhsEntry.extras
+        lhsEntry.time == rhsEntry.time && lhsEntry.instrumentID == rhsEntry.instrumentID && lhsEntry.extras == rhsEntry.extras
     }
 }
 

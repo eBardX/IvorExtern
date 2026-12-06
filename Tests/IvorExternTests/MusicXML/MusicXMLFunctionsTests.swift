@@ -70,18 +70,18 @@ extension MusicXMLFunctionsTests {
     }
 
     @Test
-    func convertToInstrument_midiProgramFallback_looksUpGeneralMIDIName() throws {
+    func convertToInstrumentName_midiProgramFallback_looksUpGeneralMIDIName() throws {
         let program = try #require(MXLMidi128(uintValue: 41))
         let midiInstrument = MXLMidiInstrument(id: "P1-I1", midiProgram: program)
         let scorePart = MXLScorePart(id: "P1",
                                      name: MXLPartName(value: "Strings", text: .init()),
                                      group2: [MXLScorePart.Group2(midiInstrument: midiInstrument)])
 
-        #expect(convertToInstrument(scorePart) == Instrument("Violin"))
+        #expect(convertToInstrumentName(scorePart) == "Violin")
     }
 
     @Test
-    func convertToInstrument_midiUnpitchedAndProgramBothPresent_unpitchedTakesPriority() throws {
+    func convertToInstrumentName_midiUnpitchedAndProgramBothPresent_unpitchedTakesPriority() throws {
         let program = try #require(MXLMidi128(uintValue: 1))
         let unpitched = try #require(MXLMidi128(uintValue: 39))
         let midiInstrument = MXLMidiInstrument(id: "P1-I1", midiProgram: program, midiUnpitched: unpitched)
@@ -89,35 +89,35 @@ extension MusicXMLFunctionsTests {
                                      name: MXLPartName(value: "Drums", text: .init()),
                                      group2: [MXLScorePart.Group2(midiInstrument: midiInstrument)])
 
-        #expect(convertToInstrument(scorePart) == Instrument("Acoustic Snare"))
+        #expect(convertToInstrumentName(scorePart) == "Acoustic Snare")
     }
 
     @Test
-    func convertToInstrument_midiUnpitchedFallback_looksUpGeneralMIDIPercussionName() throws {
+    func convertToInstrumentName_midiUnpitchedFallback_looksUpGeneralMIDIPercussionName() throws {
         let unpitched = try #require(MXLMidi128(uintValue: 39))
         let midiInstrument = MXLMidiInstrument(id: "P1-I1", midiUnpitched: unpitched)
         let scorePart = MXLScorePart(id: "P1",
                                      name: MXLPartName(value: "Drums", text: .init()),
                                      group2: [MXLScorePart.Group2(midiInstrument: midiInstrument)])
 
-        #expect(convertToInstrument(scorePart) == Instrument("Acoustic Snare"))
+        #expect(convertToInstrumentName(scorePart) == "Acoustic Snare")
     }
 
     @Test
-    func convertToInstrument_neitherNameNorProgram_returnsNil() {
+    func convertToInstrumentName_neitherNameNorProgram_returnsNil() {
         let scorePart = MXLScorePart(id: "P1", name: MXLPartName(value: "Strings", text: .init()))
 
-        #expect(convertToInstrument(scorePart) == nil)
+        #expect(convertToInstrumentName(scorePart) == nil)
     }
 
     @Test
-    func convertToInstrument_scoreInstrumentName_returnsInstrument() {
+    func convertToInstrumentName_scoreInstrumentName_returnsIt() {
         let scoreInstrument = MXLScoreInstrument(id: "P1-I1", name: "Violin")
         let scorePart = MXLScorePart(id: "P1",
                                      name: MXLPartName(value: "Strings", text: .init()),
                                      instrument: [scoreInstrument])
 
-        #expect(convertToInstrument(scorePart) == Instrument("Violin"))
+        #expect(convertToInstrumentName(scorePart) == "Violin")
     }
 
     @Test

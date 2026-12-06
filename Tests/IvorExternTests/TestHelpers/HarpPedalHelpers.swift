@@ -2,6 +2,7 @@
 
 import Foundation
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorMXL
 import IvorTiming
@@ -73,7 +74,9 @@ internal func harpWork(_ harpPedals: HarpPedalTable<BeatTime>,
                 content: .standardBeat([Part(name: "Harp", strands: strands, harpPedals: harpPedals)],
                                        TempoMap(),
                                        meterTable,
-                                       keyTable))
+                                       keyTable),
+                instruments: testInstruments(),
+                defaultInstrumentID: vanillaID)
 }
 
 // The harp `<direction>`s an exported score writes.

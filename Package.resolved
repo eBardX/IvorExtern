@@ -1,5 +1,5 @@
 {
-  "originHash" : "d5756feffe11abca8b1b982787e90b0d1f80e60cba70627d6b8575663cb14b29",
+  "originHash" : "aa77da25348793638c4904551894742aae454bd595ef1f45d15e2f19d8f6466d",
   "pins" : [
     {
       "identity" : "bigint",
@@ -47,6 +47,15 @@
       }
     },
     {
+      "identity" : "ivorinstrument",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/eBardX/IvorInstrument.git",
+      "state" : {
+        "revision" : "81ef4ebab196c8606ae77ff124568cfbd5eb416e",
+        "version" : "0.1.0"
+      }
+    },
+    {
       "identity" : "ivormidi",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorMIDI.git",
@@ -60,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorModel.git",
       "state" : {
-        "revision" : "dd34580d9cb51d38b7866eac08621551cd0624e1",
-        "version" : "0.73.0"
+        "revision" : "2062db7150ef144b7360c96a5f2e0545dfde6a8c",
+        "version" : "0.74.0"
       }
     },
     {
@@ -96,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorTiming.git",
       "state" : {
-        "revision" : "903f83130ea1962dae03a25a556714a5208081d3",
-        "version" : "0.19.0"
+        "revision" : "9a236d4932dbdecba026a36cdae40e6ced7defff",
+        "version" : "0.20.0"
       }
     },
     {

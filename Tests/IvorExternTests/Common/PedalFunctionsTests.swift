@@ -94,7 +94,9 @@ extension PedalFunctionsTests {
 
         try keyTable.insert(time: .zero, key: key(2))
 
-        let work = try simplifyingPedals(of: Work(content: .keyboardWall(parts, keyTable)), .snap)
+        let work = try simplifyingPedals(of: Work(content: .keyboardWall(parts, keyTable),
+                                                  instruments: testInstruments(),
+                                                  defaultInstrumentID: vanillaID), .snap)
         let simplified = try #require(keyboardWallParts(of: work))
 
         #expect(simplified.map { $0.pedals[.sustain]?.map(\.level) } == [[.down, .up], [.down, .up]])

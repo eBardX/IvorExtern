@@ -1,6 +1,7 @@
 // © 2025–2026 John Gary Pusey (see LICENSE.md)
 
 internal import Foundation
+internal import IvorInstrument
 internal import IvorModel
 
 private import IvorDKM
@@ -51,7 +52,8 @@ extension JohnnySonic.Exporter {
     // MARK: Private Type Methods
 
     private static func _convert(part: Part<BeatTime, Frequency>,
-                                 index: Int) throws(JohnnySonic.Error) -> [DKMCommand] {
+                                 index: Int,
+                                 work: Work) throws(JohnnySonic.Error) -> [DKMCommand] {
         var comment = "Part #\(index)"
 
         if !part.name.isEmpty {
@@ -71,7 +73,7 @@ extension JohnnySonic.Exporter {
             let location   = convertToJohnnySonicLocation(part.panMap[note.attack])
             let startPitch = convertToJohnnySonicPitch(note.startPitch)
             let endPitch   = convertToJohnnySonicPitch(note.endPitch)
-            let instrument = part.instrumentTable(for: strand)[note.attack].stringValue
+            let instrument = work.instrument(in: part, strand: strand, at: note.attack).name
 
             if duration > 0 {
                 commands.append(.pitchesNote(DKMPitchesNote(startBeat: startBeat,
@@ -88,7 +90,8 @@ extension JohnnySonic.Exporter {
     }
 
     private static func _convert(part: Part<BeatTime, NoteNumber>,
-                                 index: Int) throws(JohnnySonic.Error) -> [DKMCommand] {
+                                 index: Int,
+                                 work: Work) throws(JohnnySonic.Error) -> [DKMCommand] {
         var comment = "Part #\(index)"
 
         if !part.name.isEmpty {
@@ -108,7 +111,7 @@ extension JohnnySonic.Exporter {
             let location   = convertToJohnnySonicLocation(part.panMap[note.attack])
             let startPitch = convertToJohnnySonicPitch(note.startPitch)
             let endPitch   = convertToJohnnySonicPitch(note.endPitch)
-            let instrument = part.instrumentTable(for: strand)[note.attack].stringValue
+            let instrument = work.instrument(in: part, strand: strand, at: note.attack).name
 
             if duration > 0 {
                 commands.append(.pitchesNote(DKMPitchesNote(startBeat: startBeat,
@@ -124,23 +127,27 @@ extension JohnnySonic.Exporter {
         return commands
     }
 
-    private static func _convert(parts: [Part<BeatTime, Frequency>]) throws(JohnnySonic.Error) -> [DKMCommand] {
+    private static func _convert(parts: [Part<BeatTime, Frequency>],
+                                 work: Work) throws(JohnnySonic.Error) -> [DKMCommand] {
         var commands: [DKMCommand] = []
 
         for (idx, part) in parts.enumerated() {
             commands += try _convert(part: part,
-                                     index: idx + 1)
+                                     index: idx + 1,
+                                     work: work)
         }
 
         return commands
     }
 
-    private static func _convert(parts: [Part<BeatTime, NoteNumber>]) throws(JohnnySonic.Error) -> [DKMCommand] {
+    private static func _convert(parts: [Part<BeatTime, NoteNumber>],
+                                 work: Work) throws(JohnnySonic.Error) -> [DKMCommand] {
         var commands: [DKMCommand] = []
 
         for (idx, part) in parts.enumerated() {
             commands += try _convert(part: part,
-                                     index: idx + 1)
+                                     index: idx + 1,
+                                     work: work)
         }
 
         return commands
@@ -223,10 +230,12 @@ extension JohnnySonic.Exporter {
 
         switch work.content.cases {
         case let .absoluteBeat(parts, _, _, _):
-            commands += try _convert(parts: parts)
+            commands += try _convert(parts: parts,
+                                     work: work)
 
         case let .keyboardBeat(parts, _, _, _):
-            commands += try _convert(parts: parts)
+            commands += try _convert(parts: parts,
+                                     work: work)
 
         case .standardBeat:
             throw JohnnySonic.Error.unsupportedPitchNotation(work.pitchNotation)

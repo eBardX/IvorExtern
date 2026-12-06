@@ -28,7 +28,7 @@ extension MIDIExporterChannelsTests {
     func channelUsers_strandOnItsOwnChannel_namesPartAndStrand() {
         var violin = InstrumentTable<BeatTime>()
 
-        violin.insert(time: .zero, instrument: Instrument("Violin"))
+        violin.insert(time: .zero, instrumentID: instrumentID("Violin"))
 
         let part = Part(name: "Duo",
                         strands: [Strand(name: "RH", noteTable: keyboardQuarter(72)),
@@ -45,11 +45,14 @@ extension MIDIExporterChannelsTests {
         var violin = InstrumentTable<BeatTime>()
 
         lower.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(48))
-        violin.insert(time: .zero, instrument: Instrument("Violin"))
+        violin.insert(time: .zero, instrumentID: instrumentID("Violin"))
 
         let parts = (1...15).map { Part(name: "P\($0)", noteTable: NoteTable<BeatTime, NoteNumber>()) }
             + [Part(name: "Piano", strands: [Strand(name: "RH"), Strand(name: "LH", noteTable: lower, instrumentTable: violin)])]
-        let work = Work(name: "TooMany", content: .keyboardBeat(parts, TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "TooMany",
+                        content: .keyboardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         do {
             _ = try MIDI.Exporter().convert(work)

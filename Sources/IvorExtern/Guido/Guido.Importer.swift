@@ -72,6 +72,7 @@ extension Guido.Importer {
             }
         }
 
+        let instruments = InstrumentCollector()
         // The walk's own `instrumentName` sees through `$variable` splicing;
         // `determinePartName` is kept as the fallback for an `\instrument`
         // tag nested inside a chord segment, which the walk never visits.
@@ -80,7 +81,8 @@ extension Guido.Importer {
                  noteTable: context.noteTable,
                  dynamicMap: _makeDynamicMap(context.dynamicEvents),
                  instrumentTable: _makeInstrumentTable(context.instrumentEvents,
-                                                       firstAttack: context.noteTable.timeRange?.lowerBound),
+                                                       firstAttack: context.noteTable.timeRange?.lowerBound,
+                                                       instruments: instruments),
                  pedals: [.sustain: context.sustainTable],
                  markTable: context.markTable)
         }
@@ -110,7 +112,9 @@ extension Guido.Importer {
                                            _makeTempoMap(contexts.flatMap(\.tempoEvents)),
                                            _makeMeterTable(contexts.first),
                                            _makeKeyTable(contexts.first)),
-                    info: determineWorkInfo(validated))
+                    info: determineWorkInfo(validated),
+                    instruments: instruments.instruments,
+                    defaultInstrumentID: instruments.defaultInstrumentID)
     }
 
     // The parts, each as its staves, each as the indices of the voices whose
@@ -210,34 +214,30 @@ extension Guido.Importer {
     // is needed: `InstrumentTable`'s own subscript already reads as a step
     // function — the entry in effect at or before a queried time, with no
     // interpolation — so one plain insert per `\instrument` tag is enough.
-    // The tag's name is the instrument's display name as well as its
-    // playback designation, so it's also kept as an `instrumentName` extra.
+    // Each tag's entry refers to the definition `instruments` collects for
+    // its name (see `convertToInstrumentName(_:)`) and `MIDI` program, which
+    // is 0–127 in the tag and 1–128 on a definition. A tag with neither
+    // gives an entry that returns to the work's default.
     //
-    // Before its first entry, an `InstrumentTable` gives its default
+    // Before its first entry, an `InstrumentTable` gives the work's default
     // instrument. Notes before the first tag genuinely have no instrument,
     // so they keep the default. But a first tag that no note precedes (one
     // after a leading rest, say) is moved to zero, so that the default
     // doesn't sound, or show up among the part's instruments, for a rest.
-    private static func _makeInstrumentTable(_ events: [(beatTime: BeatTime, instrument: Instrument, tag: GMNInstrument)],
-                                             firstAttack: BeatTime?) -> InstrumentTable<BeatTime> {
+    private static func _makeInstrumentTable(_ events: [(beatTime: BeatTime, tag: GMNInstrument)],
+                                             firstAttack: BeatTime?,
+                                             instruments: InstrumentCollector) -> InstrumentTable<BeatTime> {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         for (idx, event) in events.sorted(by: { $0.beatTime < $1.beatTime }).enumerated() {
-            var elements: [Extra] = []
-
-            if let midi = event.tag.midi {
-                elements.append(Extra(name: Extra.midiProgram.name, values: [.int(midi + 1)]))
+            let instrumentID = convertToInstrumentName(event.tag).flatMap {
+                instruments.instrumentID(name: $0,
+                                         program: event.tag.midi.map { $0 + 1 })
             }
-
-            if let name = event.tag.instrumentName.normalizingWhitespace().nilIfEmpty {
-                elements.append(Extra(name: Extra.instrumentName.name, values: [.string(name)]))
-            }
-
             let isUnpreceded = idx == 0 && firstAttack.map { $0 >= event.beatTime } ?? true
 
             instrumentTable.insert(time: isUnpreceded ? .zero : event.beatTime,
-                                   instrument: event.instrument,
-                                   extras: elements.isEmpty ? nil : Extras(elements: elements))
+                                   instrumentID: instrumentID)
         }
 
         return instrumentTable

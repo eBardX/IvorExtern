@@ -47,10 +47,4 @@ extension PatchGeneralMIDITests {
         #expect(name != nil)
         #expect(name != "Church Organ")
     }
-
-    @Test
-    func instrumentGeneralMIDIInstrument_matchesByName() throws {
-        #expect(try #require(Instrument(stringValue: "Church Organ")).generalMIDIInstrument != nil)
-        #expect(try #require(Instrument(stringValue: "Theremin Ensemble")).generalMIDIInstrument == nil)
-    }
 }

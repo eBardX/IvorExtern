@@ -35,7 +35,9 @@ extension JohnnySonicFormatterTests {
     @Test
     func format_roundTrip_preservesCommandCount() throws {
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()))
+                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let score = try JohnnySonic.Exporter().convert(work)
         let data = try JohnnySonic.Formatter().format(score)
 

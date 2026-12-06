@@ -82,7 +82,7 @@ extension Guido.Importer {
         internal var currentBeatTime: BeatTime = .zero
         internal var dynamicEvents: [DynamicEvent] = []
         internal var heldTies = HeldTies()
-        internal var instrumentEvents: [(beatTime: BeatTime, instrument: Instrument, tag: GMNInstrument)] = []
+        internal var instrumentEvents: [(beatTime: BeatTime, tag: GMNInstrument)] = []
         internal var instrumentName: String?
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastDuration: Guido.Duration = Self.defaultDuration

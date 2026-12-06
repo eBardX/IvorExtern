@@ -84,6 +84,7 @@ extension JohnnySonic.Importer {
         // follow — parking material after it is a common DKM convention.
         let activeCommands = _commands(precedingEndIn: validated.commands)
         let tempoMap = _makeTempoMap(activeCommands)
+        let instruments = InstrumentCollector()
 
         var hasPitchesNotes = false
         var hasAbsolutePitch = false
@@ -105,37 +106,47 @@ extension JohnnySonic.Importer {
                                                   tempoMap,
                                                   MeterTable(),
                                                   KeyTable()),
-                           info: info) }
+                           info: info,
+                           instruments: instruments.instruments,
+                           defaultInstrumentID: instruments.defaultInstrumentID) }
 
         if hasAbsolutePitch {
             let tuning = Tuning(activeCommands)
-            let parts = _convertAbsolute(activeCommands, tuning: tuning)
+            let parts = _convertAbsolute(activeCommands, tuning: tuning, instruments: instruments)
 
             return Work(name: workName,
                         content: .absoluteBeat(parts,
                                                tempoMap,
                                                MeterTable(),
                                                KeyTable()),
-                        info: info)
+                        info: info,
+                        instruments: instruments.instruments,
+                        defaultInstrumentID: instruments.defaultInstrumentID)
         } else {
-            let parts = try _convertKeyboard(activeCommands)
+            let parts = try _convertKeyboard(activeCommands, instruments: instruments)
 
             return Work(name: workName,
                         content: .keyboardBeat(parts,
                                                tempoMap,
                                                MeterTable(),
                                                KeyTable()),
-                        info: info)
+                        info: info,
+                        instruments: instruments.instruments,
+                        defaultInstrumentID: instruments.defaultInstrumentID)
         }
     }
 
-    private static func _convertAbsolute(_ commands: [JohnnySonic.Command], tuning: Tuning) -> [Part<BeatTime, Frequency>] {
+    private static func _convertAbsolute(_ commands: [JohnnySonic.Command],
+                                         tuning: Tuning,
+                                         instruments: InstrumentCollector) -> [Part<BeatTime, Frequency>] {
         let (instrumentOrder, notesByInstrument) = _pitchesNotes(byInstrumentIn: commands)
 
-        return instrumentOrder.map { _convertAbsolute(notesByInstrument[$0] ?? [], tuning: tuning) }
+        return instrumentOrder.map { _convertAbsolute(notesByInstrument[$0] ?? [], tuning: tuning, instruments: instruments) }
     }
 
-    private static func _convertAbsolute(_ notes: [DKMPitchesNote], tuning: Tuning) -> Part<BeatTime, Frequency> {
+    private static func _convertAbsolute(_ notes: [DKMPitchesNote],
+                                         tuning: Tuning,
+                                         instruments: InstrumentCollector) -> Part<BeatTime, Frequency> {
         var noteTable = NoteTable<BeatTime, Frequency>()
         var dynamicMap = DynamicMap<BeatTime>()
         var panMap = PanMap<BeatTime>()
@@ -182,22 +193,26 @@ extension JohnnySonic.Importer {
         return Part(name: normalizeName(notes.first?.instrument ?? ""),
                     noteTable: noteTable,
                     dynamicMap: dynamicMap,
-                    instrumentTable: _makeInstrumentTable(notes),
+                    instrumentTable: _makeInstrumentTable(notes,
+                                                          instruments: instruments),
                     panMap: panMap)
     }
 
-    private static func _convertKeyboard(_ commands: [JohnnySonic.Command]) throws(JohnnySonic.Error) -> [Part<BeatTime, NoteNumber>] {
+    private static func _convertKeyboard(_ commands: [JohnnySonic.Command],
+                                         instruments: InstrumentCollector) throws(JohnnySonic.Error) -> [Part<BeatTime, NoteNumber>] {
         let (instrumentOrder, notesByInstrument) = _pitchesNotes(byInstrumentIn: commands)
         var parts: [Part<BeatTime, NoteNumber>] = []
 
         for instrument in instrumentOrder {
-            try parts.append(_convertKeyboard(notesByInstrument[instrument] ?? []))
+            try parts.append(_convertKeyboard(notesByInstrument[instrument] ?? [],
+                                              instruments: instruments))
         }
 
         return parts
     }
 
-    private static func _convertKeyboard(_ notes: [DKMPitchesNote]) throws(JohnnySonic.Error) -> Part<BeatTime, NoteNumber> {
+    private static func _convertKeyboard(_ notes: [DKMPitchesNote],
+                                         instruments: InstrumentCollector) throws(JohnnySonic.Error) -> Part<BeatTime, NoteNumber> {
         var noteTable = NoteTable<BeatTime, NoteNumber>()
         var dynamicMap = DynamicMap<BeatTime>()
         var panMap = PanMap<BeatTime>()
@@ -244,7 +259,8 @@ extension JohnnySonic.Importer {
         return Part(name: normalizeName(notes.first?.instrument ?? ""),
                     noteTable: noteTable,
                     dynamicMap: dynamicMap,
-                    instrumentTable: _makeInstrumentTable(notes),
+                    instrumentTable: _makeInstrumentTable(notes,
+                                                          instruments: instruments),
                     panMap: panMap)
     }
 
@@ -256,19 +272,23 @@ extension JohnnySonic.Importer {
     // property of the grouping, not of the format, and this stays correct
     // independent of it.
     //
-    // Before its first entry, an `InstrumentTable` gives its default
+    // Each name becomes a definition with no program, collected in
+    // `instruments`; an empty one names none, and is skipped.
+    //
+    // Before its first entry, an `InstrumentTable` gives the work's default
     // instrument. Nothing sounds before the first note, so its instrument
     // starts at zero instead, and the default doesn't sound, or show up
     // among the part's instruments, for a leading rest.
-    private static func _makeInstrumentTable(_ notes: [DKMPitchesNote]) -> InstrumentTable<BeatTime> {
+    private static func _makeInstrumentTable(_ notes: [DKMPitchesNote],
+                                             instruments: InstrumentCollector) -> InstrumentTable<BeatTime> {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         for note in notes {
-            guard let instrument = convertToInstrument(note.instrument)
+            guard let instrumentID = instruments.instrumentID(name: note.instrument)
             else { continue }
 
             instrumentTable.insert(time: instrumentTable.isEmpty ? .zero : convertToBeatTime(note.startBeat),
-                                   instrument: instrument)
+                                   instrumentID: instrumentID)
         }
 
         return instrumentTable

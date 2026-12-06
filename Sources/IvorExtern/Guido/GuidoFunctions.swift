@@ -343,16 +343,13 @@ internal func convertToGuidoTempo(_ tempo: Tempo, text: String? = nil) -> GMNTem
 // `GMNInstrument`'s doc comment) makes impossible in a well-formed score, but
 // this still degrades gracefully rather than assuming it. `MIDI` is the raw
 // 0–127 program-change value, so a value outside that range has no GM name
-// and also degrades to `.vanilla`; the importer keeps it, unchanged, in the
-// `midiProgram` extra.
-internal func convertToInstrument(_ instrument: GMNInstrument) -> Instrument {
-    guard instrument.instrumentName.isEmpty
-    else { return Instrument(stringValue: instrument.instrumentName) ?? .vanilla }
+// and also gives `nil`, as does a tag with neither.
+internal func convertToInstrumentName(_ instrument: GMNInstrument) -> String? {
+    if let name = instrument.instrumentName.normalizingWhitespace().nilIfEmpty {
+        return name
+    }
 
-    guard let program = instrument.midi.flatMap({ UInt(exactly: $0) }).flatMap({ MIDIProgram(uintValue: $0 + 1) })
-    else { return .vanilla }
-
-    return Instrument(stringValue: GM1Instrument(program: program).name) ?? .vanilla
+    return instrument.midi.flatMap { UInt(exactly: $0) }.flatMap { MIDIProgram(uintValue: $0 + 1) }.map(generalMIDIName)
 }
 
 // A `\meter` tag's meter: `C` is 4/4 and `C/` is 2/2 (each with a

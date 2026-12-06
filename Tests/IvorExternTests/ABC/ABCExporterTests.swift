@@ -3,6 +3,7 @@
 import Foundation
 import IvorABC
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorTiming
 import IvorTuning
@@ -211,9 +212,7 @@ extension ABCExporterTests {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         try instrumentTable.insert(time: BeatTime(0),
-                                   instrument: #require(Instrument(stringValue: "Church Organ")),
-                                   extras: Extras(elements: [Extra(name: Extra.midiProgram.name, values: [.int(20)]),
-                                                             Extra(name: Extra.midiBank.name, values: [.int(8)])]))
+                                   instrumentID: instrumentID("Church Organ", program: 20, bank: 8))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -236,7 +235,7 @@ extension ABCExporterTests {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         try instrumentTable.insert(time: BeatTime(0),
-                                   instrument: #require(Instrument(stringValue: "Acoustic Grand Piano")))
+                                   instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable, extras: channelExtras(5))
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -258,7 +257,7 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: "Acoustic Grand Piano")))
+        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -281,7 +280,7 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: "Violin")))
+        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Violin"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -303,7 +302,7 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: "Kazoo Ensemble")))
+        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -321,7 +320,7 @@ extension ABCExporterTests {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         try instrumentTable.insert(time: BeatTime(0),
-                                   instrument: #require(Instrument(stringValue: "Kazoo Ensemble")))
+                                   instrumentID: instrumentID("Kazoo Ensemble"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable, extras: channelExtras(3))
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -502,7 +501,10 @@ extension ABCExporterTests {
 
         tempoMap.insert(beatTime: BeatTime(0), tempo: Tempo(144))
 
-        let work = Work(name: "Test", content: .standardBeat([], tempoMap, MeterTable(), KeyTable()))
+        let work = Work(name: "Test",
+                        content: .standardBeat([], tempoMap, MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let tune = try ABC.Exporter().convert(work)
         let tempo = try #require(tune.header.compactMap { entry -> ABCTempo? in
             guard case let .field(.tempo(tempo)) = entry
@@ -554,7 +556,10 @@ extension ABCExporterTests {
 
     @Test
     func convert_wallTimeContent_throwsUnsupportedTimeBasis() {
-        let work = Work(name: "Test", content: .standardWall([], KeyTable()))
+        let work = Work(name: "Test",
+                        content: .standardWall([], KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         #expect(throws: ABC.Error.self) {
             try ABC.Exporter().convert(work)
@@ -563,7 +568,10 @@ extension ABCExporterTests {
 
     @Test
     func convert_wrongPitchNotation_throwsUnsupportedPitchNotation() {
-        let work = Work(name: "Test", content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Test",
+                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         #expect(throws: ABC.Error.self) {
             try ABC.Exporter().convert(work)
@@ -585,7 +593,10 @@ extension ABCExporterTests {
                      extras: Extras(elements: [Extra(name: Extra.slurEnd.name, values: [])]))
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Articulation", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Articulation",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -614,7 +625,10 @@ extension ABCExporterTests {
         table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Chord", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Chord",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -652,7 +666,9 @@ extension ABCExporterTests {
                                          noteTable: NoteTable())
         let work = Work(name: "Aubade",
                         content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
-                        info: sampleABCInfo())
+                        info: sampleABCInfo(),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
                                       importer: ABC.Importer(),
@@ -682,10 +698,13 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: "Acoustic Grand Piano")))
+        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
-        let work = Work(name: "Instrument", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Instrument",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -693,13 +712,7 @@ extension ABCExporterTests {
                                       fileFormat: .abc)
         let recoveredPart = try namedStandardPart(recovered, "Piano")
 
-        var instruments: [Instrument] = []
-
-        for entry in recoveredPart.instrumentTable {
-            instruments.append(entry.instrument)
-        }
-
-        #expect(instruments.first?.stringValue == "Acoustic Grand Piano")
+        #expect(instrumentNames(recoveredPart.instrumentTable, in: recovered).first == "Acoustic Grand Piano")
     }
 
     // ABC can't write a denominator that isn't a power of two: 6/12 is
@@ -768,20 +781,19 @@ extension ABCExporterTests {
         var organMap = InstrumentTable<BeatTime>()
 
         try organMap.insert(time: BeatTime(0),
-                            instrument: #require(Instrument(stringValue: "Church Organ")),
-                            extras: Extras(elements: [Extra(name: Extra.midiProgram.name, values: [.int(20)]),
-                                                      Extra(name: Extra.midiBank.name, values: [.int(8)])]))
+                            instrumentID: instrumentID("Church Organ", program: 20, bank: 8))
 
         var fluteMap = InstrumentTable<BeatTime>()
 
         try fluteMap.insert(time: BeatTime(0),
-                            instrument: #require(Instrument(stringValue: "Flute")),
-                            extras: Extras(elements: [Extra(name: Extra.midiProgram.name, values: [.int(74)]),
-                                                      Extra(name: Extra.midiBank.name, values: [.int(0)])]))
+                            instrumentID: instrumentID("Flute", program: 74, bank: 0))
 
         let parts = [Part(name: "Organ", noteTable: table, instrumentTable: organMap),
                      Part(name: "Flute", noteTable: table, instrumentTable: fluteMap)]
-        let work = Work(name: "Banks", content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Banks",
+                        content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -792,7 +804,9 @@ extension ABCExporterTests {
 
         for name in ["Organ", "Flute"] {
             for entry in try namedStandardPart(recovered, name).instrumentTable {
-                found.append((entry.instrument.stringValue, intValue(entry.extras, .midiBank)))
+                let definition = instrument(entry.instrumentID, in: recovered)
+
+                found.append((definition.name, definition.profile.defaultProgram?.bank))
             }
         }
 
@@ -811,19 +825,22 @@ extension ABCExporterTests {
         for name in ["Flute", "Bassoon"] {
             var instrumentTable = InstrumentTable<BeatTime>()
 
-            try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: name)))
+            instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID(name))
             parts.append(Part(name: name, noteTable: table, instrumentTable: instrumentTable))
         }
 
-        let work = Work(name: "Duet", content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Duet",
+                        content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
                                       importer: ABC.Importer(),
                                       fileFormat: .abc)
 
-        #expect(try namedStandardPart(recovered, "Flute").instrumentTable[.zero] == Instrument("Flute"))
-        #expect(try namedStandardPart(recovered, "Bassoon").instrumentTable[.zero] == Instrument("Bassoon"))
+        #expect(try recovered.instrument(in: namedStandardPart(recovered, "Flute"), at: .zero).name == "Flute")
+        #expect(try recovered.instrument(in: namedStandardPart(recovered, "Bassoon"), at: .zero).name == "Bassoon")
     }
 
     @Test
@@ -837,7 +854,10 @@ extension ABCExporterTests {
         table2.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "G3")
 
         let parts = [Part(name: "Lead", noteTable: table1), Part(name: "Bass", noteTable: table2)]
-        let work = Work(name: "MultiPart", content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "MultiPart",
+                        content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -855,7 +875,10 @@ extension ABCExporterTests {
         table.insert(attack: BeatTime(3), duration: BeatDuration(2), pitch: "C4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Tie", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Tie",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -878,7 +901,10 @@ extension ABCExporterTests {
         table.insert(attack: BeatTime(3), duration: BeatDuration(1), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Notes", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Notes",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -971,7 +997,10 @@ extension ABCExporterTests {
         table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
 
         let part = Part(name: "", noteTable: table)
-        let work = Work(name: "Untitled", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Untitled",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -993,7 +1022,10 @@ extension ABCExporterTests {
         table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Tempo", content: .standardBeat([part], tempoMap, MeterTable(), KeyTable()))
+        let work = Work(name: "Tempo",
+                        content: .standardBeat([part], tempoMap, MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -1017,7 +1049,10 @@ extension ABCExporterTests {
         table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "TempoText", content: .standardBeat([part], tempoMap, MeterTable(), KeyTable()))
+        let work = Work(name: "TempoText",
+                        content: .standardBeat([part], tempoMap, MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -1047,7 +1082,10 @@ extension ABCExporterTests {
                      pitch: "E4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Triplet", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Triplet",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let recovered = try roundTrip(work,
                                       exporter: ABC.Exporter(),
@@ -1127,7 +1165,10 @@ extension ABCExporterTests {
 
         tempoMap.insert(beatTime: .zero, tempo: tempo("5/8=40"))
 
-        let abc = try writeABC(Work(name: "Tune", content: .standardBeat([emptyPart("")], tempoMap, MeterTable(), KeyTable())))
+        let abc = try writeABC(Work(name: "Tune",
+                                    content: .standardBeat([emptyPart("")], tempoMap, MeterTable(), KeyTable()),
+                                    instruments: testInstruments(),
+                                    defaultInstrumentID: vanillaID))
 
         #expect(abc.contains("Q:1/4 3/8=40"))
     }
@@ -1154,7 +1195,9 @@ extension ABCExporterTests {
 
         let text = try writeABC(Work(name: "Sketch",
                                      content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
-                                     info: info))
+                                     info: info,
+                                     instruments: testInstruments(),
+                                     defaultInstrumentID: vanillaID))
 
         #expect(text.split(separator: "\n").contains("Z:abc-edited-by J. Editor"))
     }
@@ -1172,7 +1215,10 @@ extension ABCExporterTests {
 
         tempoMap.insert(beatTime: .zero, tempo: tempo("3/8=133/2"))
 
-        let abc = try writeABC(Work(name: "Tune", content: .standardBeat([emptyPart("")], tempoMap, MeterTable(), KeyTable())))
+        let abc = try writeABC(Work(name: "Tune",
+                                    content: .standardBeat([emptyPart("")], tempoMap, MeterTable(), KeyTable()),
+                                    instruments: testInstruments(),
+                                    defaultInstrumentID: vanillaID))
 
         #expect(abc.contains("Q:3/8=67"))
     }
@@ -1181,7 +1227,9 @@ extension ABCExporterTests {
     func write_info_writesStringFields() throws {
         let text = try writeABC(Work(name: "Sketch",
                                      content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
-                                     info: sampleABCInfo()))
+                                     info: sampleABCInfo(),
+                                     instruments: testInstruments(),
+                                     defaultInstrumentID: vanillaID))
         let lines = text.split(separator: "\n").map(String.init)
 
         #expect(lines.prefix(5) == ["%abc-2.1", "X:1", "T:Aubade", "T:Dawn Song", "T:Morning Piece"])
@@ -1213,7 +1261,9 @@ extension ABCExporterTests {
 
         let text = try writeABC(Work(name: "Sketch",
                                      content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
-                                     info: info))
+                                     info: info,
+                                     instruments: testInstruments(),
+                                     defaultInstrumentID: vanillaID))
 
         #expect(text.split(separator: "\n").contains("\(field):Some text"[...]))
     }
@@ -1228,7 +1278,10 @@ extension ABCExporterTests {
 
     @Test
     func write_noTitle_writesWorkNameAsTitle() throws {
-        let text = try writeABC(Work(name: "Sketch 3", content: .standardBeat([], TempoMap(), MeterTable(), KeyTable())))
+        let text = try writeABC(Work(name: "Sketch 3",
+                                     content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                                     instruments: testInstruments(),
+                                     defaultInstrumentID: vanillaID))
 
         #expect(text.contains("T:Sketch 3\n"))
     }
@@ -1284,7 +1337,10 @@ extension ABCExporterTests {
         // A triplet quarter note (1/6) at 90 is a quarter note at 60.
         tempoMap.insert(beatTime: .zero, tempo: tempo("1/6=90"))
 
-        let abc = try writeABC(Work(name: "Tune", content: .standardBeat([emptyPart("")], tempoMap, MeterTable(), KeyTable())))
+        let abc = try writeABC(Work(name: "Tune",
+                                    content: .standardBeat([emptyPart("")], tempoMap, MeterTable(), KeyTable()),
+                                    instruments: testInstruments(),
+                                    defaultInstrumentID: vanillaID))
 
         #expect(abc.contains("Q:1/4=60"))
     }

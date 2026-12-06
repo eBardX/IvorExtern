@@ -32,7 +32,10 @@ extension GuidoFormatterTests {
 
     @Test
     func format_minimalScore_nonEmpty() throws {
-        let work = Work(name: "Test", content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Test",
+                        content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let score = try Guido.Exporter().convert(work)
 
         let data = try Guido.Formatter().format(score)
@@ -46,7 +49,10 @@ extension GuidoFormatterTests {
 
         table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
 
-        let work = Work(name: "Test", content: .standardBeat([Part(name: "", noteTable: table)], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Test",
+                        content: .standardBeat([Part(name: "", noteTable: table)], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let score = try Guido.Exporter().convert(work)
 
         let data = try Guido.Formatter().format(score)

@@ -23,12 +23,14 @@ private import IvorTuning
 /// strands — skipping channel 10, which General MIDI keeps for percussion,
 /// until they run out, when they share.
 ///
-/// Each of a part’s instruments sounds as the realization assigns it — the
-/// part’s own assignment, else the realization’s default — and plays on the
+/// Each of a part’s instrument definitions (a gap in a table counting as the
+/// work’s default) sounds as the realization assigns it — the part’s own
+/// assignment, else the realization’s default — and plays on the
 /// assignment’s channel, if it names one, or, for a percussion patch, on
-/// channel 10, or else on the channel its strands were given. An instrument
+/// channel 10, or else on the channel its strands were given. A definition
 /// the realization doesn’t assign sounds as
-/// ``IvorMIDI/MIDIPatch/init(instrument:)`` has it.
+/// ``IvorMIDI/MIDIPatch/init(instrument:)`` has it: its default program,
+/// else the General MIDI instrument its name matches, else program 1.
 /// Every channel a part uses gets its first patch at the start, so an
 /// instrument change that moves to another channel sends no program change
 /// partway through; one that stays on the channel sends one, after a bank
@@ -106,7 +108,8 @@ public struct WorkPerformance {
     /// - Parameter work:                       The work to perform.
     /// - Parameter realization:                The realization that assigns
     ///                                         the work’s sounds, or `nil` for
-    ///                                         every instrument to sound as its
+    ///                                         every instrument definition to
+    ///                                         sound as its default program or
     ///                                         name picks.
     /// - Parameter partsWithoutExpression:     The indices, in the work’s
     ///                                         order, of the parts that send no
@@ -134,6 +137,7 @@ public struct WorkPerformance {
             for group in groups {
                 let channel = Self.channels[nextSlot % Self.channels.count]
                 let (patchEvents, groupSound) = Self._patchEvents(for: group.instrumentTable,
+                                                                  of: work,
                                                                   in: part.partID,
                                                                   on: channel,
                                                                   realization: realization,
@@ -174,6 +178,7 @@ public struct WorkPerformance {
                 events += Self._noteEvents(for: group,
                                            at: index,
                                            sounds: sounds,
+                                           defaultInstrumentID: work.defaultInstrumentID,
                                            expression: expression,
                                            on: expressive)
                 events += expression.events(on: channels.filter(expressive.contains))
@@ -264,7 +269,7 @@ extension WorkPerformance {
 
     // MARK: Private Type Aliases
 
-    private typealias Sounds = [Instrument: (MIDIChannel, MIDIPatch)]
+    private typealias Sounds = [InstrumentID: (MIDIChannel, MIDIPatch)]
 
     // MARK: Private Type Properties
 
@@ -279,12 +284,13 @@ extension WorkPerformance {
     private static func _noteEvents(for group: ChannelGroup<WallTime, NoteNumber>,
                                     at partIndex: Int,
                                     sounds: Sounds,
+                                    defaultInstrumentID: InstrumentID,
                                     expression: Expression,
                                     on expressiveChannels: Set<MIDIChannel>) -> [Event] {
         var events: [Event] = []
 
         for note in group.noteTable {
-            guard let (channel, _) = sounds[group.instrumentTable[note.attack]]
+            guard let (channel, _) = sounds[group.instrumentTable[note.attack] ?? defaultInstrumentID]
             else { continue }
 
             let key = MIDIData1Value(clamping: note.startPitch.uintValue)
@@ -379,43 +385,45 @@ extension WorkPerformance {
         return (times.sorted(), exactPans)
     }
 
-    // A channel group's patch changes, and how each of its instruments sounds, on `groupChannel`
-    // unless an assignment says otherwise. Its instruments are taken in the order they come
-    // in: each channel's first patch is sent at the start, and a later one only if it differs
-    // from the channel's patch by then. `patches` holds each channel's patch so far, across
-    // the groups of one part.
+    // A channel group's patch changes, and how each of its instrument definitions sounds, on
+    // `groupChannel` unless an assignment says otherwise. A gap plays `work`'s default. Its
+    // definitions are taken in the order they come in: each channel's first patch is sent at
+    // the start, and a later one only if it differs from the channel's patch by then.
+    // `patches` holds each channel's patch so far, across the groups of one part.
     private static func _patchEvents(for instrumentTable: InstrumentTable<WallTime>,
+                                     of work: Work,
                                      in partID: PartID,
                                      on groupChannel: MIDIChannel,
                                      realization: Realization?,
                                      patches: inout [MIDIChannel: MIDIPatch]) -> ([Event], Sounds) {
         var resolved: Sounds = [:]
 
-        func resolve(_ instrument: Instrument) -> (MIDIChannel, MIDIPatch) {
-            if let known = resolved[instrument] {
+        func resolve(_ instrumentID: InstrumentID) -> (MIDIChannel, MIDIPatch) {
+            if let known = resolved[instrumentID] {
                 return known
             }
 
-            let result = _resolve(instrument,
+            let result = _resolve(instrumentID,
+                                  of: work,
                                   in: partID,
                                   on: groupChannel,
                                   realization: realization)
 
-            resolved[instrument] = result
+            resolved[instrumentID] = result
 
             return result
         }
 
-        var changes = [(time: WallTime.zero, instrument: instrumentTable[.zero])]
+        var changes = [(time: WallTime.zero, instrumentID: work.resolvedInstrumentID(instrumentTable[.zero]))]
 
         for entry in instrumentTable where entry.time > .zero {
-            changes.append((entry.time, entry.instrument))
+            changes.append((entry.time, work.resolvedInstrumentID(entry.instrumentID)))
         }
 
         var events: [Event] = []
 
-        for (time, instrument) in changes {
-            let (channel, patch) = resolve(instrument)
+        for (time, instrumentID) in changes {
+            let (channel, patch) = resolve(instrumentID)
             let previous = patches[channel]
 
             guard previous != patch
@@ -456,13 +464,14 @@ extension WorkPerformance {
         return events
     }
 
-    private static func _resolve(_ instrument: Instrument,
+    private static func _resolve(_ instrumentID: InstrumentID,
+                                 of work: Work,
                                  in partID: PartID,
                                  on partChannel: MIDIChannel,
                                  realization: Realization?) -> (MIDIChannel, MIDIPatch) {
-        guard let assignment = realization?.assignment(for: instrument,
+        guard let assignment = realization?.assignment(for: instrumentID,
                                                        in: partID)
-        else { return (partChannel, MIDIPatch(instrument: instrument)) }
+        else { return (partChannel, MIDIPatch(instrument: work.instrument(instrumentID) ?? work.defaultInstrument)) }
 
         let channel = if let channel = assignment.channel {
             MIDIChannel(clamping: channel)

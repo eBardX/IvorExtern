@@ -77,7 +77,7 @@ extension ChannelGroupTests {
         #expect(shared.dynamicMap.map(\.dynamic) == [.f])
         #expect(shared.instrumentTable.isEmpty)
         #expect(own.dynamicMap.map(\.dynamic) == [.p])
-        #expect(own.instrumentTable.map(\.instrument) == [Instrument("Violin")])
+        #expect(own.instrumentTable.map(\.instrumentID) == [instrumentID("Violin")])
     }
 
     @Test

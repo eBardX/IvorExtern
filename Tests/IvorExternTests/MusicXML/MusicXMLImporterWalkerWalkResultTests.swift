@@ -1,6 +1,7 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorMXL
 import IvorTiming

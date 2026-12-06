@@ -2,6 +2,7 @@
 
 import Foundation
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorTiming
 import IvorTuning
@@ -74,14 +75,20 @@ extension ExportFileFormatTests {
         table.insert(attack: BeatTime(3), duration: BeatDuration(1), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "CrossFormat", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "CrossFormat",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let viaABC = try roundTrip(work,
                                    exporter: ABC.Exporter(),
                                    importer: ABC.Importer(),
                                    fileFormat: .abc)
         let abcPart = try namedStandardPart(viaABC, "Piano")
-        let intermediate = Work(name: "CrossFormat", content: .standardBeat([abcPart], TempoMap(), MeterTable(), KeyTable()))
+        let intermediate = Work(name: "CrossFormat",
+                                content: .standardBeat([abcPart], TempoMap(), MeterTable(), KeyTable()),
+                                instruments: viaABC.instruments,
+                                defaultInstrumentID: viaABC.defaultInstrumentID)
 
         let viaMusicXML = try roundTrip(intermediate,
                                         exporter: MusicXML.Exporter(),
@@ -105,7 +112,10 @@ extension ExportFileFormatTests {
         table.insert(attack: BeatTime(7), duration: BeatDuration(1), pitch: "E4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "Barring", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Barring",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let viaABC = try roundTrip(work,
                                    exporter: ABC.Exporter(),
@@ -139,14 +149,20 @@ extension ExportFileFormatTests {
         table.insert(attack: BeatTime(2), duration: BeatDuration(2), pitch: "F4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "CrossFormat", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "CrossFormat",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let viaGuido = try roundTrip(work,
                                      exporter: Guido.Exporter(),
                                      importer: Guido.Importer(),
                                      fileFormat: .gmn)
         let guidoPart = try #require(standardBeatParts(of: viaGuido)?.first)
-        let intermediate = Work(name: "CrossFormat", content: .standardBeat([guidoPart], TempoMap(), MeterTable(), KeyTable()))
+        let intermediate = Work(name: "CrossFormat",
+                                content: .standardBeat([guidoPart], TempoMap(), MeterTable(), KeyTable()),
+                                instruments: viaGuido.instruments,
+                                defaultInstrumentID: viaGuido.defaultInstrumentID)
 
         let viaABC = try roundTrip(intermediate,
                                    exporter: ABC.Exporter(),
@@ -169,10 +185,13 @@ extension ExportFileFormatTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrument: #require(Instrument(stringValue: "Violin")))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Violin"))
 
         let part = Part(name: "Solo", noteTable: table, instrumentTable: instrumentTable)
-        let work = Work(name: "Program", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "Program",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let viaABC = try roundTrip(work,
                                    exporter: ABC.Exporter(),
@@ -190,10 +209,10 @@ extension ExportFileFormatTests {
         var guidoProgram: Int?
 
         for entry in abcPart.instrumentTable {
-            abcProgram = intValue(entry.extras, .midiProgram)
+            abcProgram = instrument(entry.instrumentID, in: viaABC).profile.defaultProgram?.program
         }
         for entry in guidoPart.instrumentTable {
-            guidoProgram = intValue(entry.extras, .midiProgram)
+            guidoProgram = instrument(entry.instrumentID, in: viaGuido).profile.defaultProgram?.program
         }
 
         #expect(abcProgram != nil)
@@ -212,7 +231,9 @@ extension ExportFileFormatTests {
                              remarks: [Remark(text: "Manuscript", label: RemarkLabel.source)].compactMap(\.self))
         let work = Work(name: "Aubade",
                         content: .standardBeat([Part(name: "Piano", noteTable: NoteTable())], TempoMap(), MeterTable(), KeyTable()),
-                        info: info)
+                        info: info,
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let viaMusicXML = try roundTrip(work,
                                         exporter: MusicXML.Exporter(),
                                         importer: MusicXML.Importer(),
@@ -234,7 +255,10 @@ extension ExportFileFormatTests {
         table.insert(attack: BeatTime(2), duration: BeatDuration(2), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
-        let work = Work(name: "CrossFormat", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "CrossFormat",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let viaMusicXML = try roundTrip(work,
                                         exporter: MusicXML.Exporter(),
@@ -251,7 +275,9 @@ extension ExportFileFormatTests {
         let expectedTable = try asNoteNumbers(table)
 
         let intermediate = Work(name: "CrossFormat",
-                                content: .keyboardBeat([Part(name: "Piano", noteTable: midiTable)], TempoMap(), MeterTable(), KeyTable()))
+                                content: .keyboardBeat([Part(name: "Piano", noteTable: midiTable)], TempoMap(), MeterTable(), KeyTable()),
+                                instruments: testInstruments(),
+                                defaultInstrumentID: vanillaID)
 
         let viaMIDI = try roundTrip(intermediate,
                                     exporter: MIDI.Exporter(),
@@ -369,7 +395,9 @@ extension ExportFileFormatTests {
     func write_invalidMIDIOptions_throwsWriteFailure() throws {
         let fmt = try #require(ExportFileFormat.exportFileFormat(for: "midi"))
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()))
+                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
 
         let error = #expect(throws: ExportFileFormat.Error.self) {
             try fmt.write(works: [work],

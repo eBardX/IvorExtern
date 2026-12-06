@@ -3,6 +3,7 @@
 import Foundation
 @testable import IvorExtern
 import IvorGMN
+import IvorInstrument
 import IvorModel
 import IvorTiming
 import IvorTuning
@@ -106,7 +107,10 @@ extension GuidoImporterTests {
         guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
-        #expect(parts.first?.instrumentTable[.zero] == Instrument("Piano"))
+        let part = try #require(parts.first)
+
+        #expect(work.instrument(in: part, at: .zero).name == "Piano")
+        #expect(work.instrument(in: part, at: .zero).profile.defaultProgram == nil)
     }
 
     @Test
@@ -123,7 +127,7 @@ extension GuidoImporterTests {
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.first?.instrumentTable.map(\.time) == [.zero])
-        #expect(parts.first?.instrumentTable.instruments == [Instrument("Piano")])
+        #expect(try instrumentNames(#require(parts.first?.instrumentTable), in: work) == ["Piano"])
     }
 
     @Test
@@ -142,8 +146,9 @@ extension GuidoImporterTests {
         let instrumentTable = try #require(parts.first?.instrumentTable)
 
         #expect(instrumentTable.map(\.time) == [beat(1, 4)])
-        #expect(instrumentTable[.zero] == InstrumentTable<BeatTime>.defaultInstrument)
-        #expect(instrumentTable[BeatTime(1)] == Instrument("Piano"))
+        #expect(instrumentTable[.zero] == nil)
+        #expect(work.resolvedInstrumentID(instrumentTable[.zero]) == work.defaultInstrumentID)
+        #expect(instrument(instrumentTable[BeatTime(1)], in: work).name == "Piano")
     }
 
     @Test
@@ -156,7 +161,17 @@ extension GuidoImporterTests {
         else { Issue.record("Expected standardBeat content"); return }
 
         #expect(parts.map(\.name) == ["Flute"])
-        #expect(parts.first?.instrumentTable[.zero] == Instrument("Flute"))
+        #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Flute")
+    }
+
+    @Test
+    func convert_instrumentTagWithMIDI_givesTheDefinitionItsProgram() throws {
+        let work = try readGuido(#"[ \instr<"Flauto 1", MIDI=73> c ]"#)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let instrument = work.instrument(in: part, at: .zero)
+
+        #expect(instrument.name == "Flauto 1")
+        #expect(instrument.profile.defaultProgram?.program == 74)
     }
 
     @Test
@@ -346,12 +361,13 @@ extension GuidoImporterTests {
     }
 
     @Test
-    func read_instrument_isInstrumentNameExtra() throws {
+    func read_instrument_namesTheDefinition() throws {
         let work = try readGuido(#"[ \instr<"Flauto 1"> c ]"#)
         let part = try #require(standardBeatParts(of: work)?.first)
         let entry = try #require(part.instrumentTable.first)
 
-        #expect(stringValue(entry.extras, .instrumentName) == "Flauto 1")
+        #expect(entry.extras == nil)
+        #expect(instrument(entry.instrumentID, in: work).name == "Flauto 1")
     }
 
     @Test

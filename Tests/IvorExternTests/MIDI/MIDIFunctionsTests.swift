@@ -43,11 +43,6 @@ extension MIDIFunctionsTests {
     }
 
     @Test
-    func convertToInstrument_looksUpGeneralMIDIName() {
-        #expect(convertToInstrument(MIDIProgram(41)) == Instrument("Violin"))
-    }
-
-    @Test
     func convertToMeter_readsAPowerOfTwoDenominator() throws {
         let timeSignature = try #require(SMFTimeSignature(numerator: 6, denominator: 3, clocksPerClick: 36, thirtySecondsPerQuarter: 8))
 
@@ -81,16 +76,6 @@ extension MIDIFunctionsTests {
         let panValue = try #require(convertToMIDIPanValue(.right))
 
         #expect(panValue == MIDIData1Value(127))
-    }
-
-    @Test
-    func convertToMIDIProgram_generalMIDIName_returnsProgram() {
-        #expect(convertToMIDIProgram(Instrument("Violin")) == MIDIProgram(41))
-    }
-
-    @Test
-    func convertToMIDIProgram_negativeFallbackForm_returnsNil() {
-        #expect(convertToMIDIProgram(Instrument("Program -5")) == nil)
     }
 
     @Test
@@ -200,7 +185,9 @@ extension MIDIFunctionsTests {
     @Test
     func determineTimeCode_beat_readsWorkExtras() throws {
         let work = Work(content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
-                        extras: timeCodeExtras("29.97DF", 80))
+                        extras: timeCodeExtras("29.97DF", 80),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let timeCode = try #require(SMFTimeCode(frameRate: .fps2997Drop, ticksPerFrame: 80))
 
         #expect(determineTimeCode(work) == timeCode)
@@ -212,16 +199,24 @@ extension MIDIFunctionsTests {
         var instrumentTable = InstrumentTable<WallTime>()
 
         tempoMap.insert(beatTime: .zero, tempo: Tempo(120), extras: timeCodeExtras("25", 40))
-        instrumentTable.insert(time: .zero, instrument: .vanilla, extras: timeCodeExtras("25", 40))
+        instrumentTable.insert(time: .zero, instrumentID: vanillaID, extras: timeCodeExtras("25", 40))
 
-        #expect(determineTimeCode(Work(content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()))) == nil)
-        #expect(determineTimeCode(Work(content: .keyboardWall([Part(name: "Piano", instrumentTable: instrumentTable)], KeyTable()))) == nil)
+        #expect(determineTimeCode(Work(content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()),
+                                       instruments: testInstruments(),
+                                       defaultInstrumentID: vanillaID)) == nil)
+        #expect(determineTimeCode(Work(content: .keyboardWall([Part(name: "Piano", instrumentTable: instrumentTable)], KeyTable()),
+                                       instruments: testInstruments(),
+                                       defaultInstrumentID: vanillaID)) == nil)
     }
 
     @Test
     func determineTimeCode_none() {
-        #expect(determineTimeCode(Work(content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()))) == nil)
-        #expect(determineTimeCode(Work(content: .keyboardWall([Part(name: "Piano")], KeyTable()))) == nil)
+        #expect(determineTimeCode(Work(content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                                       instruments: testInstruments(),
+                                       defaultInstrumentID: vanillaID)) == nil)
+        #expect(determineTimeCode(Work(content: .keyboardWall([Part(name: "Piano")], KeyTable()),
+                                       instruments: testInstruments(),
+                                       defaultInstrumentID: vanillaID)) == nil)
     }
 
     @Test
@@ -234,9 +229,13 @@ extension MIDIFunctionsTests {
     @Test
     func determineTimeCode_wall_readsWorkExtras() throws {
         let absolute = Work(content: .absoluteWall([Part(name: "Piano")], KeyTable()),
-                            extras: timeCodeExtras("25", 40))
+                            extras: timeCodeExtras("25", 40),
+                            instruments: testInstruments(),
+                            defaultInstrumentID: vanillaID)
         let standard = Work(content: .standardWall([Part(name: "Piano")], KeyTable()),
-                            extras: timeCodeExtras("25", 40))
+                            extras: timeCodeExtras("25", 40),
+                            instruments: testInstruments(),
+                            defaultInstrumentID: vanillaID)
         let timeCode = try #require(SMFTimeCode(frameRate: .fps25, ticksPerFrame: 40))
 
         #expect(determineTimeCode(absolute) == timeCode)

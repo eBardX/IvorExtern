@@ -32,10 +32,6 @@ internal func convertToFrequency(_ hertz: Double) -> Frequency? {
     Frequency(numberValue: Number(hertz))
 }
 
-internal func convertToInstrument(_ name: String) -> Instrument? {
-    Instrument(stringValue: name)
-}
-
 internal func convertToJohnnySonicBeat(_ beatTime: BeatTime) -> JohnnySonic.Beat {
     beatTime.doubleValue * 4
 }

@@ -232,8 +232,9 @@ extension MusicXML.Exporter {
 
         for (index, part) in parts.enumerated() {
             let id = "P\(index + 1)"
-            let layout = ExportLayout(part: part)
-            let (scorePart, strandInstruments) = makeScorePart(id: id, part: part)
+            let layout = ExportLayout(part: part,
+                                      in: work)
+            let (scorePart, strandInstruments) = makeScorePart(id: id, part: part, work: work)
 
             scoreParts.append(scorePart)
             try xmlParts.append(MusicXML.Score.Part(id: id,

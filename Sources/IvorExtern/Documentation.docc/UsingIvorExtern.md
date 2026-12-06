@@ -109,6 +109,26 @@ that come out the same as the part’s are dropped; dynamics written on the firs
 staff only serve every staff. Pedals, pan, the instrument and the MIDI channel
 belong to the part.
 
+### Instruments
+
+An importer gives each work the instrument definitions its file names, one per
+distinct name, short name, program and bank, so two parts that name the same
+instrument with the same program share a definition and one named with two
+programs gets two. The name comes from the file: a MIDI track’s instrument name
+meta event, a MusicXML `<instrument-name>` (with `<instrument-abbreviation>` as
+the short name), a Guido `\instr` tag, or a JohnnySonic note’s instrument, and
+otherwise the General MIDI name of its unpitched note or program. The program
+and bank come from a MIDI program change and the bank selects before it, a
+MusicXML `<midi-program>` and `<midi-bank>`, an ABC `%%MIDI program` or `%%MIDI
+voice instrument=… bank=…`, or a Guido tag’s `MIDI` parameter; a bank without a
+program is dropped. Each work’s default definition is a fresh Vanilla, and it
+plays wherever a part’s instrument table leaves a gap. A MusicXML
+`<midi-instrument>` that sets only a volume or an unpitched note gives an entry
+with no instrument of its own, so the default plays it; the volume and unpitched
+note stay with the entry as extras (`midiVolume`, `midiUnpitched`). Export
+writes each entry’s definition back: its name, short name, program and bank, as
+the format allows.
+
 ## Exporting
 
 A format can write a work only in a time basis and pitch notation it supports.
@@ -217,8 +237,11 @@ performance.duration        // the time of the last event
 performance.events          // bank selects, program changes, pan, expression, notes, …
 ```
 
-Without a realization, each instrument sounds as the General MIDI instrument
-its name matches. Event times are exact `WallTime` values, never floating-point
+Each instrument sounds as the realization assigns it; without an assignment, as
+its definition’s default program and bank; without one, as the General MIDI
+instrument its name matches; and otherwise as program 1. An entry with no
+instrument of its own, and any time before a part’s first entry, plays the
+work’s default definition the same way. Event times are exact `WallTime` values, never floating-point
 seconds, so events at the same moment stay together; at the same time,
 note-offs come first, then bank selects, program changes, pan, expression,
 other controllers, and note-ons.
@@ -238,11 +261,14 @@ channel, in the form a MIDI router such as IvorConnect’s `MIDIRouter` takes.
 
 ## General MIDI helpers
 
-IvorExtern also extends a few IvorModel and IvorMIDI types with the General MIDI
+IvorExtern also extends a few IvorInstrument, IvorModel and IvorMIDI types with the General MIDI
 knowledge its formats need:
 
-- ``IvorModel/Instrument/generalMIDIInstrument`` gives the General MIDI Level 1 instrument
-  whose name an instrument’s name matches, if any.
+- ``IvorInstrument/Instrument/generalMIDIInstrument`` gives the General MIDI Level 1
+  instrument whose name an instrument’s name matches, if any.
+- ``IvorInstrument/Instrument/generalMIDIProgram`` gives the program, and bank, an
+  instrument sounds as without an assignment: its default program, else the program its
+  name matches.
 - ``IvorModel/Patch/generalMIDIName`` gives the General MIDI name of a patch’s sound.
 - ``IvorMIDI/MIDIPatch/init(instrument:)`` and ``IvorMIDI/MIDIPatch/init(patch:)`` give the bank and program
   that select an instrument or a patch.

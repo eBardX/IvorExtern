@@ -103,7 +103,9 @@ internal func standardBeatParts(of work: Work) -> [Part<BeatTime, Pitch>]? {
 // note-level output, not tempo.
 internal func standardBeatWork(parts: [Part<BeatTime, Pitch>]) -> Work {
     Work(name: "Test",
-         content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()))
+         content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+         instruments: testInstruments(),
+         defaultInstrumentID: vanillaID)
 }
 
 // Looks a part up by name rather than by index, so an ABC round trip stays
@@ -375,13 +377,15 @@ internal func expectDynamicMapsMatch<TimeType: TimeProtocol>(_ recovered: Dynami
     }
 }
 
-// Compares two instrument tables' (time, instrument) entries, in order,
-// reporting which index diverges rather than just failing.
+// Compares two instrument tables' (time, definition) entries, in order, each table's
+// definitions read from its own work, reporting which index diverges rather than just failing.
 internal func expectInstrumentTablesMatch<TimeType: TimeProtocol>(_ recovered: InstrumentTable<TimeType>,
+                                                                  in recoveredWork: Work,
                                                                   _ original: InstrumentTable<TimeType>,
+                                                                  in originalWork: Work,
                                                                   sourceLocation: SourceLocation = #_sourceLocation) {
-    let recoveredEntries = recovered.map { ($0.time, $0.instrument) }
-    let originalEntries = original.map { ($0.time, $0.instrument) }
+    let recoveredEntries = recovered.map { ($0.time, instrument($0.instrumentID, in: recoveredWork)) }
+    let originalEntries = original.map { ($0.time, instrument($0.instrumentID, in: originalWork)) }
 
     #expect(recoveredEntries.count == originalEntries.count,
             "instrument table entry count mismatch",
@@ -571,7 +575,9 @@ internal func emptyWork(_ timeBasis: TimeBasis,
                         _ pitchNotation: PitchNotation) -> Work {
     Work(name: "Work",
          content: .empty(timeBasis: timeBasis,
-                         pitchNotation: pitchNotation))
+                         pitchNotation: pitchNotation),
+         instruments: testInstruments(),
+         defaultInstrumentID: vanillaID)
 }
 
 internal func emptyPart(_ name: String) -> Part<BeatTime, Pitch> {
@@ -581,7 +587,7 @@ internal func emptyPart(_ name: String) -> Part<BeatTime, Pitch> {
          instrumentTable: InstrumentTable())
 }
 
-internal let chocolateInstrument: Instrument = "Chocolate"
+internal let chocolateID = instrumentID("Chocolate")
 
 internal func isNoteMessage(_ message: MIDIChannelMessage) -> Bool {
     switch message {
@@ -646,6 +652,39 @@ internal func patchAssignment(_ kind: Patch.Kind,
                                               channel: channel))
 }
 
+// A performance of one two-note part playing an instrument table with these entries, so a
+// test can see which sound each instrument plays: the realization's assignment, else its
+// definition's default program, else the General MIDI program its name matches, else
+// program 1.
+internal func makeInstrumentPerformance(_ entries: [(WallTime, InstrumentID?)],
+                                        defaultInstrumentID: InstrumentID = vanillaID,
+                                        realization: Realization = Realization()) throws -> WorkPerformance {
+    var instrumentTable = InstrumentTable<WallTime>()
+
+    for (time, instrumentID) in entries {
+        instrumentTable.insert(time: time, instrumentID: instrumentID)
+    }
+
+    let part = Part(name: "Part 1",
+                    noteTable: wallNotes([(0, 1, 60), (1, 1, 62)]),
+                    instrumentTable: instrumentTable)
+    let work = Work(content: .keyboardWall([part], KeyTable()),
+                    instruments: testInstruments(),
+                    defaultInstrumentID: defaultInstrumentID)
+
+    return try #require(WorkPerformance(work: work, realization: realization))
+}
+
+// The program of each Program Change a performance sends, in order.
+internal func programNumbers(_ performance: WorkPerformance) -> [UInt] {
+    performance.events.compactMap { event -> UInt? in
+        guard case let .programChange(_, program) = event.message
+        else { return nil }
+
+        return program.uintValue
+    }
+}
+
 // Each part is a list of notes as (attack, duration, key), in seconds.
 //
 internal func makeKeyboardWallParts(_ parts: [[(Double, Double, UInt)]]) -> [Part<WallTime, NoteNumber>] {
@@ -664,7 +703,9 @@ internal func makeKeyboardWallParts(_ parts: [[(Double, Double, UInt)]]) -> [Par
 }
 
 internal func makeKeyboardWallWork(_ parts: [[(Double, Double, UInt)]]) -> Work {
-    Work(content: .keyboardWall(makeKeyboardWallParts(parts), KeyTable()))
+    Work(content: .keyboardWall(makeKeyboardWallParts(parts), KeyTable()),
+         instruments: testInstruments(),
+         defaultInstrumentID: vanillaID)
 }
 
 internal func makeNoteNumber(_ uintValue: UInt) -> NoteNumber {
@@ -679,9 +720,9 @@ internal func makeTwoInstrumentPart() -> Part<WallTime, NoteNumber> {
     var noteTable = NoteTable<WallTime, NoteNumber>()
 
     instrumentTable.insert(time: .zero,
-                           instrument: .vanilla)
+                           instrumentID: vanillaID)
     instrumentTable.insert(time: makeWallTime(2),
-                           instrument: chocolateInstrument)
+                           instrumentID: chocolateID)
 
     noteTable.insert(attack: .zero,
                      duration: makeWallDuration(1),
@@ -778,8 +819,7 @@ internal func sampleMIDIWork() -> Work {
 
     noteTable.insert(attack: .zero, duration: BeatDuration(1), pitch: NoteNumber(60))
     instrumentTable.insert(time: .zero,
-                           instrument: Instrument("Flute"),
-                           extras: Extras(elements: [Extra(name: Extra.instrumentName.name, values: [.string("Flauto 1")])]))
+                           instrumentID: instrumentID("Flauto 1", program: 74))
 
     let part = Part(name: "Melody",
                     noteTable: noteTable,
@@ -793,7 +833,9 @@ internal func sampleMIDIWork() -> Work {
                                 credits: [Credit(name: "J. Smith", role: .composer)].compactMap(\.self),
                                 rights: [RightsNotice(text: "© 1998 Acme"),
                                          RightsNotice(text: "℗ 1999 Acme")].compactMap(\.self),
-                                remarks: [Remark(text: "Written at dawn", label: "history")].compactMap(\.self)))
+                                remarks: [Remark(text: "Written at dawn", label: "history")].compactMap(\.self)),
+                instruments: testInstruments(),
+                defaultInstrumentID: vanillaID)
 }
 
 // The wall time, in seconds, of every note attack in a keyboard beat-time
@@ -808,6 +850,27 @@ internal func attackWallTimes(of work: Work) throws -> [Double] {
     }
 
     return wallTimes
+}
+
+// Each instrument event as "tick kind value": a control change (Bank Select, Channel
+// Volume) as "cc", its controller number and value, an Instrument Name, or a Program
+// Change; anything else is left out.
+internal func instrumentEventSummary(_ events: [SMFEvent]) -> [String] {
+    events.compactMap { event -> String? in
+        switch event {
+        case let .meta(time, .instrumentName(text)):
+            "\(time.uintValue) name \(text.stringValue)"
+
+        case let .midi(time, .controlChange(_, control, value)):
+            "\(time.uintValue) cc \(control) \(value.uintValue)"
+
+        case let .midi(time, .programChange(_, program)):
+            "\(time.uintValue) program \(program.uintValue)"
+
+        default:
+            nil
+        }
+    }
 }
 
 internal func makeNoteTrack() -> SMFTrack {
@@ -848,9 +911,7 @@ internal func sampleMusicXMLWork() -> Work {
     var instrumentTable = InstrumentTable<BeatTime>()
 
     instrumentTable.insert(time: .zero,
-                           instrument: Instrument("Flute"),
-                           extras: Extras(elements: [Extra(name: Extra.instrumentName.name, values: [.string("Flauto 1")]),
-                                                     Extra(name: Extra.instrumentAbbreviation.name, values: [.string("Fl. 1")])]))
+                           instrumentID: instrumentID("Flauto 1", shortName: "Fl. 1", program: 74))
 
     let part = Part<BeatTime, Pitch>(name: "Flute",
                                      noteTable: NoteTable(),
@@ -869,7 +930,9 @@ internal func sampleMusicXMLWork() -> Work {
                                 rights: [RightsNotice(text: "© 1998 Acme\nLine two", scope: .music)].compactMap(\.self),
                                 remarks: [Remark(text: "From a fiddler", label: "source"),
                                           Remark(text: "A plain remark"),
-                                          Remark(text: "Op. 2", label: "work number")].compactMap(\.self)))
+                                          Remark(text: "Op. 2", label: "work number")].compactMap(\.self)),
+                instruments: testInstruments(),
+                defaultInstrumentID: vanillaID)
 }
 
 // A dynamic map holding `entries` as (beat time, dynamic), in order.
@@ -1261,7 +1324,10 @@ internal func midiExportedPedalEvents(_ pedals: [Pedal: PedalTable<BeatTime>]) t
     noteTable.insert(attack: 0, duration: 1, pitch: NoteNumber(60))
 
     let part = Part<BeatTime, NoteNumber>(name: "Piano", noteTable: noteTable, pedals: pedals)
-    let sequence = try MIDI.Exporter().convert(Work(name: "Test", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable())))
+    let sequence = try MIDI.Exporter().convert(Work(name: "Test",
+                                                    content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                                                    instruments: testInstruments(),
+                                                    defaultInstrumentID: vanillaID))
 
     return sequence.tracks.flatMap(\.events).compactMap { event in
         guard case let .midi(eventTime, .controlChange(_, controller, value)) = event,
@@ -1499,7 +1565,9 @@ internal func meteredKeyboardWork(_ meterTable: MeterTable,
                 content: .keyboardBeat([Part(name: "Piano", noteTable: noteTable)],
                                        TempoMap(),
                                        meterTable,
-                                       KeyTable()))
+                                       KeyTable()),
+                instruments: testInstruments(),
+                defaultInstrumentID: vanillaID)
 }
 
 // A one-part standard-beat work with the given meter table, whose music is
@@ -1516,7 +1584,9 @@ internal func meteredStandardWork(_ meterTable: MeterTable,
                 content: .standardBeat([Part(name: "Piano", noteTable: noteTable)],
                                        TempoMap(),
                                        meterTable,
-                                       KeyTable()))
+                                       KeyTable()),
+                instruments: testInstruments(),
+                defaultInstrumentID: vanillaID)
 }
 
 // A rational number as a simple fraction (`3/2`), or a whole number (`2`).
@@ -1664,6 +1734,28 @@ internal func musicXMLTime(_ beats: String,
 
 // Reads a one-part score whose measures hold the given `<attributes>`
 // content (after one division per quarter, in the first) and notes.
+// A score with a part for each `<score-part>` body in `scoreParts`, each a quarter note C5.
+internal func readMusicXMLScoreParts(_ scoreParts: [String]) throws -> Work {
+    let partList = scoreParts.enumerated().map { index, scorePart in
+        #"<score-part id="P\#(index + 1)">\#(scorePart)</score-part>"#
+    }
+    let parts = scoreParts.indices.map { index in
+        #"<part id="P\#(index + 1)"><measure number="1"><attributes><divisions>1</divisions></attributes>"#
+            + "<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>"
+            + "</measure></part>"
+    }
+    let musicXML = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <score-partwise version="4.0">
+        <part-list>\(partList.joined())</part-list>
+        \(parts.joined(separator: "\n"))
+        </score-partwise>
+        """
+    let works = try MusicXML.Importer().read(from: FileWrapper(regularFileWithContents: Data(musicXML.utf8)), as: .musicXML)
+
+    return try #require(works.first)
+}
+
 internal func readMusicXMLMeteredMeasures(_ measures: [(attributes: String, notes: String)],
                                           isFirstImplicit: Bool = false) throws -> Work {
     let items = measures.enumerated().map { index, measure in
@@ -1724,7 +1816,10 @@ internal func exportJohnnySonicScore(_ notes: [(attack: BeatTime, key: UInt, orn
     }
 
     let part = Part(name: "P", noteTable: noteTable)
-    let work = Work(name: "Rendered", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+    let work = Work(name: "Rendered",
+                    content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                    instruments: testInstruments(),
+                    defaultInstrumentID: vanillaID)
 
     return try JohnnySonic.Exporter().convert(work, fermataMode: fermataMode)
 }
@@ -1760,7 +1855,10 @@ internal func exportMIDISequence(_ notes: [(attack: BeatTime, key: UInt, ornamen
     }
 
     let part = Part(name: "P", noteTable: noteTable)
-    let work = Work(name: "Rendered", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+    let work = Work(name: "Rendered",
+                    content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                    instruments: testInstruments(),
+                    defaultInstrumentID: vanillaID)
 
     return try MIDI.Exporter().convert(work, fermataMode: fermataMode)
 }
@@ -1854,7 +1952,10 @@ internal func renderedPerformance() throws -> WorkPerformance {
     part.panMap.insert(time: .zero, pan: .left)
     part.panMap.insert(time: beat(1, 1), pan: .right)
 
-    let work = Work(name: "Graced", content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+    let work = Work(name: "Graced",
+                    content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                    instruments: testInstruments(),
+                    defaultInstrumentID: vanillaID)
     let rendered = try work.rendered().work
     let wall = try #require(try rendered.convert(timeBasis: .wall, pitchNotation: .keyboard))
 
@@ -2211,6 +2312,8 @@ internal func abcParts(_ abc: String,
                                         options: options)
     let work = try #require(works.first)
 
+    registerInstruments(of: work)
+
     return try #require(standardBeatParts(of: work))
 }
 
@@ -2300,6 +2403,8 @@ internal func musicXMLParts(_ musicXML: String,
                                              options: options)
     let work = try #require(works.first)
 
+    registerInstruments(of: work)
+
     return try #require(standardBeatParts(of: work))
 }
 
@@ -2321,7 +2426,7 @@ internal func unhintedPart(instrument: String) -> Part<BeatTime, Pitch> {
 
     upper.insert(attack: .zero, duration: dur(1), pitch: .e5)
     lower.insert(attack: .zero, duration: dur(1), pitch: .c3)
-    instrumentTable.insert(time: .zero, instrument: Instrument(instrument))
+    instrumentTable.insert(time: .zero, instrumentID: instrumentID(instrument))
 
     return Part(name: "P",
                 strands: [Strand(noteTable: upper), Strand(noteTable: lower)],
@@ -2334,7 +2439,10 @@ internal func fourFourWork(_ part: Part<BeatTime, Pitch>) -> Work {
 
     _ = try? meterTable.insert(beatTime: .zero, meter: Meter(plain: "4/4").require())
 
-    return Work(name: "Strands", content: .standardBeat([part], TempoMap(), meterTable, KeyTable()))
+    return Work(name: "Strands",
+                content: .standardBeat([part], TempoMap(), meterTable, KeyTable()),
+                instruments: testInstruments(),
+                defaultInstrumentID: vanillaID)
 }
 
 // The channel `message` is on, or 0 if it is not a control change or a note message.
@@ -2386,13 +2494,13 @@ internal func wallNotes(_ notes: [(Double, Double, UInt)]) -> NoteTable<WallTime
 }
 
 // A wall-time strand named `name` of `notes` (see `wallNotes(_:)`), with its own instrument
-// table on `instrument`.
+// table on `instrumentID`.
 internal func wallStrand(_ name: String,
                          _ notes: [(Double, Double, UInt)],
-                         instrument: Instrument) -> Strand<WallTime, NoteNumber> {
+                         instrumentID: InstrumentID) -> Strand<WallTime, NoteNumber> {
     var instrumentTable = InstrumentTable<WallTime>()
 
-    instrumentTable.insert(time: .zero, instrument: instrument)
+    instrumentTable.insert(time: .zero, instrumentID: instrumentID)
 
     return Strand(name: name, noteTable: wallNotes(notes), instrumentTable: instrumentTable)
 }
@@ -2411,7 +2519,7 @@ internal func ownStrandBeatPart() -> Part<BeatTime, NoteNumber> {
     lower.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: NoteNumber(48))
     partDynamics.insert(time: .zero, dynamic: .f)
     ownDynamics.insert(time: .zero, dynamic: .p)
-    ownInstruments.insert(time: .zero, instrument: Instrument("Violin"))
+    ownInstruments.insert(time: .zero, instrumentID: instrumentID("Violin"))
 
     return Part(name: "Piano",
                 strands: [Strand(noteTable: upper),
@@ -2431,7 +2539,7 @@ internal func ownStrandWallPart() -> Part<WallTime, NoteNumber> {
     lower.insert(attack: makeWallTime(1), duration: makeWallDuration(0.5), pitch: makeNoteNumber(48))
     partDynamics.insert(time: .zero, dynamic: .f)
     ownDynamics.insert(time: .zero, dynamic: .p)
-    ownInstruments.insert(time: .zero, instrument: Instrument("Violin"))
+    ownInstruments.insert(time: .zero, instrumentID: instrumentID("Violin"))
 
     return Part(name: "Piano",
                 strands: [Strand(noteTable: upper),
@@ -2471,7 +2579,7 @@ internal func keyboardQuarter(_ key: UInt) -> NoteTable<BeatTime, NoteNumber> {
 internal func violinTable() -> InstrumentTable<BeatTime> {
     var instrumentTable = InstrumentTable<BeatTime>()
 
-    instrumentTable.insert(time: .zero, instrument: Instrument("Violin"))
+    instrumentTable.insert(time: .zero, instrumentID: instrumentID("Violin"))
 
     return instrumentTable
 }

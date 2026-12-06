@@ -33,8 +33,10 @@ internal struct ExportLayout {
 
     // MARK: Internal Initializers
 
-    internal init(part: Part<BeatTime, Pitch>) {
-        let staffOfStrand = Self._staves(of: part)
+    internal init(part: Part<BeatTime, Pitch>,
+                  in work: Work) {
+        let staffOfStrand = Self._staves(of: part,
+                                         in: work)
         let staffCount = staffOfStrand.max() ?? 1
         var voices: [Voice] = []
 
@@ -128,12 +130,14 @@ extension ExportLayout {
         return pitches.isEmpty || high * 2 >= pitches.count ? "treble" : "bass"
     }
 
-    private static func _isKeyboard(_ part: Part<BeatTime, Pitch>) -> Bool {
-        guard let entry = part.instrumentTable.first
-        else { return false }
-
-        let program = intValue(entry.extras, .midiProgram)
-            ?? entry.instrument.generalMIDIInstrument.map { Int($0.program.uintValue) }
+    //
+    // Whether the part's first instrument (its table's first entry, or the work's default if
+    // the table is empty or that entry returns to it) sounds as a keyboard.
+    //
+    private static func _isKeyboard(_ part: Part<BeatTime, Pitch>,
+                                    in work: Work) -> Bool {
+        let instrumentID = work.resolvedInstrumentID(part.instrumentTable.first?.instrumentID)
+        let program = work.instrument(instrumentID)?.generalMIDIProgram.map { Int($0.program.uintValue) }
 
         return program.map(keyboardPrograms.contains) ?? false
     }
@@ -141,9 +145,11 @@ extension ExportLayout {
     //
     // Each strand's staff, from 1, numbered without gaps in the order the hints give.
     //
-    private static func _staves(of part: Part<BeatTime, Pitch>) -> [Int] {
+    private static func _staves(of part: Part<BeatTime, Pitch>,
+                                in work: Work) -> [Int] {
         let hints = part.strands.map { intValue($0.extras, .exportStaff).flatMap { $0 >= 1 ? $0 : nil } }
-        let isKeyboard = _isKeyboard(part)
+        let isKeyboard = _isKeyboard(part,
+                                     in: work)
 
         guard hints.contains(where: { $0 != nil })
         else {

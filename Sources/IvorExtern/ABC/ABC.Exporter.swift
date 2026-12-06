@@ -26,6 +26,11 @@ extension ABC {
 
 extension ABC.Exporter {
 
+    // MARK: Internal Type Properties
+
+    internal static let midiDirectiveName = ABCDirective.Name(stringValue: "MIDI").require()
+    internal static let programKeyword    = "program"
+
     // MARK: Internal Instance Methods
 
     internal func convert(_ work: Work,
@@ -42,8 +47,6 @@ extension ABC.Exporter {
 
     // MARK: Private Type Properties
 
-    private static let midiDirectiveName = ABCDirective.Name(stringValue: "MIDI").require()
-    private static let programKeyword    = "program"
     private static let scoreDirectiveName = ABCDirective.Name(stringValue: "score").require()
 
     // MARK: Private Type Methods
@@ -82,15 +85,16 @@ extension ABC.Exporter {
 
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)
-        let voiceGroups = parts.map { ExportLayout(part: $0).voiceParts(of: $0) }
+        let voiceGroups = parts.map { ExportLayout(part: $0, in: work).voiceParts(of: $0) }
         let voices = voiceGroups.flatMap(\.self)
         let header = _makeHeader(work: work,
                                  parts: voices,
-                                 voiceLayout: voiceLayout(parts: parts),
+                                 voiceLayout: voiceLayout(parts: parts, in: work),
                                  tempoMap: tempoMap,
                                  firstBar: bars.first,
                                  keyTable: keyTable)
         let body = try _makeBody(parts: voices,
+                                 work: work,
                                  sharedRolls: RollKey.sharedRolls(inGroups: voiceGroups),
                                  bars: bars,
                                  keyTable: keyTable,
@@ -209,52 +213,6 @@ extension ABC.Exporter {
         return fields
     }
 
-    // A `program`/`instrument` pair emits `%%MIDI program [c] n`, written
-    // in the voice's own body, where abc2midi applies it to that voice. `n`
-    // is the `midiProgram` extra's 1–128 General MIDI number, so the header
-    // says `%%MIDI programbase 1` (see `_makeHeader`); abc2midi otherwise
-    // counts from 0. The part's own `midiChannel` extra, if any, goes in
-    // each `program` directive's channel token; a part with no resolvable
-    // program writes it as a standalone `%%MIDI channel n` at the start
-    // instead of dropping the channel entirely.
-    //
-    // `program` has no room for a bank, so an entry with a `midiBank` extra
-    // also writes ABC 2.1's `%%MIDI voice instrument=n bank=m`, `m`
-    // counting from 1 (see `convertToVoiceInstrument(_:)`). abc2midi
-    // ignores it, which is why `program` is still written; the importer
-    // prefers it. It names no voice, so it applies to the voice whose body
-    // it's written in.
-    private static func _instrumentDirectives(_ part: Part<BeatTime, Pitch>) -> [(BeatTime, ABCDirective)] {
-        var directives: [(BeatTime, ABCDirective)] = []
-        let channel = intValue(part.extras, .midiChannel)
-
-        for entry in part.instrumentTable {
-            let exactProgram = intValue(entry.extras, .midiProgram)
-            let derivedProgram = GM1Instrument(name: entry.instrument.stringValue).map { Int($0.program.uintValue) }
-
-            if let program = exactProgram ?? derivedProgram {
-                let value = if let channel {
-                    "\(programKeyword) \(channel) \(program)"
-                } else {
-                    "\(programKeyword) \(program)"
-                }
-
-                directives.append((entry.time, ABCDirective(name: midiDirectiveName, value: value)))
-
-                if let bank = intValue(entry.extras, .midiBank) {
-                    directives.append((entry.time, ABCDirective(name: midiDirectiveName,
-                                                                value: "voice instrument=\(program) bank=\(bank + 1)")))
-                }
-            }
-        }
-
-        if directives.isEmpty, let channel {
-            directives.append((.zero, ABCDirective(name: midiDirectiveName, value: "channel \(channel)")))
-        }
-
-        return directives
-    }
-
     // Decoration symbols (Tier 1 flags + the `articulation` catch-all) plus
     // a `(` slur-start marker, both written immediately before a note/
     // chord's own symbol(s), from the tones attacked there — never from a
@@ -277,6 +235,7 @@ extension ABC.Exporter {
     }
 
     private static func _makeBody(parts: [Part<BeatTime, Pitch>],
+                                  work: Work,
                                   sharedRolls: [RollKey: Int],
                                   bars: [ExportBar],
                                   keyTable: KeyTable<BeatTime>,
@@ -290,6 +249,7 @@ extension ABC.Exporter {
             }
 
             body += try _makePartBody(part: parts[index],
+                                      work: work,
                                       partIndex: index,
                                       bars: bars,
                                       keyTable: keyTable,
@@ -349,7 +309,8 @@ extension ABC.Exporter {
         }
 
         let writesProgram = parts.contains { part in
-            _instrumentDirectives(part).contains { $0.1.value.hasPrefix(programKeyword + " ") }
+            instrumentDirectives(part,
+                                 work: work).contains { $0.1.value.hasPrefix(programKeyword + " ") }
         }
 
         if writesProgram {
@@ -375,6 +336,7 @@ extension ABC.Exporter {
     // written, as abcm2ps's `!ped!`/`!ped-up!` on the first note at or after
     // each change (see `_pedalDecorations(_:)`).
     private static func _makePartBody(part: Part<BeatTime, Pitch>,
+                                      work: Work,
                                       partIndex: Int,
                                       bars: [ExportBar],
                                       keyTable: KeyTable<BeatTime>,
@@ -382,7 +344,8 @@ extension ABC.Exporter {
                                       report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
         let tones = ExportTone.tones(of: part.mergedNoteTable)
         let annotations = _dynamicAnnotations(part.dynamicMap)
-        let directives = _instrumentDirectives(part)
+        let directives = instrumentDirectives(part,
+                                              work: work)
         let pedalDecorations = _pedalDecorations(part.pedals[.sustain])
         let endTime = bars.last?.end ?? .zero
         let barTimes = Set(bars.dropFirst().map(\.start))

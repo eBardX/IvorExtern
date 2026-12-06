@@ -172,25 +172,22 @@ internal func convertToExportClef(_ clef: MXLClef.Content) -> String? {
 // present, leaving the part's `InstrumentTable` empty.
 // `instrumentID` picks a `<score-instrument>` and its `<midi-instrument>`
 // by id; `nil` (or an id the part doesn't declare) takes the first.
-internal func convertToInstrument(_ scorePart: MusicXML.ScorePart,
-                                  instrumentID: String? = nil) -> Instrument? {
+internal func convertToInstrumentName(_ scorePart: MusicXML.ScorePart,
+                                      instrumentID: String? = nil) -> String? {
     let scoreInstrument = instrumentID.flatMap { id in scorePart.instrument.first { $0.id == id } } ?? scorePart.instrument.first
 
-    if let name = scoreInstrument?.name.nilIfEmpty {
-        return Instrument(stringValue: name)
+    if let name = scoreInstrument?.name.normalizingWhitespace().nilIfEmpty {
+        return name
     }
 
     let midiInstruments = scorePart.group2.compactMap(\.midiInstrument)
     let midiInstrument = instrumentID.flatMap { id in midiInstruments.first { $0.id == id } } ?? midiInstruments.first
 
     if let unpitched = midiInstrument?.midiUnpitched {
-        return Instrument(stringValue: generalMIDIPercussionName(note: Int(unpitched.uintValue) - 1))
+        return generalMIDIPercussionName(note: Int(unpitched.uintValue) - 1)
     }
 
-    guard let program = midiInstrument?.midiProgram.flatMap({ MIDIProgram(uintValue: $0.uintValue) })
-    else { return nil }
-
-    return Instrument(stringValue: GM1Instrument(program: program).name)
+    return midiInstrument?.midiProgram.flatMap { MIDIProgram(uintValue: $0.uintValue) }.map(generalMIDIName)
 }
 
 // The `<clef>` for an `exportClef` name, or `nil` for a name it doesn't know.

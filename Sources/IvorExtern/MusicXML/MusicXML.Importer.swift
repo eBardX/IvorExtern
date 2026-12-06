@@ -103,10 +103,12 @@ extension MusicXML.Importer {
         let groupNames = _groupNames(score)
         let strandsFromVoices = options.isOn(.strandsFromVoices, defaults: optionDefaults)
         var strandWarnings: [ExternWarning.Kind: Int] = [:]
+        let instruments = InstrumentCollector()
         let parts = results.map {
             _convert($0,
                      groupName: groupNames[$0.part.part.id],
                      strandsFromVoices: strandsFromVoices,
+                     instruments: instruments,
                      warnings: &strandWarnings)
         }
 
@@ -119,7 +121,9 @@ extension MusicXML.Importer {
                                                _makeTempoMap(results.flatMap(\.tempoEvents)),
                                                makeMeterTable(results.first?.barlines ?? []),
                                                makeKeyTable((results.first?.keyEvents ?? []).map { (time: $0.beatTime, key: $0.key) })),
-                        info: determineWorkInfo(score))
+                        info: determineWorkInfo(score),
+                        instruments: instruments.instruments,
+                        defaultInstrumentID: instruments.defaultInstrumentID)
 
         if options.isOn(.joinBracedParts, defaults: optionDefaults) {
             let partIDs = Dictionary(uniqueKeysWithValues: zip(results.map(\.part.part.id), work.partIDs))
@@ -160,6 +164,7 @@ extension MusicXML.Importer {
     private static func _convert(_ result: Walker.WalkResult,
                                  groupName: String?,
                                  strandsFromVoices: Bool,
+                                 instruments: InstrumentCollector,
                                  warnings: inout [ExternWarning.Kind: Int]) -> Part<BeatTime, Pitch> {
         let part = result.part
         let scorePart = part.part
@@ -209,9 +214,14 @@ extension MusicXML.Importer {
             }
 
             let instrumentID = _strandInstrumentID(layout.voices, warnings: &warnings).flatMap { $0 == firstInstrumentID ? nil : $0 }
+            let instrumentTable = instrumentID.map {
+                _makeInstrumentTable(scorePart,
+                                     instrumentID: $0,
+                                     instruments: instruments)
+            }
 
             strands.append(Strand(noteTable: noteTable,
-                                  instrumentTable: instrumentID.map { _makeInstrumentTable(scorePart, instrumentID: $0) },
+                                  instrumentTable: instrumentTable,
                                   extras: elements.isEmpty ? nil : Extras(elements: elements)))
         }
 
@@ -225,7 +235,8 @@ extension MusicXML.Importer {
         return Part(name: determinePartName(scorePart, groupName: groupName),
                     strands: strands,
                     dynamicMap: partMap,
-                    instrumentTable: _makeInstrumentTable(scorePart),
+                    instrumentTable: _makeInstrumentTable(scorePart,
+                                                          instruments: instruments),
                     panMap: _makePanMap(scorePart, result.panEvents),
                     pedals: _makePedals(result.pedalEvents),
                     harpPedals: makeHarpPedalTable(result.harpPedalEvents),
@@ -373,41 +384,38 @@ extension MusicXML.Importer {
 
     // An instrument assignment, like pan, applies to the whole MusicXML part
     // rather than any one voice — see the type-level comment above — so
-    // every voice split from the same part shares this one table. A part with
-    // no usable instrument data at all (no name, no `<midi-instrument>")
-    // gets an empty table, which reads as `Instrument.vanilla` via
-    // `InstrumentTable`'s own default. A `<midi-instrument>` that carries
-    // only bank/volume/unpitched data and no `<midi-program>` — so
-    // `convertToInstrument(_:)` can't name an instrument — still produces
-    // an explicit `.vanilla` entry rather than being dropped; otherwise that
-    // data would have nowhere to attach and would silently vanish on
-    // import. Its channel isn't instrument data: it goes in the part's own
-    // extras instead (see `_makeExtras`).
+    // every voice split from the same part shares this one table. Its one
+    // entry, at the start, refers to the definition `instruments` collects
+    // for the `<score-instrument>`'s name (see `convertToInstrumentName(_:)`)
+    // and abbreviation and the `<midi-instrument>`'s program and bank. A part
+    // with no usable instrument data at all (no name, no `<midi-instrument>`)
+    // gets an empty table: the work's default plays it. A `<midi-instrument>`
+    // that carries only volume data and nothing that names an instrument
+    // still produces an entry, one that returns to the default, so that the
+    // volume has somewhere to attach and doesn't vanish on import. Its
+    // channel isn't instrument data: it goes in the part's own extras
+    // instead (see `_makeExtras`).
     //
     // `instrumentID` picks the `<score-instrument>` (and its
     // `<midi-instrument>`) by id, for a strand whose notes name one; `nil`
     // takes the first, the part's.
     private static func _makeInstrumentTable(_ scorePart: MusicXML.ScorePart,
-                                             instrumentID: String? = nil) -> InstrumentTable<BeatTime> {
+                                             instrumentID: String? = nil,
+                                             instruments: InstrumentCollector) -> InstrumentTable<BeatTime> {
         var instrumentTable = InstrumentTable<BeatTime>()
         let scoreInstrument = instrumentID.flatMap { id in scorePart.instrument.first { $0.id == id } } ?? scorePart.instrument.first
         let midiInstruments = scorePart.group2.compactMap(\.midiInstrument)
         let midiInstrument = instrumentID.flatMap { id in midiInstruments.first { $0.id == id } } ?? midiInstruments.first
-        let instrument = convertToInstrument(scorePart, instrumentID: instrumentID)
+        // `<midi-program>` is already 1-based, per MusicXML's own convention, and `<midi-bank>`
+        // numbers banks from 1, where a definition's bank counts from 0, the value sent.
+        let definitionID = convertToInstrumentName(scorePart, instrumentID: instrumentID).flatMap {
+            instruments.instrumentID(name: $0,
+                                     shortName: scoreInstrument?.abbreviation,
+                                     program: midiInstrument?.midiProgram.map { Int($0.uintValue) },
+                                     bank: midiInstrument?.midiBank.map { Int($0.uintValue) - 1 })
+        }
 
         var elements: [Extra] = []
-
-        // `<midi-bank>` numbers banks from 1; the `midiBank` extra, from
-        // 0, the value sent.
-        if let bank = midiInstrument?.midiBank {
-            elements.append(Extra(name: Extra.midiBank.name, values: [.int(Int(bank.uintValue) - 1)]))
-        }
-
-        // `<midi-program>`/`<midi-unpitched>` are already 1-based, per MusicXML's own convention —
-        // stored as declared, no `- 1`, since `midiProgram` is 1-128 whatever the format.
-        if let program = midiInstrument?.midiProgram {
-            elements.append(Extra(name: Extra.midiProgram.name, values: [.int(Int(program.uintValue))]))
-        }
 
         if let volume = midiInstrument?.volume {
             elements.append(Extra(name: Extra.midiVolume.name, values: [.double(volume)]))
@@ -417,20 +425,9 @@ extension MusicXML.Importer {
             elements.append(Extra(name: Extra.midiUnpitched.name, values: [.int(Int(unpitched.uintValue))]))
         }
 
-        // `<instrument-name>` names the instrument for display as well
-        // as for playback (see `convertToInstrument(_:)`), so it's also
-        // kept as an `instrumentName` extra, alongside its abbreviation.
-        if let name = scoreInstrument?.name.normalizingWhitespace().nilIfEmpty {
-            elements.append(Extra(name: Extra.instrumentName.name, values: [.string(name)]))
-        }
-
-        if let abbreviation = scoreInstrument?.abbreviation?.normalizingWhitespace().nilIfEmpty {
-            elements.append(Extra(name: Extra.instrumentAbbreviation.name, values: [.string(abbreviation)]))
-        }
-
-        if instrument != nil || !elements.isEmpty {
+        if definitionID != nil || !elements.isEmpty {
             instrumentTable.insert(time: .zero,
-                                   instrument: instrument ?? .vanilla,
+                                   instrumentID: definitionID,
                                    extras: elements.isEmpty ? nil : Extras(elements: elements))
         }
 
@@ -455,8 +452,8 @@ extension MusicXML.Importer {
         // the map would interpolate it away between entries). A part
         // declaring elevation but no pan at all still needs an entry at
         // `.zero` to carry it, so one facing straight ahead is synthesized,
-        // the same way `_makeInstrumentTable` falls back to a `.vanilla`
-        // instrument.
+        // the same way `_makeInstrumentTable` falls back to an entry that
+        // returns to the default instrument.
         let defaultEvent = _makeDefaultPanEvent(scorePart)
             ?? (elevation != nil ? (beatTime: BeatTime.zero, pan: Pan.center) : nil)
         let allEvents = defaultEvent.map { [$0] + events } ?? events

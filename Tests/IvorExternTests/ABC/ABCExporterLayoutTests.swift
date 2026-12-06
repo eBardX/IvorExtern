@@ -17,7 +17,7 @@ struct ABCExporterLayoutTests {
 extension ABCExporterLayoutTests {
     @Test
     func voiceLayout_keyboardWithoutHints_bracesAStaffPerStrand() {
-        let layout = ABC.Exporter.voiceLayout(parts: [unhintedPart(instrument: "Acoustic Grand Piano")])
+        let layout = ABC.Exporter.voiceLayout(parts: [unhintedPart(instrument: "Acoustic Grand Piano")], in: testWork())
 
         #expect(layout.clefs == [convertToABCClef("treble"), convertToABCClef("bass")])
         #expect(layout.score == "{V1 | V2}")
@@ -26,7 +26,8 @@ extension ABCExporterLayoutTests {
     @Test
     func voiceLayout_numbersVoicesThroughTheWork() {
         let layout = ABC.Exporter.voiceLayout(parts: [Part(name: "Solo", noteTable: quarterNotes([.c4])),
-                                                      unhintedPart(instrument: "Flute")])
+                                                      unhintedPart(instrument: "Flute")],
+                                              in: testWork())
 
         #expect(layout.clefs.count == 3)
         #expect(layout.clefs[0] == nil)
@@ -35,7 +36,7 @@ extension ABCExporterLayoutTests {
 
     @Test
     func voiceLayout_oneStaffOfTwoVoices_parenthesizesThem() {
-        let layout = ABC.Exporter.voiceLayout(parts: [unhintedPart(instrument: "Flute")])
+        let layout = ABC.Exporter.voiceLayout(parts: [unhintedPart(instrument: "Flute")], in: testWork())
 
         #expect(layout.clefs.allSatisfy { $0 != nil })
         #expect(layout.score == "(V1 V2)")
@@ -55,7 +56,10 @@ extension ABCExporterLayoutTests {
             [V:F1] e f|
             [V:F2] c d|
             """)
-        let abc = try writeABC(Work(name: "Flutes", content: .standardBeat(original, TempoMap(), MeterTable(), KeyTable())))
+        let abc = try writeABC(Work(name: "Flutes",
+                                    content: .standardBeat(original, TempoMap(), MeterTable(), KeyTable()),
+                                    instruments: testInstruments(),
+                                    defaultInstrumentID: vanillaID))
         let flutes = try onlyABCPart(abc)
 
         #expect(abc.contains("%%score (V1 V2)"))
@@ -78,7 +82,8 @@ extension ABCExporterLayoutTests {
     @Test
     func voiceLayout_singleVoiceParts_writeNoScoreAndNoClefs() {
         let layout = ABC.Exporter.voiceLayout(parts: [Part(name: "A", noteTable: quarterNotes([.c4])),
-                                                      Part(name: "B", noteTable: quarterNotes([.c3]))])
+                                                      Part(name: "B", noteTable: quarterNotes([.c3]))],
+                                              in: testWork())
 
         #expect(layout.clefs == [nil, nil])
         #expect(layout.score == nil)
@@ -88,7 +93,7 @@ extension ABCExporterLayoutTests {
     func voiceLayout_singleVoiceWithAClefHint_writesItsClef() {
         let part = Part(name: "Cello",
                         strands: [Strand(noteTable: quarterNotes([.c3]), extras: staffExtras(1, clef: "bass"))])
-        let layout = ABC.Exporter.voiceLayout(parts: [part])
+        let layout = ABC.Exporter.voiceLayout(parts: [part], in: testWork())
 
         #expect(layout.clefs == [convertToABCClef("bass")])
         #expect(layout.score == nil)

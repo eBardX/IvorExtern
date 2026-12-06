@@ -57,7 +57,9 @@ extension MIDIFormatterTests {
                             content: .keyboardBeat([part],
                                                    TempoMap(),
                                                    MeterTable(),
-                                                   KeyTable()))
+                                                   KeyTable()),
+                            instruments: testInstruments(),
+                            defaultInstrumentID: vanillaID)
 
         let exportedSequence = try MIDI.Exporter().convert(original)
         let data = try MIDI.Formatter().format(exportedSequence)

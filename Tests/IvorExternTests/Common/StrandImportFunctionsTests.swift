@@ -70,7 +70,10 @@ extension StrandImportFunctionsTests {
     func droppingEmptyStrands_removesThem() throws {
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.c4])), Strand()])
-        let work = Work(name: "W", content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()))
+        let work = Work(name: "W",
+                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
         let parts = try #require(standardBeatParts(of: droppingEmptyStrands(work)))
 
         #expect(parts.map(\.strands.count) == [1])
@@ -159,7 +162,7 @@ extension StrandImportFunctionsTests {
                                     strandsFromVoices: false)
 
         #expect(part.strands[0].instrumentTable == nil)
-        #expect(part.strands[1].instrumentTable?.map(\.instrument) == [Instrument("Violin")])
+        #expect(part.strands[1].instrumentTable?.map(\.instrumentID) == [instrumentID("Violin")])
     }
 
     @Test

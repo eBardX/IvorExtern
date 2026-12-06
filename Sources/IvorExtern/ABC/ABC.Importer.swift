@@ -61,6 +61,7 @@ extension ABC.Importer {
                                  workIndex: Int) throws(ABC.Error) -> Work {
         let results = try Walker().walk(tune, fileHeader: fileHeader)
         let directives = _findMIDIDirectives(tune, fileHeader: fileHeader)
+        let instruments = InstrumentCollector()
         var voices: [Part<BeatTime, Pitch>] = []
         var clefs: [String?] = []
         var identities: [ABC.Voice?] = []
@@ -72,7 +73,8 @@ extension ABC.Importer {
             else { continue }
 
             let (instrumentTable, extras) = _makeInstrumentTableAndExtras(voiceID: result.identity?.id,
-                                                                          directives: directives)
+                                                                          directives: directives,
+                                                                          instruments: instruments)
             var indices = [voices.count]
 
             voices.append(Part(name: determinePartName(result.identity),
@@ -137,7 +139,9 @@ extension ABC.Importer {
                                            _makeKeyTable(results)),
                     info: _makeInfo(tune,
                                     fileHeader: fileHeader,
-                                    version: version))
+                                    version: version),
+                    instruments: instruments.instruments,
+                    defaultInstrumentID: instruments.defaultInstrumentID)
     }
 
     // Normalization rewrites the tunebook's version to the current one, so
@@ -434,14 +438,17 @@ extension ABC.Importer {
     // token wins over a standalone `channel` directive, and that channel
     // applies whichever directive gave the instrument. It's kept in the
     // part's own `midiChannel` extra rather than on an instrument table
-    // entry, since it holds for the whole tune.
+    // entry, since it holds for the whole tune. The program (and bank) go on
+    // the instrument definition `instruments` collects for them, named after
+    // the program's General MIDI name.
     //
     // `%%MIDI program` numbers count from `%%MIDI programbase`: 0 unless a
     // directive says 1, as in abc2midi, though the ABC standard counts from
     // 1. abc2midi keeps the last `programbase` it reads, so this does too.
     //
     private static func _makeInstrumentTableAndExtras(voiceID: ABC.Voice.ID?,
-                                                      directives: MIDIDirectives) -> (InstrumentTable<BeatTime>, Extras?) {
+                                                      directives: MIDIDirectives,
+                                                      instruments: InstrumentCollector) -> (InstrumentTable<BeatTime>, Extras?) {
         let own = directives.byVoice[voiceID] ?? []
         let programBase = directives.all.compactMap(convertToProgramBase).last ?? 0
 
@@ -453,27 +460,24 @@ extension ABC.Importer {
             _first(in: directives.all) { convertToVoiceInstrument($0).flatMap { $0.voiceID == voiceID ? $0 : nil } }
         }
         let voice = namedVoice ?? first { convertToVoiceInstrument($0).flatMap { $0.voiceID == nil ? $0 : nil } }
-        let program = first { convertToInstrument($0, programBase: programBase) }
+        let program = first { convertToProgram($0, programBase: programBase) }
         let channel = program?.channel ?? first(convertToChannel)
-        var elements: [Extra] = []
-        var instrument: Instrument = .vanilla
+        var instrumentID: InstrumentID?
 
         if let voice {
-            instrument = voice.instrument
-            elements.append(Extra(name: Extra.midiProgram.name, values: [.int(voice.program)]))
-
-            if let bank = voice.bank {
-                elements.append(Extra(name: Extra.midiBank.name, values: [.int(bank)]))
-            }
+            instrumentID = instruments.instrumentID(name: voice.name,
+                                                    program: voice.program,
+                                                    bank: voice.bank)
         } else if let program {
-            instrument = program.instrument
-            elements.append(Extra(name: Extra.midiProgram.name, values: [.int(program.program)]))
+            instrumentID = instruments.instrumentID(name: program.name,
+                                                    program: program.program)
         }
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        if !elements.isEmpty {
-            instrumentTable.insert(time: .zero, instrument: instrument, extras: Extras(elements: elements))
+        if let instrumentID {
+            instrumentTable.insert(time: .zero,
+                                   instrumentID: instrumentID)
         }
 
         let extras = channel.map { Extras(elements: [Extra(name: Extra.midiChannel.name, values: [.int($0)])]) }

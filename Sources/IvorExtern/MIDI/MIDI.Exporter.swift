@@ -1,6 +1,7 @@
 // © 2025–2026 John Gary Pusey (see LICENSE.md)
 
 internal import Foundation
+internal import IvorInstrument
 internal import IvorModel
 internal import IvorTiming
 internal import IvorTuning
@@ -129,39 +130,6 @@ extension MIDI.Exporter {
         return channels
     }
 
-    // A wall-time work is always written with a timecode division, since a
-    // metrical one would need a tempo to measure wall time by: the one it
-    // was imported with (see `determineTimeCode`), if any, otherwise
-    // `exportTimeCode` (by default 25 frames per second at 40 ticks per
-    // frame — one tick per millisecond). Its first track carries the work's name and SMPTE
-    // Offset (see `_smpteOffset`), but neither tempo nor time signature
-    // events. Its key signatures go on that track too.
-    private static func _convert(name: String,
-                                 info: Work.Info,
-                                 parts: [Part<WallTime, NoteNumber>],
-                                 keyTable: KeyTable<WallTime>,
-                                 fermataTimes: [WallTime],
-                                 timeCode: MIDI.TimeCode?,
-                                 exportTimeCode: MIDI.TimeCode,
-                                 smpteStartTime: SMPTETime) throws(MIDI.Error) -> MIDI.Sequence {
-        let timeCode = timeCode ?? exportTimeCode
-        let tickMap = MIDI.WallTickMap(timeCode: timeCode)
-        let headerEvents = _headerEvents(name: name,
-                                         info: info,
-                                         smpteOffset: _smpteOffset(smpteStartTime,
-                                                                   .timeCode(timeCode)))
-        var tracks = [MIDI.Track(events: headerEvents
-                                     + keySignatureEvents(keyTable, tickMap: tickMap)
-                                     + _fermataMarkerEvents(fermataTimes, tickMap: tickMap))]
-
-        tracks += try _convert(parts: parts,
-                               tickMap: tickMap)
-
-        return MIDI.Sequence(format: .format1,
-                             division: .timeCode(timeCode),
-                             tracks: tracks)
-    }
-
     private static func _convert(name: String,
                                  info: Work.Info,
                                  smpteOffset: SMPTETime?,
@@ -203,6 +171,7 @@ extension MIDI.Exporter {
     private static func _convert<TickMap: MIDI.ExportTimeMap>(part: Part<TickMap.TimeType, NoteNumber>,
                                                               groups: [ChannelGroup<TickMap.TimeType, NoteNumber>],
                                                               channels: [MIDI.Channel],
+                                                              work: Work,
                                                               tickMap: TickMap) throws(MIDI.Error) -> [MIDI.Track] {
         var tracks: [MIDI.Track] = []
 
@@ -224,7 +193,7 @@ extension MIDI.Exporter {
             }
 
             for (index, other) in groups.enumerated() where (other.strandIndices.first ?? 0) == strandIndex {
-                events += _instrumentEvents(other.instrumentTable, channel: channels[index], tickMap: tickMap)
+                events += instrumentEvents(other.instrumentTable, of: work, channel: channels[index], tickMap: tickMap)
 
                 events += _expressionEvents(other.dynamicMap, channel: channels[index], tickMap: tickMap)
             }
@@ -248,6 +217,7 @@ extension MIDI.Exporter {
     }
 
     private static func _convert<TickMap: MIDI.ExportTimeMap>(parts: [Part<TickMap.TimeType, NoteNumber>],
+                                                              work: Work,
                                                               tickMap: TickMap) throws(MIDI.Error) -> [MIDI.Track] {
         let partGroups = parts.map { (part: $0, groups: ChannelGroup.groups(of: $0)) }
         let channels = try _assignChannels(partGroups)
@@ -257,6 +227,7 @@ extension MIDI.Exporter {
             try tracks += _convert(part: entry.part,
                                    groups: entry.groups,
                                    channels: partChannels,
+                                   work: work,
                                    tickMap: tickMap)
         }
 
@@ -281,18 +252,48 @@ extension MIDI.Exporter {
                                 tickRate: tickRate)
 
         case let .keyboardWall(parts, keyTable):
-            return try _convert(name: work.info.title ?? work.name,
-                                info: work.info,
+            return try _convert(work: work,
                                 parts: parts,
                                 keyTable: keyTable,
                                 fermataTimes: fermataTimes.compactMap { if case let .wall(time) = $0 { time } else { nil } },
                                 timeCode: timeCode,
-                                exportTimeCode: exportTimeCode,
-                                smpteStartTime: work.smpteStartTime)
+                                exportTimeCode: exportTimeCode)
 
         default:
             throw MIDI.Error.unsupportedPitchNotation(work.pitchNotation)
         }
+    }
+
+    // A wall-time work is always written with a timecode division, since a
+    // metrical one would need a tempo to measure wall time by: the one it
+    // was imported with (see `determineTimeCode`), if any, otherwise
+    // `exportTimeCode` (by default 25 frames per second at 40 ticks per
+    // frame — one tick per millisecond). Its first track carries the work's name and SMPTE
+    // Offset (see `_smpteOffset`), but neither tempo nor time signature
+    // events. Its key signatures go on that track too.
+    private static func _convert(work: Work,
+                                 parts: [Part<WallTime, NoteNumber>],
+                                 keyTable: KeyTable<WallTime>,
+                                 fermataTimes: [WallTime],
+                                 timeCode: MIDI.TimeCode?,
+                                 exportTimeCode: MIDI.TimeCode) throws(MIDI.Error) -> MIDI.Sequence {
+        let timeCode = timeCode ?? exportTimeCode
+        let tickMap = MIDI.WallTickMap(timeCode: timeCode)
+        let headerEvents = _headerEvents(name: work.info.title ?? work.name,
+                                         info: work.info,
+                                         smpteOffset: _smpteOffset(work.smpteStartTime,
+                                                                   .timeCode(timeCode)))
+        var tracks = [MIDI.Track(events: headerEvents
+                                     + keySignatureEvents(keyTable, tickMap: tickMap)
+                                     + _fermataMarkerEvents(fermataTimes, tickMap: tickMap))]
+
+        tracks += try _convert(parts: parts,
+                               work: work,
+                               tickMap: tickMap)
+
+        return MIDI.Sequence(format: .format1,
+                             division: .timeCode(timeCode),
+                             tracks: tracks)
     }
 
     // A beat-time work imported from a file with a timecode division (see
@@ -324,6 +325,7 @@ extension MIDI.Exporter {
                                    tickMap: tickMap))
 
         tracks += try _convert(parts: parts,
+                               work: work,
                                tickMap: tickMap)
 
         return MIDI.Sequence(format: .format1,
@@ -394,56 +396,6 @@ extension MIDI.Exporter {
 
         if let smpteOffset {
             events.append(.meta(.zero, .smpteOffset(smpteOffset)))
-        }
-
-        return events
-    }
-
-    // Emits a Program Change at the part's initial instrument and at every
-    // subsequent `instrumentTable` change point. A lookup miss against the
-    // General MIDI table omits the directive entirely rather than
-    // defaulting to program 0. A `midiProgram` extra overrides the derived
-    // program number when present (see `Extra+Ivor.swift`); a
-    // `midiBank`/`midiVolume` extra on the entry emits a Bank Select MSB/
-    // LSB pair / Channel Volume event immediately before the Program
-    // Change, MIDI convention order — the reverse of the combine
-    // `MIDI.Importer._makeInstrumentTable` does on the way in. The
-    // instrument's display name (its `instrumentName` extra), or failing
-    // that its own name, is also written as an Instrument Name (`FF 04`)
-    // meta event immediately ahead of the Program Change, unconditionally —
-    // the same "always write the resolved name" choice
-    // `MusicXML.Exporter`'s own `<score-instrument name=…>` makes — so an
-    // explicit name that doesn't match its program's generic General MIDI
-    // name (see `MIDI.Importer._makeInstrumentTable`) round-trips rather than
-    // silently degrading to that generic name.
-    private static func _instrumentEvents<TickMap: MIDI.ExportTimeMap>(_ instrumentTable: InstrumentTable<TickMap.TimeType>,
-                                                                       channel: MIDI.Channel,
-                                                                       tickMap: TickMap) -> [MIDI.Event] {
-        var events: [MIDI.Event] = []
-
-        for entry in instrumentTable {
-            let exactProgram = intValue(entry.extras, .midiProgram).flatMap {
-                $0 >= 1 ? MIDI.Program(uintValue: UInt($0)) : nil
-            }
-
-            if let eventTime = tickMap.eventTime(at: entry.time),
-               let program = exactProgram ?? convertToMIDIProgram(entry.instrument) {
-                if let bank = intValue(entry.extras, .midiBank).flatMap(UInt.init(exactly:)).flatMap(MIDIBank.init(uintValue:)) {
-                    events.append(.midi(eventTime, .controlChange(channel, .bankSelectMSB, bank.msb)))
-                    events.append(.midi(eventTime, .controlChange(channel, .bankSelectLSB, bank.lsb)))
-                }
-
-                if let volume = doubleValue(entry.extras, .midiVolume),
-                   let value = UInt(exactly: (volume / 100.0 * 127.0).rounded()).flatMap(MIDIData1Value.init(uintValue:)) {
-                    events.append(.midi(eventTime, .controlChange(channel, .channelVolumeMSB, value)))
-                }
-
-                if let instrumentName = convertToMIDIText(stringValue(entry.extras, .instrumentName) ?? entry.instrument.stringValue) {
-                    events.append(.meta(eventTime, .instrumentName(instrumentName)))
-                }
-
-                events.append(.midi(eventTime, .programChange(channel, program)))
-            }
         }
 
         return events

@@ -478,7 +478,6 @@ extension Guido.Importer.Walker {
             context.tieArmed = false
 
             context.instrumentEvents.append((beatTime: context.currentBeatTime,
-                                             instrument: convertToInstrument(instrument),
                                              tag: instrument))
 
             if context.instrumentName == nil {

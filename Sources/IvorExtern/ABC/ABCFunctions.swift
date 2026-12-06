@@ -386,44 +386,6 @@ internal func convertToFlagCount(_ duration: BeatDuration) -> UInt {
     return flags
 }
 
-// abc2midi's `%%MIDI program [channel] program-number` directive is the
-// usual way to give an ABC voice an instrument — ABC itself has no
-// built-in instrument concept. `ABCDirective.Name` only recognizes a
-// handful of standard directive names with typed payloads (see its doc
-// comment), so a `MIDI` directive's own `program`/channel/program-number
-// sub-syntax is never parsed upstream; this hand-parses it out of the raw
-// value text instead. The optional leading MIDI channel number, when
-// written, is the middle token between `program` and the trailing program
-// number — surfaced as `channel` for a `midiChannel` extra (see
-// `Extra+Ivor.swift`); `nil` when the directive omits it.
-//
-// `program-number` counts from `programBase` (see
-// `convertToProgramBase(_:)`). abc2midi has counted from 0 since 2003, the
-// MIDI wire value, but its old documentation said 1–128, and the ABC
-// standard followed that; abc2midi's `CHANGES` (June 2 2017) tells the
-// story. The returned `program` is always the 1–128 General MIDI number,
-// as the `midiProgram` extra holds it.
-internal func convertToInstrument(_ directive: ABCDirective,
-                                  programBase: Int) -> (instrument: Instrument, channel: Int?, program: Int)? {
-    guard directive.name.stringValue.lowercased() == "midi"
-    else { return nil }
-
-    let tokens = directive.value.split(whereSeparator: \.isWhitespace)
-
-    guard let keyword = tokens.first,
-          keyword.lowercased() == "program",
-          let programToken = tokens.last,
-          let number = Int(programToken),
-          case let program = number - programBase + 1,
-          let midiProgram = UInt(exactly: program).flatMap({ MIDIProgram(uintValue: $0) }),
-          let instrument = Instrument(stringValue: GM1Instrument(program: midiProgram).name)
-    else { return nil }
-
-    let channel = tokens.count == 3 ? Int(tokens[1]) : nil
-
-    return (instrument, channel, program)
-}
-
 // An ABC letter's letter.
 internal func convertToPitchLetter(_ letter: ABCPitch.Letter) -> Pitch.Letter {
     switch letter {
@@ -448,6 +410,43 @@ internal func convertToPitchLetter(_ letter: ABCPitch.Letter) -> Pitch.Letter {
     case .g:
         .g
     }
+}
+
+// abc2midi's `%%MIDI program [channel] program-number` directive is the
+// usual way to give an ABC voice an instrument — ABC itself has no
+// built-in instrument concept. `ABCDirective.Name` only recognizes a
+// handful of standard directive names with typed payloads (see its doc
+// comment), so a `MIDI` directive's own `program`/channel/program-number
+// sub-syntax is never parsed upstream; this hand-parses it out of the raw
+// value text instead. The optional leading MIDI channel number, when
+// written, is the middle token between `program` and the trailing program
+// number — surfaced as `channel` for a `midiChannel` extra (see
+// `Extra+Ivor.swift`); `nil` when the directive omits it.
+//
+// `program-number` counts from `programBase` (see
+// `convertToProgramBase(_:)`). abc2midi has counted from 0 since 2003, the
+// MIDI wire value, but its old documentation said 1–128, and the ABC
+// standard followed that; abc2midi's `CHANGES` (June 2 2017) tells the
+// story. The returned `program` is always the 1–128 General MIDI number,
+// as an instrument definition holds it, and `name` its General MIDI name.
+internal func convertToProgram(_ directive: ABCDirective,
+                               programBase: Int) -> (name: String, channel: Int?, program: Int)? {
+    guard directive.name.stringValue.lowercased() == "midi"
+    else { return nil }
+
+    let tokens = directive.value.split(whereSeparator: \.isWhitespace)
+
+    guard let keyword = tokens.first,
+          keyword.lowercased() == "program",
+          let programToken = tokens.last,
+          let number = Int(programToken),
+          case let program = number - programBase + 1,
+          let midiProgram = UInt(exactly: program).flatMap({ MIDIProgram(uintValue: $0) })
+    else { return nil }
+
+    let channel = tokens.count == 3 ? Int(tokens[1]) : nil
+
+    return (generalMIDIName(midiProgram), channel, program)
 }
 
 // abc2midi's `%%MIDI programbase n`, which says whether `%%MIDI program`
@@ -498,10 +497,10 @@ internal func convertToTempo(_ tempo: ABCTempo) -> Tempo? {
 // directive (§11.2), which assigns an instrument to one voice — the voice
 // `ID` names or, without one, the current voice. Both numbers count from
 // 1, whatever `%%MIDI programbase` says (abc2midi doesn't read this
-// directive at all): `n` is the 1–128 General MIDI number, as the
-// `midiProgram` extra holds it, but `bank` comes back as `m − 1`, the
-// 0-based combined Bank Select value the `midiBank` extra holds, so the
-// default bank 1 is bank 0. A directive with no `instrument=` (just
+// directive at all): `n` is the 1–128 General MIDI number, as an
+// instrument definition holds it, but `bank` comes back as `m − 1`, the
+// 0-based combined Bank Select value a definition holds, so the default
+// bank 1 is bank 0. A directive with no `instrument=` (just
 // `mute`, say) assigns nothing and gives `nil`; `mute` itself is ignored,
 // as there's nowhere to keep it, and so is a `bank=` out of range.
 internal func convertToVoiceInstrument(_ directive: ABCDirective) -> ABC.VoiceInstrument? {
@@ -534,14 +533,13 @@ internal func convertToVoiceInstrument(_ directive: ABCDirective) -> ABC.VoiceIn
     }
 
     guard let program = settings["instrument"],
-          let midiProgram = UInt(exactly: program).flatMap({ MIDIProgram(uintValue: $0) }),
-          let instrument = Instrument(stringValue: GM1Instrument(program: midiProgram).name)
+          let midiProgram = UInt(exactly: program).flatMap({ MIDIProgram(uintValue: $0) })
     else { return nil }
 
     let bank = settings["bank"].flatMap { (1...16_384).contains($0) ? $0 - 1 : nil }
 
     return ABC.VoiceInstrument(bank: bank,
-                               instrument: instrument,
+                               name: generalMIDIName(midiProgram),
                                program: program,
                                voiceID: voiceID)
 }

@@ -59,15 +59,15 @@ extension ExtraFunctionsTests {
 
     @Test
     func stringValue_bareFlag_isNil() {
-        let extras = Extras(elements: [Extra(name: Extra.instrumentName.name, values: [])])
+        let extras = Extras(elements: [Extra(name: Extra.tempoText.name, values: [])])
 
-        #expect(stringValue(extras, .instrumentName) == nil)
+        #expect(stringValue(extras, .tempoText) == nil)
     }
 
     @Test
     func stringValue_stringPayload() {
-        let extras = Extras(elements: [Extra(name: Extra.instrumentName.name, values: [.string("Flauto 1")])])
+        let extras = Extras(elements: [Extra(name: Extra.tempoText.name, values: [.string("Flauto 1")])])
 
-        #expect(stringValue(extras, .instrumentName) == "Flauto 1")
+        #expect(stringValue(extras, .tempoText) == "Flauto 1")
     }
 }

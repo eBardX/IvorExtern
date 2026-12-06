@@ -62,7 +62,9 @@ internal func keyedKeyboardWork(_ table: KeyTable<BeatTime>,
                 content: .keyboardBeat([Part(name: "Piano", noteTable: noteTable)],
                                        TempoMap(),
                                        MeterTable(),
-                                       table))
+                                       table),
+                instruments: testInstruments(),
+                defaultInstrumentID: vanillaID)
 }
 
 // A one-part standard-beat work with the given key table and
@@ -82,5 +84,7 @@ internal func keyedStandardWork(_ table: KeyTable<BeatTime>,
                 content: .standardBeat([Part(name: "Piano", noteTable: noteTable)],
                                        TempoMap(),
                                        meterTable,
-                                       table))
+                                       table),
+                instruments: testInstruments(),
+                defaultInstrumentID: vanillaID)
 }

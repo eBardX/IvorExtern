@@ -2,6 +2,7 @@
 
 import Foundation
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorMXL
 import IvorTiming
@@ -405,7 +406,7 @@ extension MusicXMLImporterTests {
     }
 
     @Test
-    func read_midiInstrumentChannelAndBank_populatesExtras() throws {
+    func read_midiInstrumentChannelAndBank_reachPartAndDefinition() throws {
         let musicXML = """
             <?xml version="1.0" encoding="UTF-8"?>
             <score-partwise version="4.0">
@@ -413,7 +414,9 @@ extension MusicXMLImporterTests {
                 <score-part id="P1">
                   <part-name>Violin</part-name>
                   <score-instrument id="P1-I1"><instrument-name>Violin</instrument-name></score-instrument>
-                  <midi-instrument id="P1-I1"><midi-channel>3</midi-channel><midi-bank>131</midi-bank></midi-instrument>
+                  <midi-instrument id="P1-I1">
+                    <midi-channel>3</midi-channel><midi-bank>131</midi-bank><midi-program>41</midi-program>
+                  </midi-instrument>
                 </score-part>
               </part-list>
               <part id="P1">
@@ -432,11 +435,7 @@ extension MusicXMLImporterTests {
         else { Issue.record("Expected standardBeat content"); return }
 
         let foundChannel = intValue(parts.first?.extras, .midiChannel)
-        var foundBank: Int?
-
-        for entry in parts.first?.instrumentTable ?? InstrumentTable() {
-            foundBank = intValue(entry.extras, .midiBank)
-        }
+        let foundBank = try work.instrument(in: #require(parts.first), at: .zero).profile.defaultProgram?.bank
 
         #expect(foundChannel == 3)
         // `<midi-bank>131</midi-bank>` numbers from 1.
@@ -654,19 +653,23 @@ extension MusicXMLImporterTests {
             """)
         let keys = try onlyMusicXMLPart(musicXML)
 
-        #expect(keys.instrumentTable.map(\.instrument) == [Instrument("Piano")])
+        let work = fourFourWork(keys)
+
+        #expect(instrumentNames(keys.instrumentTable, in: work) == ["Piano"])
         #expect(keys.strands[0].instrumentTable == nil)
-        #expect(keys.strands[1].instrumentTable?.map(\.instrument) == [Instrument("Celesta")])
+        #expect(try instrumentNames(#require(keys.strands[1].instrumentTable), in: work) == ["Celesta"])
 
         //
         // Exported, the celesta strand's notes name their own `<score-instrument>`.
         //
-        let score = try MusicXML.Exporter().convert(fourFourWork(keys))
+        let score = try MusicXML.Exporter().convert(work)
         let instrumentIDs = notes(in: score).compactMap { $0.instrument.first?.id }
 
         #expect(score.partList.items.count == 1)
         #expect(instrumentIDs == ["P1-I2"])
-        #expect(try onlyMusicXMLPart(writeMusicXML(fourFourWork(keys))).strands[1].instrumentTable?.map(\.instrument) == [Instrument("Celesta")])
+        let reimported = try onlyMusicXMLPart(writeMusicXML(work))
+
+        #expect(try instrumentNames(#require(reimported.strands[1].instrumentTable), in: fourFourWork(reimported)) == ["Celesta"])
     }
 
     @Test
@@ -806,11 +809,11 @@ extension MusicXMLImporterTests {
         guard case let .standardBeat(parts, _, _, _) = work.content.cases
         else { Issue.record("Expected standardBeat content"); return }
 
-        #expect(parts.first?.instrumentTable[.zero] == Instrument("Violin"))
+        #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
     }
 
     @Test
-    func read_scorePart_populatesInstrumentExtras() throws {
+    func read_scorePart_namesTheDefinition() throws {
         let work = try readMusicXML(header: "",
                                     scorePart: """
                                 <part-name>Flute</part-name>
@@ -822,8 +825,39 @@ extension MusicXMLImporterTests {
         let part = try #require(standardBeatParts(of: work)?.first)
         let entry = try #require(part.instrumentTable.first)
 
-        #expect(stringValue(entry.extras, .instrumentName) == "Flauto 1")
-        #expect(stringValue(entry.extras, .instrumentAbbreviation) == "Fl. 1")
+        #expect(entry.extras == nil)
+        #expect(instrument(entry.instrumentID, in: work) == testInstrument("Flauto 1", shortName: "Fl. 1"))
+    }
+
+    @Test
+    func read_scorePart_shortNameProgramAndBank_makeTheDefinition() throws {
+        let work = try readMusicXML(header: "",
+                                    scorePart: """
+                                        <part-name>Strings</part-name>
+                                        <score-instrument id="P1-I1">
+                                          <instrument-name>Strings 1</instrument-name>
+                                          <instrument-abbreviation>Str. 1</instrument-abbreviation>
+                                        </score-instrument>
+                                        <midi-instrument id="P1-I1"><midi-bank>131</midi-bank><midi-program>49</midi-program></midi-instrument>
+                                        """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero) == testInstrument("Strings 1", shortName: "Str. 1", program: 49, bank: 130))
+    }
+
+    @Test
+    func read_scorePart_volumeOnly_isANilEntryWithItsExtra() throws {
+        let work = try readMusicXML(header: "",
+                                    scorePart: """
+                                        <part-name>Lead</part-name>
+                                        <midi-instrument id="P1-I1"><volume>80</volume></midi-instrument>
+                                        """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let entry = try #require(part.instrumentTable.first)
+
+        #expect(entry.instrumentID == nil)
+        #expect(doubleValue(entry.extras, .midiVolume) == 80)
+        #expect(work.instruments.count == 1)
     }
 
     @Test
@@ -864,6 +898,29 @@ extension MusicXMLImporterTests {
 
         #expect(!(parts.first?.panMap.isEmpty ?? true))
         #expect(parts.first?.panMap[.zero] == .center)
+    }
+
+    @Test
+    func read_scoreParts_sameInstrumentAndProgram_shareADefinition() throws {
+        let flute = """
+            <part-name>Flute</part-name>
+            <score-instrument id="I1"><instrument-name>Flute</instrument-name></score-instrument>
+            <midi-instrument id="I1"><midi-program>74</midi-program></midi-instrument>
+            """
+        let piccolo = """
+            <part-name>Flute</part-name>
+            <score-instrument id="I1"><instrument-name>Flute</instrument-name></score-instrument>
+            <midi-instrument id="I1"><midi-program>73</midi-program></midi-instrument>
+            """
+        let work = try readMusicXMLScoreParts([flute, flute, piccolo])
+        let parts = try #require(standardBeatParts(of: work))
+        let instrumentIDs = parts.map { $0.instrumentTable[.zero] }
+
+        #expect(instrumentIDs[0] != nil)
+        #expect(instrumentIDs[0] == instrumentIDs[1])
+        #expect(instrumentIDs[0] != instrumentIDs[2])
+        #expect(parts.map { work.instrument(in: $0, at: .zero).profile.defaultProgram?.program } == [74, 74, 73])
+        #expect(work.instruments.count == 3)
     }
 
     @Test

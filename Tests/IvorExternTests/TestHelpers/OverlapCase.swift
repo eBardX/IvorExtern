@@ -43,7 +43,9 @@ extension OverlapCase {
                         content: .standardBeat([Part(name: "Piano", noteTable: noteTable)],
                                                TempoMap(),
                                                meterTable(summary: ["0 4/4"]),
-                                               keyTable))
+                                               keyTable),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
     }
 
     // MARK: Private Instance Properties

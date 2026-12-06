@@ -186,36 +186,36 @@ extension ABCFunctionsTests {
     }
 
     @Test
-    func convertToInstrument_missingProgramKeyword_returnsNil() throws {
+    func convertToProgram_missingProgramKeyword_returnsNil() throws {
         let name = try #require(ABCDirective.Name(stringValue: "MIDI"))
         let directive = ABCDirective(name: name, value: "channel 1")
 
-        #expect(convertToInstrument(directive, programBase: 0) == nil)
+        #expect(convertToProgram(directive, programBase: 0) == nil)
     }
 
     @Test
-    func convertToInstrument_nonMIDIDirective_returnsNil() {
+    func convertToProgram_nonMIDIDirective_returnsNil() {
         let directive = ABCDirective(name: .linebreak, value: "program 40")
 
-        #expect(convertToInstrument(directive, programBase: 0) == nil)
+        #expect(convertToProgram(directive, programBase: 0) == nil)
     }
 
     @Test(arguments: [(0, "program 128"), (0, "program -1"), (1, "program 129"), (1, "program 0")])
-    func convertToInstrument_programOutOfRange_returnsNil(_ programBase: Int,
-                                                          _ value: String) throws {
+    func convertToProgram_programOutOfRange_returnsNil(_ programBase: Int,
+                                                       _ value: String) throws {
         let name = try #require(ABCDirective.Name(stringValue: "MIDI"))
         let directive = ABCDirective(name: name, value: value)
 
-        #expect(convertToInstrument(directive, programBase: programBase) == nil)
+        #expect(convertToProgram(directive, programBase: programBase) == nil)
     }
 
     @Test
-    func convertToInstrument_programWithChannel_usesTrailingProgramNumber() throws {
+    func convertToProgram_programWithChannel_usesTrailingProgramNumber() throws {
         let name = try #require(ABCDirective.Name(stringValue: "MIDI"))
         let directive = ABCDirective(name: name, value: "program 1 41")
-        let resolved = convertToInstrument(directive, programBase: 1)
+        let resolved = convertToProgram(directive, programBase: 1)
 
-        #expect(resolved?.instrument == Instrument("Violin"))
+        #expect(resolved?.name == "Violin")
         #expect(resolved?.channel == 1)
         #expect(resolved?.program == 41)
     }
@@ -224,14 +224,14 @@ extension ABCFunctionsTests {
     // value 40, General MIDI program 41 ("Violin"); counting from 1, as the
     // ABC standard does, it's program 40 ("Synth Bass 2").
     @Test(arguments: [(0, "Violin", 41), (1, "Synth Bass 2", 40)])
-    func convertToInstrument_programWithoutChannel_countsFromProgramBase(_ programBase: Int,
-                                                                         _ expectedName: String,
-                                                                         _ expectedProgram: Int) throws {
+    func convertToProgram_programWithoutChannel_countsFromProgramBase(_ programBase: Int,
+                                                                      _ expectedName: String,
+                                                                      _ expectedProgram: Int) throws {
         let name = try #require(ABCDirective.Name(stringValue: "MIDI"))
         let directive = ABCDirective(name: name, value: "program 40")
-        let resolved = convertToInstrument(directive, programBase: programBase)
+        let resolved = convertToProgram(directive, programBase: programBase)
 
-        #expect(resolved?.instrument == Instrument(expectedName))
+        #expect(resolved?.name == expectedName)
         #expect(resolved?.channel == nil)
         #expect(resolved?.program == expectedProgram)
     }
@@ -356,7 +356,7 @@ extension ABCFunctionsTests {
         let resolved = convertToVoiceInstrument(ABCDirective(name: name, value: "voice Tb instrument=59 bank=2 mute"))
 
         #expect(resolved?.voiceID?.stringValue == "Tb")
-        #expect(resolved?.instrument == Instrument("Tuba"))
+        #expect(resolved?.name == "Tuba")
         #expect(resolved?.program == 59)
         #expect(resolved?.bank == 1)
     }
@@ -368,7 +368,7 @@ extension ABCFunctionsTests {
 
         #expect(resolved != nil)
         #expect(resolved?.voiceID == nil)
-        #expect(resolved?.instrument == Instrument("Violin"))
+        #expect(resolved?.name == "Violin")
         #expect(resolved?.bank == nil)
     }
 

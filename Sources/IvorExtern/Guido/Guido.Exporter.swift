@@ -2,6 +2,7 @@
 
 internal import Foundation
 internal import IvorGMN
+internal import IvorInstrument
 internal import IvorModel
 
 private import IvorGeneralMIDI
@@ -125,10 +126,10 @@ extension Guido.Exporter {
 
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)
-        let voiceGroups = parts.map { ExportLayout(part: $0).voiceParts(of: $0) }
+        let voiceGroups = parts.map { ExportLayout(part: $0, in: work).voiceParts(of: $0) }
         let voices = try _makeBody(work: work,
                                    voiceGroups: voiceGroups,
-                                   leadTags: layoutTags(parts: parts),
+                                   leadTags: layoutTags(parts: parts, in: work),
                                    bars: bars,
                                    tempoMap: tempoMap,
                                    keyTable: keyTable,
@@ -198,22 +199,6 @@ extension Guido.Exporter {
         }
 
         return tags.map { .tag($0) }
-    }
-
-    private static func _instrumentDirectives(_ instrumentTable: InstrumentTable<BeatTime>) -> [(BeatTime, GMNTag)] {
-        var directives: [(BeatTime, GMNTag)] = []
-
-        for entry in instrumentTable {
-            let exactProgram = intValue(entry.extras, .midiProgram)
-            let derivedProgram = GM1Instrument(name: entry.instrument.stringValue).map { Int($0.program.uintValue) }
-            let midi = (exactProgram ?? derivedProgram).map { $0 - 1 }
-
-            let name = stringValue(entry.extras, .instrumentName) ?? entry.instrument.stringValue
-
-            directives.append((entry.time, .instrument(GMNInstrument(name: name, midi: midi))))
-        }
-
-        return directives
     }
 
     // The `\intensity` tag one `.mark` annotation at `start` should emit, if
@@ -301,10 +286,10 @@ extension Guido.Exporter {
             // voice would multiply each entry once per part. Only the first
             // voice carries it.
             symbols += try _makePartBody(part: parts[index],
+                                         work: work,
                                          partIndex: index,
                                          bars: bars,
                                          tempoMap: index == 0 ? tempoMap : TempoMap(),
-                                         keyTable: keyTable,
                                          sharedRolls: sharedRolls,
                                          warnings: warnings,
                                          workIndex: workIndex)
@@ -394,15 +379,17 @@ extension Guido.Exporter {
     }
 
     private static func _makePartBody(part: Part<BeatTime, Pitch>,
+                                      work: Work,
                                       partIndex: Int,
                                       bars: [ExportBar],
                                       tempoMap: TempoMap,
-                                      keyTable: KeyTable<BeatTime>,
                                       sharedRolls: [RollKey: Int],
                                       warnings: WarningCollector,
                                       workIndex: Int?) throws(Guido.Error) -> [GMNSymbol] {
+        let keyTable = work.beatKeyTable ?? KeyTable()
         let tones = ExportTone.tones(of: part.mergedNoteTable)
-        let directives = (_instrumentDirectives(part.instrumentTable) + _pedalDirectives(part.pedals[.sustain]))
+        let directives = (instrumentDirectives(part.instrumentTable,
+                                               work: work) + _pedalDirectives(part.pedals[.sustain]))
             .enumerated()
             .sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }
             .map(\.element)
@@ -530,7 +517,7 @@ extension Guido.Exporter {
     // with a leading `\slurBegin:n` from the tones attacked there and a
     // trailing `\slurEnd:n` from the tones released there. `tieIdents`
     // holds the ident of each tone tied on its own (see
-    // `_makePartBody(part:bars:tempoMap:keyTable:)`), by the tone's index:
+    // `_makePartBody(part:work:partIndex:bars:tempoMap:sharedRolls:warnings:workIndex:)`), by the tone's index:
     // this closes the ones tied into `slice`, and opens one for each tone
     // that continues past it, unless every tone does.
     private static func _segmentSymbols(slice: ExportSlice,

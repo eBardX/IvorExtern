@@ -1,6 +1,7 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 import IvorExtern
+import IvorInstrument
 import IvorMIDI
 import IvorModel
 import Testing
@@ -13,17 +14,24 @@ struct MIDIPatchExternTests {
 
 extension MIDIPatchExternTests {
     @Test
-    func initInstrument_matchingName_isItsProgram() throws {
-        let instrument = try #require(Instrument(stringValue: "Church Organ"))
-
-        #expect(MIDIPatch(instrument: instrument) == MIDIPatch(program: 20))
+    func initInstrument_defaultProgram_winsOverName() {
+        #expect(MIDIPatch(instrument: testInstrument("Church Organ", program: 74)) == MIDIPatch(program: 74))
     }
 
     @Test
-    func initInstrument_unmatchedName_isFirstProgram() throws {
-        let instrument = try #require(Instrument(stringValue: "Theremin Ensemble"))
+    func initInstrument_defaultProgramWithBank_selectsIt() {
+        #expect(MIDIPatch(instrument: testInstrument("Strings 1", program: 49, bank: 300))
+            == MIDIPatch(program: 49, bank: MIDIBank(msb: 2, lsb: 44)))
+    }
 
-        #expect(MIDIPatch(instrument: instrument) == MIDIPatch(program: 1))
+    @Test
+    func initInstrument_matchingName_isItsProgram() {
+        #expect(MIDIPatch(instrument: testInstrument("Church Organ")) == MIDIPatch(program: 20))
+    }
+
+    @Test
+    func initInstrument_unmatchedName_isFirstProgram() {
+        #expect(MIDIPatch(instrument: testInstrument("Theremin Ensemble")) == MIDIPatch(program: 1))
     }
 
     @Test

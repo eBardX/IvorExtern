@@ -45,16 +45,6 @@ extension JohnnySonicFunctionsTests {
     }
 
     @Test
-    func convertToInstrument_emptyName_returnsNil() {
-        #expect(convertToInstrument("") == nil)
-    }
-
-    @Test
-    func convertToInstrument_nonEmptyName_returnsInstrument() {
-        #expect(convertToInstrument("Piano") == Instrument("Piano"))
-    }
-
-    @Test
     func convertToJohnnySonicBeat() {
         let result = IvorExtern.convertToJohnnySonicBeat(beat(1, 2))
 

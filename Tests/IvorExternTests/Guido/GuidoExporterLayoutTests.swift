@@ -17,7 +17,7 @@ struct GuidoExporterLayoutTests {
 extension GuidoExporterLayoutTests {
     @Test
     func layoutTags_keyboardWithoutHints_placesStavesAccoladeAndClefs() throws {
-        let tags = Guido.Exporter.layoutTags(parts: [unhintedPart(instrument: "Acoustic Grand Piano")])
+        let tags = Guido.Exporter.layoutTags(parts: [unhintedPart(instrument: "Acoustic Grand Piano")], in: testWork())
         let treble = try #require(convertToGuidoClefType("treble"))
         let bass = try #require(convertToGuidoClefType("bass"))
 
@@ -31,7 +31,8 @@ extension GuidoExporterLayoutTests {
     @Test
     func layoutTags_numbersStavesThroughTheWork() {
         let tags = Guido.Exporter.layoutTags(parts: [unhintedPart(instrument: "Acoustic Grand Piano"),
-                                                     Part(name: "Solo", noteTable: quarterNotes([.c4]))])
+                                                     Part(name: "Solo", noteTable: quarterNotes([.c4]))],
+                                             in: testWork())
 
         #expect(tags.count == 3)
         #expect(tags[2] == [.staff(GMNStaff(id: .number(3)))])
@@ -39,7 +40,7 @@ extension GuidoExporterLayoutTests {
 
     @Test
     func layoutTags_oneStaffOfTwoVoices_sharesTheStaff_noAccolade() {
-        let tags = Guido.Exporter.layoutTags(parts: [unhintedPart(instrument: "Flute")])
+        let tags = Guido.Exporter.layoutTags(parts: [unhintedPart(instrument: "Flute")], in: testWork())
 
         #expect(tags.map(\.count) == [2, 2])
         #expect(tags.map(\.first) == [.staff(GMNStaff(id: .number(1))), .staff(GMNStaff(id: .number(1)))])
@@ -69,7 +70,8 @@ extension GuidoExporterLayoutTests {
     @Test
     func layoutTags_singleVoiceParts_writeNoTags() {
         let tags = Guido.Exporter.layoutTags(parts: [Part(name: "A", noteTable: quarterNotes([.c4])),
-                                                     Part(name: "B", noteTable: quarterNotes([.c3]))])
+                                                     Part(name: "B", noteTable: quarterNotes([.c3]))],
+                                             in: testWork())
 
         #expect(tags == [[], []])
     }
@@ -80,6 +82,6 @@ extension GuidoExporterLayoutTests {
                         strands: [Strand(noteTable: quarterNotes([.c3]), extras: staffExtras(1, clef: "bass"))])
         let bass = try #require(convertToGuidoClefType("bass"))
 
-        #expect(Guido.Exporter.layoutTags(parts: [part]) == [[.clef(GMNClef(type: bass))]])
+        #expect(Guido.Exporter.layoutTags(parts: [part], in: testWork()) == [[.clef(GMNClef(type: bass))]])
     }
 }

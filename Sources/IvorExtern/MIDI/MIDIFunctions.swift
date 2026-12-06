@@ -30,10 +30,6 @@ internal func convertToDynamic(_ keyVelocity: MIDI.KeyVelocity) -> Dynamic? {
     Dynamic(numberValue: Number(Double(keyVelocity.uintValue) / 127.0))
 }
 
-internal func convertToInstrument(_ program: MIDI.Program) -> Instrument {
-    Instrument(stringValue: GM1Instrument(program: program).name) ?? .vanilla
-}
-
 // A time signature's meter: its numerator over two to the power of its
 // denominator. Clocks per click and 32nds per quarter never affect it (see
 // `convertToMIDITimeSignatureExtras(_:)`).
@@ -60,10 +56,6 @@ internal func convertToMIDINoteNumber(_ pitch: NoteNumber) -> MIDI.NoteNumber? {
 
 internal func convertToMIDIPanValue(_ pan: Pan) -> MIDI.PanValue? {
     MIDI.PanValue(uintValue: UInt((((pan.stereo.doubleValue + 1.0) / 2.0) * 127.0).rounded()))
-}
-
-internal func convertToMIDIProgram(_ instrument: Instrument) -> MIDI.Program? {
-    instrument.generalMIDIInstrument?.program
 }
 
 // MIDI states every tempo in microseconds per quarter note: 60,000,000

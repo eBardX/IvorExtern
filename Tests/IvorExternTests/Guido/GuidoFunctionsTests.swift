@@ -172,24 +172,24 @@ extension GuidoFunctionsTests {
     }
 
     @Test
-    func convertToInstrument_midiOnly_looksUpGeneralMIDIName() {
+    func convertToInstrumentName_midiOnly_looksUpGeneralMIDIName() {
         let instrument = GMNInstrument(name: "", midi: 71)
 
-        #expect(convertToInstrument(instrument) == Instrument("Clarinet"))
+        #expect(convertToInstrumentName(instrument) == "Clarinet")
     }
 
     @Test
-    func convertToInstrument_nameWins_returnsInstrumentName() {
-        let instrument = GMNInstrument(name: "Clarinet", midi: 71)
+    func convertToInstrumentName_nameWins_returnsInstrumentName() {
+        let instrument = GMNInstrument(name: "Flauto  1", midi: 71)
 
-        #expect(convertToInstrument(instrument) == Instrument("Clarinet"))
+        #expect(convertToInstrumentName(instrument) == "Flauto 1")
     }
 
     @Test
-    func convertToInstrument_neitherNameNorMIDI_returnsVanilla() {
+    func convertToInstrumentName_neitherNameNorMIDI_returnsNil() {
         let instrument = GMNInstrument(name: "")
 
-        #expect(convertToInstrument(instrument) == .vanilla)
+        #expect(convertToInstrumentName(instrument) == nil)
     }
 
     @Test(arguments: [("C", "4/4", String?("common")),

@@ -1,5 +1,6 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
+public import IvorInstrument
 public import IvorMIDI
 public import IvorModel
 
@@ -9,17 +10,19 @@ extension MIDIPatch {
 
     // MARK: Public Initializers
 
-    /// Creates a `MIDIPatch` instance for the provided instrument, which has
-    /// no patch of its own.
+    /// Creates a `MIDIPatch` instance for the provided instrument definition, which no
+    /// realization assigns a patch.
     ///
-    /// The instrument sounds as the General MIDI Level 1 instrument its name
-    /// matches (see ``IvorModel/Instrument/generalMIDIInstrument``), or as
-    /// the first program (Acoustic Grand Piano) if its name matches none. No
-    /// bank is selected.
+    /// The definition sounds as its ``IvorInstrument/Instrument/generalMIDIProgram``: its
+    /// default program and bank, else the General MIDI Level 1 instrument its name matches; or
+    /// as the first program (Acoustic Grand Piano), with no bank, if it has neither.
     ///
-    /// - Parameter instrument:  The instrument.
+    /// - Parameter instrument:  The instrument definition.
     public init(instrument: Instrument) {
-        self.init(program: instrument.generalMIDIInstrument?.program ?? MIDIProgram(clamping: 1))
+        let sound = instrument.generalMIDIProgram
+
+        self.init(program: sound?.program ?? MIDIProgram(clamping: 1),
+                  bank: sound?.bank)
     }
 
     /// Creates a `MIDIPatch` instance for the provided patch.
