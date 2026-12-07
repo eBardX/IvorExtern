@@ -780,6 +780,134 @@ extension MusicXMLExporterTests {
     }
 
     @Test
+    func export_bFlatClarinet_writesTransposeKeyAndWrittenPitch() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, .g4])
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(musicXMLTransposes(in: score) == ["-1 -2 0"])
+        #expect(musicXMLKeyFifths(in: score) == [2])
+        #expect(musicXMLWrittenPitches(in: score) == ["D4", "A4"])
+    }
+
+    @Test
+    func export_concertKeyNeedingTheEnharmonicMove() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 5)], pitches: ["B4", "F#4"])
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(musicXMLKeyFifths(in: score) == [-5])
+        #expect(musicXMLWrittenPitches(in: score) == ["Db5", "Ab4"])
+    }
+
+    @Test
+    func export_guitar_writesAnOctaveChange() throws {
+        let work = try transposingWork([(0, .guitar)], keys: [(0, 1)], pitches: [.c4])
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(musicXMLTransposes(in: score) == ["0 0 -1"])
+        #expect(musicXMLKeyFifths(in: score) == [1])
+        #expect(musicXMLWrittenPitches(in: score) == ["C5"])
+    }
+
+    @Test
+    func export_hornInF() throws {
+        let work = try transposingWork([(0, .hornInF)], keys: [(0, 0)], pitches: [.c4])
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(musicXMLTransposes(in: score) == ["-4 -7 0"])
+        #expect(musicXMLKeyFifths(in: score) == [1])
+        #expect(musicXMLWrittenPitches(in: score) == ["G4"])
+    }
+
+    @Test
+    func export_instrumentSound() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat)], keys: [], pitches: [.c4])
+        let score = try MusicXML.Exporter().convert(work)
+        let sounds = score.partList.items.compactMap { item -> String? in
+            guard case let .scorePart(scorePart) = item
+            else { return nil }
+
+            return scorePart.instrument.first?.virtualInstrumentData.instrumentSound
+        }
+
+        #expect(sounds == ["wind.reed.clarinet.bflat"])
+    }
+
+    @Test
+    func export_keyChangeDuringTransposition() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0), (1, 2)], pitches: [.c4, .c4, .c4, .c4, .d4])
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(musicXMLTransposes(in: score) == ["-1 -2 0"])
+        #expect(musicXMLKeyFifths(in: score) == [2, 4])
+        #expect(musicXMLWrittenPitches(in: score).last == "E4")
+    }
+
+    @Test
+    func export_midPartChange_bFlatToA() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat), (1, .clarinetInA)], keys: [(0, 0)], pitches: [.c4, .c4, .c4, .c4, .c4])
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(musicXMLTransposes(in: score) == ["-1 -2 0", "-2 -3 0"])
+        #expect(musicXMLKeyFifths(in: score) == [2, -3])
+        #expect(musicXMLWrittenPitches(in: score) == ["D4", "D4", "D4", "D4", "Eb4"])
+    }
+
+    @Test
+    func export_nonTransposingPart_writesNoTranspose() throws {
+        let work = try transposingWork([(0, .flute)], keys: [(0, 0)], pitches: [.c4])
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(musicXMLTransposes(in: score).isEmpty)
+        #expect(musicXMLKeyFifths(in: score) == [0])
+        #expect(musicXMLWrittenPitches(in: score) == ["C4"])
+    }
+
+    @Test
+    func export_returnToConcert_writesAZeroTranspose() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat), (1, .flute)], keys: [(0, 0)], pitches: [.c4, .c4, .c4, .c4, .c4])
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(musicXMLTransposes(in: score) == ["-1 -2 0", "0 0 0"])
+        #expect(musicXMLKeyFifths(in: score) == [2, 0])
+        #expect(musicXMLWrittenPitches(in: score).last == "C4")
+    }
+
+    @Test
+    func export_strandWithADifferentTransposition_warns() throws {
+        var work = try transposingWork([(0, .flute)], keys: [(0, 0)], pitches: [.c4])
+        let clarinetID = try work.addInstrument(InstrumentCatalog.Entry.clarinetInBFlat.instrument())
+        let partID = try #require(work.partIDs.first)
+
+        try work.modifyPart(partID, as: Part<BeatTime, Pitch>.self) { part in
+            var table = InstrumentTable<BeatTime>()
+
+            table.insert(time: .zero, instrumentID: clarinetID)
+            part.modifyStrand(part.strands[0].strandID) { $0.instrumentTable = table }
+        }
+
+        let warnings = WarningCollector()
+        let score = try MusicXML.Exporter().convert(work, warnings: warnings)
+
+        #expect(musicXMLWrittenPitches(in: score) == ["C4"])
+        #expect(warnings.warnings.map(\.kind) == [.mismatchedStrandTransposition])
+    }
+
+    @Test
+    func export_unwritablePitch_throws() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, "B9"])
+
+        #expect {
+            _ = try writeMusicXML(work)
+        } throws: { error in
+            guard case let .convertFailure(cause) = error as? MusicXML.Error,
+                  case .unrepresentablePitch = cause as? MusicXML.Error
+            else { return false }
+
+            return true
+        }
+    }
+
+    @Test
     func roundTrip_articulationAndSlur_preservesFlags() throws {
         var table = NoteTable<BeatTime, Pitch>()
 
@@ -921,6 +1049,34 @@ extension MusicXMLExporterTests {
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
         #expect(instrumentNames(recoveredPart.instrumentTable, in: recovered).contains("Acoustic Grand Piano"))
+    }
+
+    @Test
+    func roundTrip_keepsSoundingPitchesTranspositionsAndCatalogIDs() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat), (1, .clarinetInA), (2, .flute)],
+                                       keys: [(0, 5)],
+                                       pitches: ["B4", "C#5", "A#4", "D#5", "B4", "F#4", "G#4", "E4", "B3"])
+        let recovered = try roundTrip(work,
+                                      exporter: MusicXML.Exporter(),
+                                      importer: MusicXML.Importer(),
+                                      fileFormat: .musicXML)
+        let original = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardBeatParts(of: recovered)?.first)
+
+        #expect(part.strands[0].noteTable.map(\.startPitch) == original.strands[0].noteTable.map(\.startPitch))
+        #expect(try recovered.beatKeyTable?.map(\.key) == [key(5, nil)])
+
+        let times: [BeatTime] = [.zero, BeatTime.zero + .quarter * 4, BeatTime.zero + .quarter * 8]
+
+        for time in times {
+            #expect(recovered.transposition(in: part, at: time) == work.transposition(in: original, at: time))
+        }
+
+        //
+        // MusicXML declares only a part's first instrument, so only it comes back as a catalog
+        // copy; the later ones keep their transpositions under its name.
+        //
+        #expect(recovered.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
     }
 
     @Test(arguments: [["0 6/8"],

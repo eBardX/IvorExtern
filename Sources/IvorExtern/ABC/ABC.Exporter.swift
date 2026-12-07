@@ -86,18 +86,30 @@ extension ABC.Exporter {
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)
         let voiceGroups = parts.map { ExportLayout(part: $0, in: work).voiceParts(of: $0) }
-        let voices = voiceGroups.flatMap(\.self)
+        let concertVoices = voiceGroups.flatMap(\.self)
+        var voices: [WrittenVoice] = []
+
+        for (index, voice) in concertVoices.enumerated() {
+            do {
+                try voices.append(WrittenVoice(WrittenPart(voice, in: work), concertKeyTable: keyTable))
+            } catch {
+                throw ABC.Error.unrepresentablePitch("\(error.pitch) in voice \(index + 1) at beat \(error.time)")
+            }
+        }
+
+        let layout = voiceLayout(parts: parts, in: work)
         let header = _makeHeader(work: work,
-                                 parts: voices,
-                                 voiceLayout: voiceLayout(parts: parts, in: work),
+                                 voices: voices,
+                                 voiceLayout: layout,
                                  tempoMap: tempoMap,
                                  firstBar: bars.first,
                                  keyTable: keyTable)
-        let body = try _makeBody(parts: voices,
+        let body = try _makeBody(voices: voices,
+                                 clefs: layout.clefs,
                                  work: work,
                                  sharedRolls: RollKey.sharedRolls(inGroups: voiceGroups),
                                  bars: bars,
-                                 keyTable: keyTable,
+                                 concertKeyTable: keyTable,
                                  report: report)
 
         guard let tune = ABCTune(header: header,
@@ -234,25 +246,38 @@ extension ABC.Exporter {
         return symbols
     }
 
-    private static func _makeBody(parts: [Part<BeatTime, Pitch>],
+    //
+    // A voice whose instrument transposes is written at written pitch, in its written keys,
+    // with its transposition as `transpose=`: on its `V:` field and, where the written key
+    // differs from the header's concert one, an inline `[K:…]` at the start of its body; or, for
+    // a tune with no `V:` fields, on the header's `K:` (see `_makeHeader`). A later change of
+    // transposition is an inline `[K:… transpose=…]`.
+    //
+    private static func _makeBody(voices: [WrittenVoice],
+                                  clefs: [ABCClef?],
                                   work: Work,
                                   sharedRolls: [RollKey: Int],
                                   bars: [ExportBar],
-                                  keyTable: KeyTable<BeatTime>,
+                                  concertKeyTable: KeyTable<BeatTime>,
                                   report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
         var body: [ABCBodyEntry] = []
-        let needsVoiceFields = _needsVoiceFields(parts: parts)
+        let needsVoiceFields = _needsVoiceFields(parts: voices.map(\.part))
+        let concertFirstKey = concertKeyTable.first.flatMap { $0.time == .zero ? $0.key : nil }
 
-        for index in parts.indices {
+        for (index, voice) in voices.enumerated() {
             if needsVoiceFields {
-                body.append(.field(.voice(ABCVoice(id: _voiceID(index: index)).require())))
+                body.append(.field(.voice(ABCVoice(id: voiceID(index: index)).require())))
+
+                if convertToABCKeySignature(voice.firstKey) != convertToABCKeySignature(concertFirstKey) {
+                    body.append(.symbols([.inlineField(.key(convertToABCKeySignature(voice.firstKey)))]))
+                }
             }
 
-            body += try _makePartBody(part: parts[index],
+            body += try _makePartBody(voice: voice,
+                                      clefName: clefs[index]?.name,
                                       work: work,
                                       partIndex: index,
                                       bars: bars,
-                                      keyTable: keyTable,
                                       sharedRolls: sharedRolls,
                                       report: report)
         }
@@ -269,11 +294,12 @@ extension ABC.Exporter {
     // each voice's clef (where its part has several voices, or a strand's hint gives one) and
     // the `%%score` that groups them, if any part has several.
     private static func _makeHeader(work: Work,
-                                    parts: [Part<BeatTime, Pitch>],
+                                    voices: [WrittenVoice],
                                     voiceLayout: (clefs: [ABCClef?], score: String?),
                                     tempoMap: TempoMap,
                                     firstBar: ExportBar?,
                                     keyTable: KeyTable<BeatTime>) -> [ABCHeaderEntry] {
+        let parts = voices.map(\.part)
         var header: [ABCHeaderEntry] = [.field(.referenceNumber(ABCReferenceNumber(uintValue: 1).require())),
                                         .field(.tuneTitle(ABCText(stringValue: work.info.title ?? work.name).require()))]
 
@@ -301,10 +327,11 @@ extension ABC.Exporter {
 
         if _needsVoiceFields(parts: parts) {
             for index in parts.indices {
-                header.append(.field(.voice(_makeVoice(part: parts[index],
-                                                       index: index,
-                                                       count: parts.count,
-                                                       clef: voiceLayout.clefs[index]))))
+                header.append(.field(.voice(makeVoice(part: parts[index],
+                                                      index: index,
+                                                      count: parts.count,
+                                                      clef: voiceLayout.clefs[index],
+                                                      transpose: voices[index].firstTranspose))))
             }
         }
 
@@ -319,7 +346,13 @@ extension ABC.Exporter {
 
         let first = keyTable.first.flatMap { $0.time == .zero ? $0 : nil }
 
-        header.append(.field(.key(convertToABCKeySignature(first?.key))))
+        if !_needsVoiceFields(parts: parts),
+           let voice = voices.first,
+           voice.firstTranspose != nil {
+            header += convertToABCKeySignature(voice.firstKey, transpose: voice.firstTranspose).map { .field(.key($0)) }
+        } else {
+            header.append(.field(.key(convertToABCKeySignature(first?.key))))
+        }
 
         return header
     }
@@ -335,13 +368,16 @@ extension ABC.Exporter {
     // becomes a tuplet-marked segment instead. Only the sustain pedal is
     // written, as abcm2ps's `!ped!`/`!ped-up!` on the first note at or after
     // each change (see `_pedalDecorations(_:)`).
-    private static func _makePartBody(part: Part<BeatTime, Pitch>,
+    private static func _makePartBody(voice: WrittenVoice,
+                                      clefName: ABCClef.Name?,
                                       work: Work,
                                       partIndex: Int,
                                       bars: [ExportBar],
-                                      keyTable: KeyTable<BeatTime>,
                                       sharedRolls: [RollKey: Int],
                                       report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
+        let part = voice.part
+        let keyTable = voice.keyTable
+        let transposes = voice.laterTransposes
         let tones = ExportTone.tones(of: part.mergedNoteTable)
         let annotations = _dynamicAnnotations(part.dynamicMap)
         let directives = instrumentDirectives(part,
@@ -352,7 +388,7 @@ extension ABC.Exporter {
         let meterChanges = _meterChanges(bars)
         let sortedBoundaries = _boundaries(tones: tones,
                                            barTimes: barTimes,
-                                           keyTimes: keyTable.map(\.time),
+                                           keyTimes: keyTable.map(\.time) + transposes.keys,
                                            endTime: endTime)
         let slices = ExportSlice.slices(of: tones,
                                         at: sortedBoundaries)
@@ -360,7 +396,9 @@ extension ABC.Exporter {
                                                  sliceStarts: Set(slices.map(\.start)),
                                                  barTimes: barTimes.union([endTime]),
                                                  report: report)
-        var accidentals = AccidentalState(keyTable: keyTable)
+        var accidentals = AccidentalState(keyTable: keyTable,
+                                          transposes: transposes,
+                                          clefName: clefName)
         var entries: [ABCBodyEntry] = []
         var pending: [ABCSymbol] = []
         var carriedFigure: NoteTable<BeatTime, Pitch>.GraceFigure?
@@ -520,26 +558,6 @@ extension ABC.Exporter {
         return symbols
     }
 
-    // A positional "Voice N" fallback name is left out: the voice's own
-    // `V`-prefixed numeric id imports back as unnamed (see
-    // `ABCFunctions.determinePartName`), so re-import regenerates the same
-    // fallback from position.
-    private static func _makeVoice(part: Part<BeatTime, Pitch>,
-                                   index: Int,
-                                   count: Int,
-                                   clef: ABCClef?) -> ABCVoice {
-        var properties: [String: String] = [:]
-
-        if !part.name.isEmpty,
-           !isFallbackPartName(part.name, index: index, count: count) {
-            properties["name"] = part.name
-        }
-
-        return ABCVoice(id: _voiceID(index: index),
-                        clef: clef,
-                        properties: properties).require()
-    }
-
     // The time signature of each bar after the first whose meter is written
     // (see `exportBars(_:through:)`), by the time it starts at.
     private static func _meterChanges(_ bars: [ExportBar]) -> [BeatTime: ABCTimeSignature] {
@@ -656,10 +674,6 @@ extension ABC.Exporter {
     // case) is unaffected.
     private static func _unionElements(_ extrasList: [Extras?]) -> [Extra] {
         extrasList.compactMap { $0?.elements }.flatMap { $0 }
-    }
-
-    private static func _voiceID(index: Int) -> ABCVoice.ID {
-        ABCVoice.ID(stringValue: "V\(index + 1)").require()
     }
 }
 

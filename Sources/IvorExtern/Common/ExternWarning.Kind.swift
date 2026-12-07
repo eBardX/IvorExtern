@@ -18,6 +18,10 @@ extension ExternWarning {
         /// fermata on a note or rest.
         case droppedFermata
 
+        /// An instrument’s MusicXML sound ID was dropped: it isn’t one of MusicXML’s standard
+        /// sounds.
+        case droppedInstrumentSound
+
         /// A MusicXML `<non-arpeggiate>` bracket was dropped: it has no effect on playback, and
         /// the model doesn’t keep it.
         case droppedNonArpeggiate
@@ -29,9 +33,18 @@ extension ExternWarning {
         /// A grace figure lost its slash, the mark of an acciaccatura: the format has none.
         case droppedSlash
 
+        /// A MusicXML `<transpose>` in a concert-pitch score was ignored: the score’s notes
+        /// already sound as written.
+        case ignoredConcertTranspose
+
         /// A later `%%score` or `%%staves` directive was ignored: only a tune’s first lays out
         /// its voices.
         case ignoredScoreLayout
+
+        /// A strand whose instrument transposes differently from its part’s was written at the
+        /// part’s transposition: the format writes one transposition per part or voice. It
+        /// still sounds as it should when read back.
+        case mismatchedStrandTransposition
 
         /// A strand’s notes named more than one instrument, and the strand was given the one
         /// most of them name: a strand plays one instrument at a time.

@@ -62,7 +62,7 @@ extension JohnnySonic.Exporter {
 
         var commands: [DKMCommand] = try _makeBoxed(comment: comment)
 
-        // Each note's dynamic and instrument are its strand's (decision 2),
+        // Each note's dynamic and instrument are its strand's,
         // and its volume carries the strand's balance.
         for (note, strand) in strandedNotes(of: part) {
             let startBeat  = convertToJohnnySonicBeat(note.attack)
@@ -100,7 +100,7 @@ extension JohnnySonic.Exporter {
 
         var commands: [DKMCommand] = try _makeBoxed(comment: comment)
 
-        // Each note's dynamic and instrument are its strand's (decision 2),
+        // Each note's dynamic and instrument are its strand's,
         // and its volume carries the strand's balance.
         for (note, strand) in strandedNotes(of: part) {
             let startBeat  = convertToJohnnySonicBeat(note.attack)

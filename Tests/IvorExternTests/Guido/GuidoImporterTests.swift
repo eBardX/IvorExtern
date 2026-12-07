@@ -110,7 +110,8 @@ extension GuidoImporterTests {
         let part = try #require(parts.first)
 
         #expect(work.instrument(in: part, at: .zero).name == "Piano")
-        #expect(work.instrument(in: part, at: .zero).profile.defaultProgram == nil)
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "piano")
+        #expect(!work.instrument(in: part, at: .zero).isEdited)
     }
 
     @Test
@@ -341,6 +342,52 @@ extension GuidoImporterTests {
         expected.insert(attack: BeatTime.zero + .quarter, duration: .quarter, pitch: "C4")
 
         try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).mergedNoteTable, expected)
+    }
+
+    @Test(arguments: [("B&", "clarinet-in-b-flat"),
+                      ("A", "clarinet-in-a"),
+                      ("a", "clarinet-in-a")])
+    func import_clarinet_transpPicksTheEntry(transp: String,
+                                             catalogID: String) throws {
+        let work = try readGuido("[ \\instr<\"Clarinet\", transp=\"\(transp)\"> c1/4 ]")
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == Instrument.CatalogID(stringValue: catalogID))
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4])
+    }
+
+    @Test
+    func import_noTransp_matchesThePrimaryEntry() throws {
+        let work = try readGuido("[ \\instr<\"Clarinet\"> c1/4 ]")
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
+    }
+
+    @Test
+    func import_trumpetInD() throws {
+        let work = try readGuido("[ \\instr<\"Trumpet\", transp=\"D\"> c1/4 ]")
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "trumpet-in-d")
+    }
+
+    @Test
+    func import_unknownName_transposesDownToThePitchClass() throws {
+        let work = try readGuido("[ \\instr<\"Melody\", transp=\"E&\"> c1/4 ]")
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let instrument = work.instrument(in: part, at: .zero)
+
+        #expect(instrument.origin == nil)
+        #expect(try instrument.profile.transposition == (Instrument.Transposition(stringValue: "-M6")))
+    }
+
+    @Test
+    func import_unreadableTransp_isIgnored() throws {
+        let work = try readGuido("[ \\instr<\"Melody\", transp=\"3\"> c1/4 ]")
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).profile.transposition == nil)
     }
 
     @Test

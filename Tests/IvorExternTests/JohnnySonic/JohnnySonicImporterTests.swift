@@ -98,7 +98,8 @@ extension JohnnySonicImporterTests {
         else { Issue.record("Expected keyboardBeat content"); return }
 
         #expect(work.instrument(in: parts[0], at: .zero).name == "Piano")
-        #expect(work.instrument(in: parts[0], at: .zero).profile.defaultProgram == nil)
+        #expect(work.instrument(in: parts[0], at: .zero).origin?.catalogID == "piano")
+        #expect(!work.instrument(in: parts[0], at: .zero).isEdited)
     }
 
     @Test

@@ -20,6 +20,116 @@ struct MusicXMLImporterTests {
 
 extension MusicXMLImporterTests {
     @Test
+    func import_bFlatClarinet_storesConcertPitchAndMatchesTheCatalog() throws {
+        let work = try musicXMLImportedTransposingWork(partName: "Clarinet in B♭",
+                                                       attributes: "<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>",
+                                                       notes: [("D", 4)])
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let instrument = work.instrument(in: part, at: .zero)
+
+        #expect(part.strands[0].noteTable.map(\.startPitch) == [.c4])
+        #expect(instrument.origin?.catalogID == "clarinet-in-b-flat")
+        #expect(instrument.profile.transposition?.stringValue == "-M2")
+    }
+
+    @Test
+    func import_concertScore_ignoresTransposeWithAWarning() throws {
+        let warnings = WarningCollector()
+        let work = try musicXMLImportedTransposingWork(partName: "Oboe",
+                                                       attributes: "<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>",
+                                                       notes: [("C", 4)],
+                                                       isConcertScore: true,
+                                                       warnings: warnings)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(part.strands[0].noteTable.map(\.startPitch) == [.c4])
+        #expect(work.instrument(in: part, at: .zero).profile.transposition == nil)
+        #expect(warnings.warnings.map(\.kind) == [.ignoredConcertTranspose])
+    }
+
+    @Test
+    func import_concertScore_readsForPart() throws {
+        let work = try musicXMLImportedTransposingWork(partName: "Horn",
+                                                       attributes: "<for-part><part-transpose>"
+                                        + "<diatonic>-4</diatonic><chromatic>-7</chromatic>"
+                                        + "</part-transpose></for-part>",
+                                                       notes: [("C", 4)],
+                                                       isConcertScore: true)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let instrument = work.instrument(in: part, at: .zero)
+
+        #expect(part.strands[0].noteTable.map(\.startPitch) == [.c4])
+        #expect(instrument.origin?.catalogID == "horn-in-f")
+        #expect(instrument.profile.transposition?.stringValue == "-P5")
+    }
+
+    @Test
+    func import_instrumentSound() throws {
+        let work = try musicXMLImportedTransposingWork(partName: "Solo",
+                                                       instrumentSound: "brass.trumpet.d",
+                                                       notes: [("C", 4)])
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "trumpet-in-d")
+    }
+
+    @Test
+    func import_instrumentSound_invalid_warns() throws {
+        let warnings = WarningCollector()
+        let work = try musicXMLImportedTransposingWork(partName: "Kazoo",
+                                                       instrumentSound: "Not A Sound",
+                                                       notes: [("C", 4)],
+                                                       warnings: warnings)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).profile.soundID == nil)
+        #expect(warnings.warnings.map(\.kind) == [.droppedInstrumentSound])
+    }
+
+    @Test
+    func import_instrumentSoundSharedByEntries_takesThePrimary() throws {
+        let work = try musicXMLImportedTransposingWork(partName: "Bass",
+                                                       instrumentSound: "strings.contrabass",
+                                                       notes: [("C", 3)])
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "double-bass")
+    }
+
+    @Test
+    func import_midPartChange_givesTwoDefinitions() throws {
+        let inA = "<transpose><diatonic>-2</diatonic><chromatic>-3</chromatic></transpose>"
+        let work = try musicXMLImportedTransposingWork(partName: "Clarinet",
+                                                       attributes: "<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>",
+                                                       notes: [("D", 4)],
+                                                       secondMeasure: (attributes: inA,
+                                                                       note: ("E", 4)))
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let ids = part.instrumentTable.map { work.resolvedInstrumentID($0.instrumentID) }
+
+        #expect(part.strands[0].noteTable.map(\.startPitch) == [.c4, "C#4"])
+        #expect(ids.compactMap { work.instrument($0)?.origin?.catalogID.stringValue } == ["clarinet-in-b-flat", "clarinet-in-a"])
+    }
+
+    @Test
+    func import_noTranspose_doesNotFilter() throws {
+        let work = try musicXMLImportedTransposingWork(partName: "Clarinet", notes: [("C", 4)])
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
+    }
+
+    @Test
+    func import_zeroTranspose_matchesOnlyNonTransposing() throws {
+        let work = try musicXMLImportedTransposingWork(partName: "Trumpet",
+                                                       attributes: "<transpose><diatonic>0</diatonic><chromatic>0</chromatic></transpose>",
+                                                       notes: [("C", 4)])
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "trumpet-in-c")
+    }
+
+    @Test
     func read_bracedParts_joinOnlyWhenAsked() throws {
         let musicXML = Fixtures.musicXMLScore(partList: """
             <part-group type="start" number="1"><group-symbol>brace</group-symbol></part-group>

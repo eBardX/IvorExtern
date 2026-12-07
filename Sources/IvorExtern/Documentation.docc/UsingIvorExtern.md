@@ -129,6 +129,18 @@ note stay with the entry as extras (`midiVolume`, `midiUnpitched`). Export
 writes each entry’s definition back: its name, short name, program and bank, as
 the format allows.
 
+Each definition is matched to IvorInstrument’s catalog: by a MusicXML
+`<instrument-sound>`, if the file has one, and otherwise by name, with case,
+diacritics, a trailing part number and the word “in” ignored, so “Clarinet”,
+“clarinet 2” and “Clarinet in B♭” all name clarinets. Voices match only by
+sound. A transposition the file states narrows the match (see
+<doc:UsingIvorExtern#Transposing-instruments>), and of several entries left the
+primary one wins: a plain “Clarinet” is the clarinet in B♭. A matched
+definition is a copy of the entry, with the file’s name and short name and the
+entry’s transposition; a program the file names replaces the entry’s. A
+definition that matches nothing holds what the file gives, transposition
+included.
+
 ## Exporting
 
 A format can write a work only in a time basis and pitch notation it supports.
@@ -199,6 +211,27 @@ as `K:Am`, and MusicXML’s `<mode>ionian</mode>` as `<mode>major</mode>`.
  ABC         | `K:` fields, in the header and inline, along the play order; `K:none` as atonal | `K:` and inline `[K:…]`, with every note’s accidental written against the key and the bar | No mode, written as major; no key at all, written as `K:C`
  Guido       | `\key`: a number of fifths (no mode), a key name (major or minor), or a free key | `\key`: a key name for major or minor, a number of fifths otherwise, or a free key for a custom key | Modes other than major and minor; an atonal key, written as no sharps or flats
  JohnnySonic | —                                           | —                                           | Every key
+
+### Transposing instruments
+
+A work holds its pitches as they sound; a part’s instruments say how its music
+is written (see IvorModel’s `Work.WrittenPitchMap`). The score formats carry the
+transposition both ways. MusicXML and ABC write a transposing part at written
+pitch, in written keys: a clarinet in B♭ in concert C is written in D, and a
+concert key that would need seven or more sharps or flats is written
+enharmonically (concert B major for the clarinet is D♭ major). Reading them
+back gives concert pitches and keys again. A strand whose instrument differs
+from its part’s, so that its transposition does too, is written in its part’s,
+with ``ExternWarning/Kind/mismatchedStrandTransposition``, in MusicXML; ABC
+writes each strand as a voice of its own, in its own.
+
+ Format      | Reads                                       | Writes                                      | Loses
+:------      |:-----                                       |:------                                      |:-----
+ MIDI        | —                                           | Sounding pitches                            | The transposition, though a matched name brings the catalog’s back
+ MusicXML    | `<transpose>` (a `<double>` moving pitches an octave, down unless `above`), each change starting a new definition; in a concert score (`<concert-score>`), `<for-part>` instead, and a `<transpose>` there reports ``ExternWarning/Kind/ignoredConcertTranspose``; `<instrument-sound>` as the sound to match by, an unknown one reporting ``ExternWarning/Kind/droppedInstrumentSound`` | `<transpose>` at the part’s start and each change, with the written key; `<instrument-sound>` | The catalog entry of any instrument after a part’s first, since a part declares only its first
+ ABC         | `transpose=` on a `V:` or `K:` field, as the interval of a matched entry with that many semitones, else the commonest one; `transpose=` beside `middle=`, and `octave=`, move pitches instead | `transpose=` on the voice’s `V:` field (on the `K:` field of a tune with no `V:` fields), the written key as an inline `[K:…]` at the start of the voice, and an inline `[K:… transpose=…]` at each change; a return to concert pitch names the voice’s clef, since ABC writes no `transpose=0` | The interval beyond its semitones: an augmented fourth and a diminished fifth both read back as an augmented fourth, unless a matched entry says otherwise
+ Guido       | `\instr`’s `transp` as the pitch class written C sounds as, narrowing the match; with no match, a transposition down to it, within an octave | `transp` for a transposition down by less than an octave, at concert pitch, as guidolib transposes for display | Any other transposition, such as an octave or one upward
+ JohnnySonic | —                                           | Sounding pitches                            | The transposition, though a matched name brings the catalog’s back
 
 ### Harp pedals
 

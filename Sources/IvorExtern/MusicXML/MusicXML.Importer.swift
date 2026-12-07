@@ -1,6 +1,7 @@
 // © 2025–2026 John Gary Pusey (see LICENSE.md)
 
 internal import Foundation
+internal import IvorInstrument
 internal import IvorModel
 
 private import IvorMXL
@@ -217,7 +218,9 @@ extension MusicXML.Importer {
             let instrumentTable = instrumentID.map {
                 _makeInstrumentTable(scorePart,
                                      instrumentID: $0,
-                                     instruments: instruments)
+                                     transpositionEvents: result.transpositionEvents,
+                                     instruments: instruments,
+                                     warnings: &warnings)
             }
 
             strands.append(Strand(noteTable: noteTable,
@@ -232,17 +235,28 @@ extension MusicXML.Importer {
             strands[index].dynamicMap = collapsedMaps[index]
         }
 
+        let instrumentTable = _makeInstrumentTable(scorePart,
+                                                   transpositionEvents: result.transpositionEvents,
+                                                   instruments: instruments,
+                                                   warnings: &warnings)
+
         return Part(name: determinePartName(scorePart, groupName: groupName),
                     strands: strands,
                     dynamicMap: partMap,
-                    instrumentTable: _makeInstrumentTable(scorePart,
-                                                          instruments: instruments),
+                    instrumentTable: instrumentTable,
                     panMap: _makePanMap(scorePart, result.panEvents),
                     pedals: _makePedals(result.pedalEvents),
                     harpPedals: makeHarpPedalTable(result.harpPedalEvents),
                     harpMuffles: makeHarpMuffleTable(result.harpMuffleEvents),
                     markTable: mergedMarkTables(part.voices.map(\.markTable)),
                     extras: _makeExtras(scorePart))
+    }
+
+    private static func _exactTransposition(_ hint: InstrumentCatalog.TranspositionHint) -> Instrument.Transposition? {
+        guard case let .exact(transposition) = hint
+        else { return nil }
+
+        return transposition
     }
 
     // Maps each score-part id to the name of its nearest enclosing *named*
@@ -290,7 +304,8 @@ extension MusicXML.Importer {
     // stray stop end nothing.
     private static func _isFatal(_ issue: MusicXML.Validator.Issue) -> Bool {
         switch issue {
-        case .unmatchedEndingStop:
+        case .unknownInstrumentSound,
+             .unmatchedEndingStop:
             false
 
         default:
@@ -399,21 +414,52 @@ extension MusicXML.Importer {
     // `instrumentID` picks the `<score-instrument>` (and its
     // `<midi-instrument>`) by id, for a strand whose notes name one; `nil`
     // takes the first, the part's.
+    //
+    // Each transposition the part's `<transpose>` (or a concert score's
+    // `<for-part>`) puts in force gives a definition of its own, from where
+    // it takes effect: matched to the catalog with that transposition, an
+    // explicit zero matching only instruments that don't transpose. Before
+    // the first, or with none, the file says nothing about transposition.
+    // An `<instrument-sound>` that isn't a valid sound ID is dropped.
     private static func _makeInstrumentTable(_ scorePart: MusicXML.ScorePart,
                                              instrumentID: String? = nil,
-                                             instruments: InstrumentCollector) -> InstrumentTable<BeatTime> {
+                                             transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)],
+                                             instruments: InstrumentCollector,
+                                             warnings: inout [ExternWarning.Kind: Int]) -> InstrumentTable<BeatTime> {
         var instrumentTable = InstrumentTable<BeatTime>()
         let scoreInstrument = instrumentID.flatMap { id in scorePart.instrument.first { $0.id == id } } ?? scorePart.instrument.first
         let midiInstruments = scorePart.group2.compactMap(\.midiInstrument)
         let midiInstrument = instrumentID.flatMap { id in midiInstruments.first { $0.id == id } } ?? midiInstruments.first
+        let instrumentSound = scoreInstrument?.virtualInstrumentData.instrumentSound
+        let soundID = instrumentSound.flatMap { Instrument.SoundID(stringValue: $0) }
+
+        if instrumentSound != nil, soundID == nil {
+            warnings[.droppedInstrumentSound, default: 0] += 1
+        }
+
+        var segments: [(time: BeatTime, hint: InstrumentCatalog.TranspositionHint?)] = transpositionEvents.map {
+            (time: $0.beatTime, hint: _transpositionHint($0.transpose))
+        }
+
+        if segments.first.map({ $0.time > .zero }) ?? true {
+            segments.insert((time: .zero, hint: nil), at: 0)
+        }
+
+        let name = convertToInstrumentName(scorePart, instrumentID: instrumentID)
         // `<midi-program>` is already 1-based, per MusicXML's own convention, and `<midi-bank>`
         // numbers banks from 1, where a definition's bank counts from 0, the value sent.
-        let definitionID = convertToInstrumentName(scorePart, instrumentID: instrumentID).flatMap {
-            instruments.instrumentID(name: $0,
-                                     shortName: scoreInstrument?.abbreviation,
-                                     program: midiInstrument?.midiProgram.map { Int($0.uintValue) },
-                                     bank: midiInstrument?.midiBank.map { Int($0.uintValue) - 1 })
+        let definitionIDs = segments.map { segment in
+            name.flatMap {
+                instruments.instrumentID(name: $0,
+                                         shortName: scoreInstrument?.abbreviation,
+                                         program: midiInstrument?.midiProgram.map { Int($0.uintValue) },
+                                         bank: midiInstrument?.midiBank.map { Int($0.uintValue) - 1 },
+                                         soundID: soundID,
+                                         hint: segment.hint,
+                                         transposition: segment.hint.flatMap(_exactTransposition))
+            }
         }
+        let definitionID = definitionIDs[0]
 
         var elements: [Extra] = []
 
@@ -429,6 +475,15 @@ extension MusicXML.Importer {
             instrumentTable.insert(time: .zero,
                                    instrumentID: definitionID,
                                    extras: elements.isEmpty ? nil : Extras(elements: elements))
+        }
+
+        var previousID = definitionID
+
+        for (segment, segmentID) in zip(segments, definitionIDs).dropFirst() where segmentID != previousID {
+            instrumentTable.insert(time: segment.time,
+                                   instrumentID: segmentID)
+
+            previousID = segmentID
         }
 
         return instrumentTable
@@ -565,6 +620,17 @@ extension MusicXML.Importer {
                          voiceNumbers: voiceNumbers,
                          voices: part.voices.filter { staff(of: $0) == staffNumber })
         }
+    }
+
+    // What a `<transpose>` says about the instrument's transposition: `nil`
+    // (nothing) when its semitones aren't whole or it makes no interval;
+    // `<double>` isn't a transposition of the instrument, so it's left out.
+    private static func _transpositionHint(_ transpose: MXLTranspose.Content) -> InstrumentCatalog.TranspositionHint? {
+        if isZeroMusicXMLTransposition(transpose) {
+            return .exact(nil)
+        }
+
+        return musicXMLTransposition(transpose).map { .exact($0) }
     }
 
     // MARK: Private Instance Methods

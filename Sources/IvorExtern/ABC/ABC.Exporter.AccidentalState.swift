@@ -13,7 +13,10 @@ extension ABC.Exporter {
     // signature of the key in force, overridden by any accidental written
     // earlier in the bar. It starts in the key the `K:` header field writes
     // (the table's entry at time 0, or none, for `K:C`), and hands out an
-    // inline `[K:…]` field for each later entry as the voice reaches it.
+    // inline `[K:…]` field for each later entry as the voice reaches it, and
+    // for each later change of `transposes` (semitones, by time), with its
+    // `transpose=` (see `convertToABCKeySignature(_:transpose:clefName:)`,
+    // which `clefName` is passed to).
     //
     // ABC 2.1 (§4.6) carries a written accidental to later notes of the same
     // pitch in the bar, while some readers — `ABC.Importer` among them —
@@ -25,19 +28,24 @@ extension ABC.Exporter {
 
         // MARK: Internal Initializers
 
-        internal init(keyTable: KeyTable<BeatTime>) {
+        internal init(keyTable: KeyTable<BeatTime>,
+                      transposes: [BeatTime: Int] = [:],
+                      clefName: ABCClef.Name? = nil) {
             let first = keyTable.first.flatMap { $0.time == .zero ? $0 : nil }
+            let times = Set(keyTable.map(\.time)).union(transposes.keys).filter { $0 > .zero }.sorted()
 
-            self.keyChanges = keyTable.filter { $0.time > .zero }
+            self.keyChanges = times.map { (time: $0, key: keyTable.key(at: $0), transpose: transposes[$0]) }
+            self.clefName = clefName
             self.key = first?.key
         }
 
         // MARK: Private Instance Properties
 
+        private let clefName: ABCClef.Name?
         private var byLetter: [Pitch.Letter: Pitch.Accidental] = [:]
         private var byPitch: [Pitch.Letter: [Int: Pitch.Accidental]] = [:]     // by octave
         private var key: Key?
-        private var keyChanges: [KeyTable<BeatTime>.Entry]
+        private var keyChanges: [(time: BeatTime, key: Key?, transpose: Int?)]
     }
 }
 
@@ -77,7 +85,9 @@ extension ABC.Exporter.AccidentalState {
 
         while let entry = keyChanges.first,
               entry.time <= beatTime {
-            symbols.append(.inlineField(.key(convertToABCKeySignature(entry.key))))
+            symbols += convertToABCKeySignature(entry.key,
+                                                transpose: entry.transpose,
+                                                clefName: clefName).map { .inlineField(.key($0)) }
             keyChanges.removeFirst()
             key = entry.key
 

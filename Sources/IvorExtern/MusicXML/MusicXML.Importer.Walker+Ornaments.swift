@@ -256,10 +256,10 @@ extension MusicXML.Importer.Walker {
         guard case let .pitch(written) = fullNote.content
         else { return }
 
-        let sounding = try transposer.transpose(written,
-                                                by: Self.activeTranspose(for: note, in: context),
-                                                context: "grace note in measure \(measureNumber)")
-        let pitch = try convertToStandardPitch(sounding)
+        let pitch = try soundingPitch(written,
+                                      for: note,
+                                      in: context,
+                                      label: "grace note in measure \(measureNumber)")
         var run = context.graceRuns[voiceID] ?? MusicXML.Importer.GraceRun()
 
         if fullNote.isChord, !run.events.isEmpty {

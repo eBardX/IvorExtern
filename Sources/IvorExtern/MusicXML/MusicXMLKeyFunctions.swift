@@ -1,5 +1,6 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
+internal import IvorInstrument
 internal import IvorModel
 internal import IvorMXL
 internal import IvorTiming
@@ -85,29 +86,83 @@ internal func convertToMusicXMLKey(_ key: Key) -> MXLKey? {
     }
 }
 
-// Where each key entry goes among the measures of `bars` (see
-// `exportBars(_:through:)`), as a `<key>` (see `convertToMusicXMLKey(_:)`).
-// One at a bar's start goes in that bar's opening `<attributes>`, by bar index; one
-// in the middle of a bar gets `<attributes>` of its own there, by beat time.
-// An empty table gives neither, so no `<key>` is written at all.
-internal func placeMusicXMLKeys(_ keyTable: KeyTable<BeatTime>,
+// The `<transpose>` for a transposition: its simple interval's steps and
+// semitones, and the whole octaves beyond it as `<octave-change>`, all
+// signed by its direction; `nil` (no transposition) is all zeros.
+internal func convertToMusicXMLTranspose(_ transposition: Instrument.Transposition?) -> MXLTranspose? {
+    let (diatonic, chromatic, octaves) = transposition.map(transpositionComponents) ?? (0, 0, 0)
+
+    guard let mxlDiatonic = MXLDiatonicSteps(intValue: diatonic)
+    else { return nil }
+
+    return MXLTranspose(content: MXLTranspose.Content(diatonic: mxlDiatonic,
+                                                      chromatic: MXLSemitones(chromatic),
+                                                      octaveChange: octaves == 0 ? nil : MXLOctaveChange(intValue: octaves)))
+}
+
+// Whether a `<transpose>` moves nothing but, perhaps, by `<double>`.
+internal func isZeroMusicXMLTransposition(_ transpose: MXLTranspose.Content) -> Bool {
+    (transpose.diatonic?.intValue ?? 0) == 0 && transpose.chromatic == 0 && (transpose.octaveChange?.intValue ?? 0) == 0
+}
+
+// The transposition a `<transpose>` gives the instrument: its steps and
+// whole semitones, and `<octave-change>`; `nil` when it doesn't move
+// pitches, or its semitones aren't whole, or it makes no interval.
+// `<double>` isn't a transposition of the instrument, so it's left out.
+internal func musicXMLTransposition(_ transpose: MXLTranspose.Content) -> Instrument.Transposition? {
+    guard let chromatic = Int(exactly: transpose.chromatic)
+    else { return nil }
+
+    return makeTransposition(diatonic: transpose.diatonic?.intValue,
+                             chromatic: chromatic,
+                             octaves: transpose.octaveChange?.intValue ?? 0)
+}
+
+// Where each of a part's written keys and transpositions goes among the
+// measures of `bars` (see `exportBars(_:through:)`), as a `<key>` (see
+// `convertToMusicXMLKey(_:)`) and a `<transpose>` (see
+// `convertToMusicXMLTranspose(_:)`). One at a bar's start goes in that bar's
+// opening `<attributes>`, by bar index; one in the middle of a bar gets
+// `<attributes>` of its own there, by beat time. A part that starts with no
+// transposition writes no `<transpose>` until it changes; with no key, no
+// `<key>` is written at all.
+internal func placeMusicXMLKeys(_ map: Work.WrittenPitchMap<BeatTime>,
                                 in bars: [ExportBar]) -> MusicXMLKeyPlacement {
     var barKeys: [Int: MXLKey] = [:]
-    var midBarKeys: [BeatTime: MXLMusicItem] = [:]
+    var barTransposes: [Int: MXLTranspose] = [:]
+    var midBarKeys: [BeatTime: MXLKey] = [:]
+    var midBarTransposes: [BeatTime: MXLTranspose] = [:]
 
-    for entry in keyTable {
-        guard let key = convertToMusicXMLKey(entry.key)
+    for change in map.writtenKeyChanges {
+        guard let key = change.key.flatMap(convertToMusicXMLKey)
         else { continue }
 
-        if let barIndex = bars.firstIndex(where: { $0.start == entry.time }) {
+        if let barIndex = bars.firstIndex(where: { $0.start == change.time }) {
             barKeys[barIndex] = key
         } else {
-            midBarKeys[entry.time] = .attributes(MXLAttributes(key: [key],
-                                                               content: .transpose([])))
+            midBarKeys[change.time] = key
         }
     }
 
-    return (barKeys, midBarKeys)
+    for (index, change) in map.transpositionChanges.enumerated() where index > 0 || change.transposition != nil {
+        guard let transpose = convertToMusicXMLTranspose(change.transposition)
+        else { continue }
+
+        if let barIndex = bars.firstIndex(where: { $0.start == change.time }) {
+            barTransposes[barIndex] = transpose
+        } else {
+            midBarTransposes[change.time] = transpose
+        }
+    }
+
+    var midBarItems: [BeatTime: MXLMusicItem] = [:]
+
+    for time in Set(midBarKeys.keys).union(midBarTransposes.keys) {
+        midBarItems[time] = .attributes(MXLAttributes(key: midBarKeys[time].map { [$0] } ?? [],
+                                                      content: .transpose(midBarTransposes[time].map { [$0] } ?? [])))
+    }
+
+    return (barKeys, barTransposes, midBarItems)
 }
 
 // MARK: Private Constants

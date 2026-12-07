@@ -590,11 +590,11 @@ internal func extractWedge(_ direction: MXLDirection) -> MXLWedge? {
 }
 
 // The `<attributes>` a measure opens with, if any. The first measure's
-// hold the divisions, the key signature that starts there (if any) and the
-// time signature, per `MXLValidator`'s `durationBeforeDivisions` check. A
-// later measure's hold the key signature that starts there, if any, and the
-// time signature, if its meter is written (see `exportBars(_:through:)`);
-// it has none if neither is.
+// hold the divisions, the key signature and transposition that start there
+// (if any) and the time signature, per `MXLValidator`'s
+// `durationBeforeDivisions` check. A later measure's hold the key signature
+// and transposition that start there, if any, and the time signature, if its
+// meter is written (see `exportBars(_:through:)`); it has none if none is.
 //
 // The first measure also declares the part's staves, braced, when it has
 // more than one, and each staff's clef (by `exportClef` name; see
@@ -603,8 +603,9 @@ internal func makeMusicXMLMeasureAttributes(_ bar: ExportBar,
                                             isFirst: Bool,
                                             divisions: Int,
                                             key: MXLKey?,
+                                            transpose: MXLTranspose? = nil,
                                             clefs: [String] = []) -> MXLAttributes? {
-    guard isFirst || bar.isMeterWritten || key != nil
+    guard isFirst || bar.isMeterWritten || key != nil || transpose != nil
     else { return nil }
 
     let staffCount = clefs.count
@@ -618,7 +619,7 @@ internal func makeMusicXMLMeasureAttributes(_ bar: ExportBar,
                          staves: isFirst && staffCount > 1 ? staffCount : nil,
                          partSymbol: isFirst && staffCount > 1 ? MXLPartSymbol(value: .brace) : nil,
                          clef: mxlClefs,
-                         content: .transpose([]))
+                         content: .transpose(transpose.map { [$0] } ?? []))
 }
 
 // MARK: Private Functions

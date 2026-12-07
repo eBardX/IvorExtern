@@ -132,7 +132,7 @@ extension MusicXML.Exporter {
     }
 
     // One `<score-instrument>`, named and abbreviated as the definition is,
-    // and the `<midi-instrument>` that goes with it if it has anything to
+    // with its sound ID as `<instrument-sound>`, and the `<midi-instrument>` that goes with it if it has anything to
     // say: the program and bank the definition sounds as (see
     // `Instrument.generalMIDIProgram`), and the entry's volume and unpitched
     // note, the latter else derived from the name.
@@ -141,9 +141,11 @@ extension MusicXML.Exporter {
                                                    extras: Extras?,
                                                    elevation: Double?,
                                                    midiChannel: MXLMidi16?) -> (MXLScoreInstrument, MXLMidiInstrument?) {
+        let virtualInstrumentData = MXLVirtualInstrumentData(instrumentSound: instrument.profile.soundID?.stringValue)
         let scoreInstrument = MXLScoreInstrument(id: instrumentID,
                                                  name: instrument.name,
-                                                 abbreviation: instrument.shortName)
+                                                 abbreviation: instrument.shortName,
+                                                 virtualInstrumentData: virtualInstrumentData)
         let sound = instrument.generalMIDIProgram
         let midiProgram = sound.flatMap { MXLMidi128(uintValue: $0.program.uintValue) }
         // `<midi-bank>` numbers banks from 1; a definition's bank, from 0.

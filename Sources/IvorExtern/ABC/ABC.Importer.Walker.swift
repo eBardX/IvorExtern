@@ -1,6 +1,7 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 internal import IvorABC
+internal import IvorInstrument
 internal import IvorModel
 internal import IvorTiming
 internal import IvorTuning
@@ -344,17 +345,9 @@ extension ABC.Importer.Walker {
                         _ context: inout ABC.Importer.Context) throws(ABC.Error) {
         switch field {
         case let .key(keySignature):
-            context.barAccidentals = [:]
-            context.keyAccidentals = keySignature.accidentals
-
-            if let key = convertToKey(keySignature) {
-                try context.keyEvents.append((beatTime: _fieldBeatTime(context),
-                                              key: key))
-            }
-
-            if let clef = pitchFolder.clef(from: keySignature) {
-                context.activeClef = clef
-            }
+            try context.applyKey(keySignature,
+                                 clef: pitchFolder.clef(from: keySignature),
+                                 at: _fieldBeatTime(context))
 
             return
 
@@ -473,7 +466,7 @@ extension ABC.Importer.Walker {
 
         for note in chord.notes {
             let writtenPitch = pitchFolder.resolvedWrittenPitch(note.pitch, &context)
-            let foldedPitch = try pitchFolder.foldedPitch(writtenPitch, context.activeClef)
+            let foldedPitch = try soundingPitch(writtenPitch, context)
             let duration = ABC.Duration(written: note.length, unitNoteLength: context.unitNoteLength) * combinedScale
 
             notes.append(ABC.Note(duration: duration, pitch: foldedPitch, tie: note.tie))
@@ -585,7 +578,7 @@ extension ABC.Importer.Walker {
                              _ context: inout ABC.Importer.Context) throws(ABC.Error) {
         let scale = rhythm.consumedScale(&context)
         let writtenPitch = pitchFolder.resolvedWrittenPitch(note.pitch, &context)
-        let foldedPitch = try pitchFolder.foldedPitch(writtenPitch, context.activeClef)
+        let foldedPitch = try soundingPitch(writtenPitch, context)
         let duration = ABC.Duration(written: note.length, unitNoteLength: context.unitNoteLength) * scale
 
         try _considerTie(.note(ABC.Note(duration: duration, pitch: foldedPitch, tie: note.tie)), &context)
@@ -730,6 +723,7 @@ extension ABC.Importer.Walker {
         var context = ABC.Importer.Context()
 
         context.activeClef = voiceClef
+        context.recordTransposition(at: .zero)
         context.nextArpeggioGroup = firstArpeggioGroup
 
         for range in ranges {

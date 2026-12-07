@@ -181,7 +181,7 @@ extension ABC.Importer.Walker {
             for note in element.notes {
                 let writtenPitch = pitchFolder.resolvedWrittenPitch(note.pitch, &context)
 
-                try pitches.append(convertToStandardPitch(pitchFolder.foldedPitch(writtenPitch, context.activeClef)))
+                try pitches.append(convertToStandardPitch(soundingPitch(writtenPitch, context)))
             }
 
             let written = switch element {

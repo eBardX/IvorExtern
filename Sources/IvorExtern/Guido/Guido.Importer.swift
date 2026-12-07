@@ -4,6 +4,7 @@ internal import Foundation
 internal import IvorModel
 
 private import IvorGMN
+private import IvorInstrument
 private import IvorTiming
 private import IvorTuning
 private import XestiTools
@@ -217,7 +218,12 @@ extension Guido.Importer {
     // Each tag's entry refers to the definition `instruments` collects for
     // its name (see `convertToInstrumentName(_:)`) and `MIDI` program, which
     // is 0–127 in the tag and 1–128 on a definition. A tag with neither
-    // gives an entry that returns to the work's default.
+    // gives an entry that returns to the work's default. A tag's `transp` (see
+    // `convertToPitchClass(transp:)`) narrows the catalog match to entries
+    // whose written C sounds as that pitch class, and a definition that
+    // matches none transposes down to it, within an octave (see
+    // `makeTransposition(soundingPitchClass:)`). Pitches stay as written: a
+    // Guido score is at concert pitch.
     //
     // Before its first entry, an `InstrumentTable` gives the work's default
     // instrument. Notes before the first tag genuinely have no instrument,
@@ -230,9 +236,12 @@ extension Guido.Importer {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         for (idx, event) in events.sorted(by: { $0.beatTime < $1.beatTime }).enumerated() {
+            let pitchClass = event.tag.transp.flatMap(convertToPitchClass)
             let instrumentID = convertToInstrumentName(event.tag).flatMap {
                 instruments.instrumentID(name: $0,
-                                         program: event.tag.midi.map { $0 + 1 })
+                                         program: event.tag.midi.map { $0 + 1 },
+                                         hint: pitchClass.map { .pitchClass($0) },
+                                         transposition: pitchClass.flatMap { makeTransposition(soundingPitchClass: $0) })
             }
             let isUnpreceded = idx == 0 && firstAttack.map { $0 >= event.beatTime } ?? true
 
@@ -243,11 +252,6 @@ extension Guido.Importer {
         return instrumentTable
     }
 
-    // The meter is work-wide, so it's read from the first voice only. A bar
-    // line at or after the end of that voice's music starts no bar, so it's
-    // dropped (the final bar line would otherwise make a short last bar a
-    // restart), except at time 0, where it still states the meter. A score
-    // with no `\meter` tag has no meter.
     // The key is work-wide, so, like the meter, it's read from the
     // first voice. A `\key` at or after the end of its music is dropped,
     // except at time 0.
@@ -262,6 +266,11 @@ extension Guido.Importer {
             .map { (time: $0.beatTime, key: $0.key) })
     }
 
+    // The meter is work-wide, so it's read from the first voice only. A bar
+    // line at or after the end of that voice's music starts no bar, so it's
+    // dropped (the final bar line would otherwise make a short last bar a
+    // restart), except at time 0, where it still states the meter. A score
+    // with no `\meter` tag has no meter.
     private static func _makeMeterTable(_ context: Guido.Importer.Context?) -> MeterTable {
         guard let context
         else { return MeterTable() }

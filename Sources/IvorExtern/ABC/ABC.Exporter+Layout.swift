@@ -5,11 +5,49 @@ internal import IvorModel
 internal import IvorTiming
 internal import IvorTuning
 
-// How a work's parts lay out as ABC voices: each voice's clef, and the
-// `%%score` that groups them.
+private import XestiTools
+
+// How a work's parts lay out as ABC voices: each voice's `V:` field and clef,
+// and the `%%score` that groups them.
 extension ABC.Exporter {
 
     // MARK: Internal Type Methods
+
+    // A positional "Voice N" fallback name is left out: the voice's own
+    // `V`-prefixed numeric id imports back as unnamed (see
+    // `ABCFunctions.determinePartName`), so re-import regenerates the same
+    // fallback from position. A voice whose instrument transposes writes
+    // its `transpose=` (see `ABC.Exporter.WrittenVoice`) with its clef.
+    internal static func makeVoice(part: Part<BeatTime, Pitch>,
+                                   index: Int,
+                                   count: Int,
+                                   clef: ABCClef?,
+                                   transpose: Int?) -> ABCVoice {
+        let clef = transpose.flatMap { transpose in
+            ABCClef(name: clef?.name,
+                    line: clef?.line,
+                    ottava: clef?.ottava,
+                    middle: clef?.middle,
+                    transpose: transpose,
+                    octave: clef?.octave ?? 0,
+                    stafflines: clef?.stafflines ?? 5)
+        } ?? clef
+        var properties: [String: String] = [:]
+
+        if !part.name.isEmpty,
+           !isFallbackPartName(part.name, index: index, count: count) {
+            properties["name"] = part.name
+        }
+
+        return ABCVoice(id: voiceID(index: index),
+                        clef: clef,
+                        properties: properties).require()
+    }
+
+    // The id of the voice at `index`: `V1`, `V2`, ….
+    internal static func voiceID(index: Int) -> ABCVoice.ID {
+        ABCVoice.ID(stringValue: "V\(index + 1)").require()
+    }
 
     // Each voice's clef, and the `%%score` layout, for `_makeHeader`. Only a part of several
     // voices, or a strand with a clef hint, writes a clef; and only a work with a part of

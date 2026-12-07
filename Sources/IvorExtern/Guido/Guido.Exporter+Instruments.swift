@@ -13,8 +13,10 @@ extension Guido.Exporter {
     // MARK: Internal Type Methods
 
     // Each entry's `\instrument` tag: its definition's name (the work's default for an entry
-    // that returns to it) and the program it sounds as, 0–127 (see
-    // `Instrument.generalMIDIProgram`). Guido has no bank.
+    // that returns to it), the program it sounds as, 0–127 (see
+    // `Instrument.generalMIDIProgram`), and its transposition as `transp`, where Guido can
+    // write it (see `soundingPitchClass(_:)`). Guido has no bank. Pitches stay at concert
+    // pitch, since guidolib transposes them for display itself.
     internal static func instrumentDirectives(_ instrumentTable: InstrumentTable<BeatTime>,
                                               work: Work) -> [(BeatTime, GMNTag)] {
         var directives: [(BeatTime, GMNTag)] = []
@@ -23,7 +25,9 @@ extension Guido.Exporter {
             let instrument = work.instrument(work.resolvedInstrumentID(entry.instrumentID)) ?? work.defaultInstrument
             let midi = instrument.generalMIDIProgram.map { Int($0.program.uintValue) - 1 }
 
-            directives.append((entry.time, .instrument(GMNInstrument(name: instrument.name, midi: midi))))
+            let transp = instrument.profile.transposition.flatMap(soundingPitchClass).map(convertToGuidoTransp)
+
+            directives.append((entry.time, .instrument(GMNInstrument(name: instrument.name, transp: transp, midi: midi))))
         }
 
         return directives

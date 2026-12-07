@@ -44,6 +44,32 @@ internal func convertToABCKeySignature(_ key: Key?) -> ABCKeySignature {
     }
 }
 
+// The `K:` field for a key with a `transpose=`, for a voice whose instrument
+// transposes by `transpose` semitones (`nil` for none to write). A key that
+// isn't written as a tonic, such as `K:none`, carries it as a clef of its own.
+// ABC writes no `transpose=0`, so a return to concert pitch names the voice's
+// clef (`clefName`, or treble) instead, which replaces the clef whose
+// `transpose=` was in force.
+internal func convertToABCKeySignature(_ key: Key?,
+                                       transpose: Int?,
+                                       clefName: ABCClef.Name? = nil) -> [ABCKeySignature] {
+    let signature = convertToABCKeySignature(key)
+
+    guard let transpose,
+          let clef = ABCClef(name: transpose == 0 ? clefName ?? .treble : nil,
+                             transpose: transpose)
+    else { return [signature] }
+
+    guard case let .standard(standard) = signature,
+          let transposed = ABCKeySignature.Standard(tonic: standard.tonic,
+                                                    mode: standard.mode,
+                                                    extraAccidentals: standard.extraAccidentals,
+                                                    clef: clef)
+    else { return [signature, .clefOnly(clef)] }
+
+    return [.standard(transposed)]
+}
+
 // A `K:` field's key. `K:none` (or an empty `K:`) is atonal. A tonic and mode
 // with no extra accidentals is a diatonic key in that mode (no mode written
 // means major, as ABC defines it). Anything else is the key the accidentals

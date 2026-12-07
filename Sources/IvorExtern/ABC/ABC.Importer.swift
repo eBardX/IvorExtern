@@ -1,6 +1,7 @@
 // © 2025–2026 John Gary Pusey (see LICENSE.md)
 
 internal import Foundation
+internal import IvorInstrument
 internal import IvorModel
 
 private import IvorABC
@@ -73,6 +74,8 @@ extension ABC.Importer {
             else { continue }
 
             let (instrumentTable, extras) = _makeInstrumentTableAndExtras(voiceID: result.identity?.id,
+                                                                          voiceName: determinePartName(result.identity),
+                                                                          transpositionEvents: result.context.transpositionEvents,
                                                                           directives: directives,
                                                                           instruments: instruments)
             var indices = [voices.count]
@@ -446,7 +449,17 @@ extension ABC.Importer {
     // directive says 1, as in abc2midi, though the ABC standard counts from
     // 1. abc2midi keeps the last `programbase` it reads, so this does too.
     //
+    //
+    // A voice whose `transpose=` makes it a transposing instrument (see
+    // `ABC.Importer.Context.activeTransposition`) gets a definition for each transposition
+    // in force, from where it takes effect, matched to the catalog with it; one with no
+    // MIDI directive to name it is named after the voice, or after the default instrument
+    // if the voice has no name. One a directive names is matched to the catalog by the
+    // voice's name too, if the directive's name finds nothing, but keeps the directive's.
+    //
     private static func _makeInstrumentTableAndExtras(voiceID: ABC.Voice.ID?,
+                                                      voiceName: String,
+                                                      transpositionEvents: [(beatTime: BeatTime, transposition: Instrument.Transposition?)],
                                                       directives: MIDIDirectives,
                                                       instruments: InstrumentCollector) -> (InstrumentTable<BeatTime>, Extras?) {
         let own = directives.byVoice[voiceID] ?? []
@@ -462,22 +475,62 @@ extension ABC.Importer {
         let voice = namedVoice ?? first { convertToVoiceInstrument($0).flatMap { $0.voiceID == nil ? $0 : nil } }
         let program = first { convertToProgram($0, programBase: programBase) }
         let channel = program?.channel ?? first(convertToChannel)
-        var instrumentID: InstrumentID?
+        var segments: [(time: BeatTime, hint: InstrumentCatalog.TranspositionHint?)] = transpositionEvents.map {
+            (time: $0.beatTime, hint: .exact($0.transposition))
+        }
 
-        if let voice {
-            instrumentID = instruments.instrumentID(name: voice.name,
-                                                    program: voice.program,
-                                                    bank: voice.bank)
-        } else if let program {
-            instrumentID = instruments.instrumentID(name: program.name,
-                                                    program: program.program)
+        if segments.first.map({ $0.time > .zero }) ?? true {
+            segments.insert((time: .zero, hint: nil), at: 0)
+        }
+
+        func instrumentID(_ hint: InstrumentCatalog.TranspositionHint?) -> InstrumentID? {
+            let transposition: Instrument.Transposition? = if case let .exact(transposition) = hint { transposition } else { nil }
+
+            //
+            // A program names the instrument after its General MIDI name, which may not be
+            // the catalog's ("French Horn" for "Horn in F"), so the voice's own name is tried
+            // as well.
+            //
+            let fallbackName = voiceName.isEmpty ? nil : voiceName
+
+            if let voice {
+                return instruments.instrumentID(name: voice.name,
+                                                program: voice.program,
+                                                bank: voice.bank,
+                                                hint: hint,
+                                                transposition: transposition,
+                                                fallbackName: fallbackName)
+            }
+
+            if let program {
+                return instruments.instrumentID(name: program.name,
+                                                program: program.program,
+                                                hint: hint,
+                                                transposition: transposition,
+                                                fallbackName: fallbackName)
+            }
+
+            guard !transpositionEvents.isEmpty
+            else { return nil }
+
+            return instruments.instrumentID(name: voiceName.isEmpty ? Instrument.vanilla.name : voiceName,
+                                            hint: hint,
+                                            transposition: transposition)
         }
 
         var instrumentTable = InstrumentTable<BeatTime>()
+        var previousID: InstrumentID?
 
-        if let instrumentID {
-            instrumentTable.insert(time: .zero,
-                                   instrumentID: instrumentID)
+        for (index, segment) in segments.enumerated() {
+            let segmentID = instrumentID(segment.hint)
+
+            guard index == 0 ? segmentID != nil : segmentID != previousID
+            else { continue }
+
+            instrumentTable.insert(time: segment.time,
+                                   instrumentID: segmentID)
+
+            previousID = segmentID
         }
 
         let extras = channel.map { Extras(elements: [Extra(name: Extra.midiChannel.name, values: [.int($0)])]) }

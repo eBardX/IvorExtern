@@ -1,0 +1,72 @@
+// © 2026 John Gary Pusey (see LICENSE.md)
+
+@testable import IvorExtern
+import IvorInstrument
+import IvorModel
+import IvorTiming
+import IvorTuning
+import Testing
+
+struct WrittenPartTests {
+}
+
+// MARK: -
+
+extension WrittenPartTests {
+    @Test
+    func init_nonTransposing_keepsThePart() throws {
+        let work = try transposingWork([(0, .violin)], keys: [(0, 0)], pitches: [.c4, "F#4"])
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let written = try WrittenPart(part, in: work)
+
+        #expect(written.map.isIdentity)
+        #expect(written.mismatchedStrandCount == 0)
+        #expect(written.part.mergedNoteTable.map(\.startPitch) == [.c4, "F#4"])
+    }
+
+    @Test
+    func init_strandWithADifferentTransposition_isCounted() throws {
+        var work = try transposingWork([(0, .flute)], keys: [(0, 0)], pitches: [.c4])
+        let clarinetID = try work.addInstrument(InstrumentCatalog.Entry.clarinetInBFlat.instrument())
+        let partID = try #require(work.partIDs.first)
+
+        try work.modifyPart(partID, as: Part<BeatTime, Pitch>.self) { part in
+            var table = InstrumentTable<BeatTime>()
+
+            table.insert(time: .zero, instrumentID: clarinetID)
+            part.modifyStrand(part.strands[0].strandID) { $0.instrumentTable = table }
+        }
+
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let written = try WrittenPart(part, in: work)
+
+        #expect(written.mismatchedStrandCount == 1)
+        #expect(written.part.mergedNoteTable.map(\.startPitch) == [.c4])
+    }
+
+    @Test
+    func init_transposing_writesEveryPitch() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, .g4])
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let written = try WrittenPart(part, in: work)
+
+        #expect(!written.map.isIdentity)
+        #expect(written.mismatchedStrandCount == 0)
+        #expect(written.part.mergedNoteTable.map(\.startPitch) == [.d4, .a4])
+    }
+
+    @Test
+    func init_unwritablePitch_throws() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, "B9"])
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect {
+            _ = try WrittenPart(part, in: work)
+        } throws: { error in
+            guard let error = error as? WrittenPart.UnwritablePitch
+            else { return false }
+
+            return error.pitch == "B9" && error.time == BeatTime.zero + .quarter
+        }
+    }
+}

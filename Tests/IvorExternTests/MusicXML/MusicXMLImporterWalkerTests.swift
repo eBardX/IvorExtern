@@ -1047,8 +1047,8 @@ extension MusicXMLImporterWalkerTests {
             pitches.append(note.startPitch)
         }
 
-        #expect(pitches.first?.pitchClass.letter == .a)
-        #expect(pitches.first?.pitchClass.accidental == .sharp)
+        #expect(pitches.first?.pitchClass.letter == .b)
+        #expect(pitches.first?.pitchClass.accidental == .flat)
         #expect(pitches.first?.octave == Pitch.Octave(intValue: 4))
     }
 

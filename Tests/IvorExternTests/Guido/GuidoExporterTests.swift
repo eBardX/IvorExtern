@@ -3,6 +3,7 @@
 import Foundation
 @testable import IvorExtern
 import IvorGMN
+import IvorInstrument
 import IvorModel
 import IvorTiming
 import IvorTuning
@@ -419,6 +420,30 @@ extension GuidoExporterTests {
     }
 
     @Test
+    func export_bFlatClarinet_writesTranspAndConcertPitch() throws {
+        let text = try writeGuido(transposingWork([(0, .clarinetInBFlat)], keys: [], pitches: [.c4]))
+
+        #expect(text.contains("\\instrument<\"Clarinet in B♭\",\"B&\",MIDI=71> c1*1/4"))
+    }
+
+    @Test(arguments: [(InstrumentCatalog.Entry.clarinetInA, "A"),
+                      (InstrumentCatalog.Entry.hornInF, "F"),
+                      (InstrumentCatalog.Entry.altoSaxophone, "E&")])
+    func export_downwardWithinAnOctave_writesTransp(entry: InstrumentCatalog.Entry,
+                                                    transp: String) throws {
+        let text = try writeGuido(transposingWork([(0, entry)], keys: [], pitches: [.c4]))
+
+        #expect(text.contains("\"\(entry.name)\",\"\(transp)\","))
+    }
+
+    @Test(arguments: [InstrumentCatalog.Entry.guitar, .piccolo, .violin])
+    func export_noDownwardTransposition_writesNoTransp(entry: InstrumentCatalog.Entry) throws {
+        let text = try writeGuido(transposingWork([(0, entry)], keys: [], pitches: [.c4]))
+
+        #expect(text.contains("\\instrument<\"\(entry.name)\",MIDI="))
+    }
+
+    @Test
     func roundTrip_articulationAndSlur_preservesFlags() throws {
         var table = NoteTable<BeatTime, Pitch>()
 
@@ -477,6 +502,17 @@ extension GuidoExporterTests {
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
         expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
+    }
+
+    @Test
+    func roundTrip_clarinetInA() throws {
+        let work = try transposingWork([(0, .clarinetInA)], keys: [], pitches: [.c4, "Eb4"])
+        let file = try Guido.Exporter().write(works: [work], as: .gmn)
+        let back = try #require(try Guido.Importer().read(from: file, as: .gmn).first)
+        let part = try #require(standardBeatParts(of: back)?.first)
+
+        #expect(back.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-a")
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, "Eb4"])
     }
 
     @Test

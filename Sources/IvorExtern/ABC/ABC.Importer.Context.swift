@@ -1,6 +1,7 @@
 // © 2025–2026 John Gary Pusey (see LICENSE.md)
 
 internal import IvorABC
+internal import IvorInstrument
 internal import IvorModel
 internal import IvorTiming
 internal import IvorTuning
@@ -115,6 +116,7 @@ extension ABC.Importer {
         internal var sustainTable: PedalTable<BeatTime> = PedalTable()
         internal var tempoEvents: [(beatTime: BeatTime, tempo: Tempo, text: String?)] = []
         internal var tieArmed = false
+        internal var transpositionEvents: [(beatTime: BeatTime, transposition: Instrument.Transposition?)] = []
         internal var unitNoteLength: (numerator: UInt, denominator: UInt)
     }
 }
@@ -125,6 +127,19 @@ extension ABC.Importer.Context {
 
     // MARK: Internal Instance Properties
 
+    //
+    // The transposition of the voice's instrument under the active clef: its `transpose=`, as an
+    // interval (see `makeTransposition(semitones:)`), unless the same field sets `middle=`, where
+    // `transpose=` makes up for the clef and folds into pitch instead.
+    //
+    internal var activeTransposition: Instrument.Transposition? {
+        guard let activeClef,
+              activeClef.middle == nil
+        else { return nil }
+
+        return makeTransposition(semitones: activeClef.transpose)
+    }
+
     // The notes of each `&` overlay voice, in order, once the walk is done.
     internal var overlayNoteTables: [NoteTable<BeatTime, Pitch>] {
         overlays.keys.filter { $0 > 0 }.sorted().compactMap { overlays[$0]?.noteTable }
@@ -134,6 +149,47 @@ extension ABC.Importer.Context {
 
     internal mutating func advance(_ duration: BeatDuration) {
         currentBeatTime += duration
+    }
+
+    //
+    // A `K:` field, taking effect at `beatTime`: a new key signature, a fresh start for the
+    // bar's accidentals, and any clef it carries (see `ABC.Importer.PitchFolder.clef(from:)`),
+    // with its transposition. A key written for a transposing instrument is read back at
+    // concert pitch (see `Instrument.Transposition`'s `concertKey(forWritten:)`).
+    //
+    internal mutating func applyKey(_ keySignature: ABCKeySignature,
+                                    clef: ABCClef?,
+                                    at beatTime: BeatTime) {
+        barAccidentals = [:]
+        keyAccidentals = keySignature.accidentals
+
+        if let clef {
+            activeClef = clef
+
+            recordTransposition(at: beatTime)
+        }
+
+        if let written = convertToKey(keySignature) {
+            let key = activeTransposition.flatMap { $0.concertKey(forWritten: written) } ?? written
+
+            keyEvents.append((beatTime: beatTime,
+                              key: key))
+        }
+    }
+
+    //
+    // Records the transposition under the active clef as taking effect at `beatTime`, if it
+    // differs from the one in force (see `transpositionEvents`); a voice that never transposes
+    // records none.
+    //
+    internal mutating func recordTransposition(at beatTime: BeatTime) {
+        let transposition = activeTransposition
+
+        guard transposition != transpositionEvents.last?.transposition
+        else { return }
+
+        transpositionEvents.append((beatTime: beatTime,
+                                    transposition: transposition))
     }
 
     // Switches the notes being read to overlay `index` (0 for the voice's

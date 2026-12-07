@@ -4,9 +4,10 @@ internal import IvorModel
 internal import IvorTiming
 
 // What every part of an exported work is laid onto: its bars, the
-// divisions per quarter note, where its key signatures go and when they
-// change (where a harp part restates its pedal diagram), and its tempo map
-// (written by the first part only).
+// divisions per quarter note, when its key signatures change (where a harp
+// part restates its pedal diagram), and its tempo map (written by the first
+// part only). Where each part's keys go depends on its transposition, so
+// each part places its own.
 extension MusicXML.Exporter {
 
     // MARK: Internal Nested Types
@@ -17,7 +18,6 @@ extension MusicXML.Exporter {
 
         internal let bars: [ExportBar]
         internal let divisions: Int
-        internal let keys: MusicXMLKeyPlacement
         internal let keyTimes: [BeatTime]
         internal let tempoMap: TempoMap
     }

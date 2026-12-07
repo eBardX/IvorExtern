@@ -38,6 +38,8 @@ extension MusicXMLImporterWalkerWalkResultTests {
                                                              part: part,
                                                              pedalEvents: [(beatTime: .zero, pedal: .sustain, level: .down)],
                                                              tempoEvents: [(beatTime: .zero, tempo: .default)],
+                                                             transpositionEvents: [(beatTime: .zero,
+                                                                                    transpose: MXLTranspose.Content(chromatic: -2))],
                                                              warningCounts: [.droppedNonArpeggiate: 1])
 
         #expect(result.barlines.map(\.meter) == [.free])
@@ -49,6 +51,7 @@ extension MusicXMLImporterWalkerWalkResultTests {
         #expect(result.part.part == scorePart)
         #expect(result.pedalEvents.map(\.pedal) == [.sustain])
         #expect(result.tempoEvents.map(\.tempo) == [.default])
+        #expect(result.transpositionEvents.map(\.transpose.chromatic) == [-2])
         #expect(result.warningCounts == [.droppedNonArpeggiate: 1])
     }
 }

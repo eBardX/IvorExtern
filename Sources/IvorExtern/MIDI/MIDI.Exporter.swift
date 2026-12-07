@@ -356,14 +356,6 @@ extension MIDI.Exporter {
         return events
     }
 
-    // The events every exported file's first track opens with (see
-    // `MIDI.Importer._makeInfo` for the reverse mapping): a Copyright
-    // event, which RP-001 places first of all, holding every rights notice,
-    // since a file has the one; the work's title, or its name without one;
-    // a Text event for the dedication, each credit and each remark, SMF's
-    // only home for any of them, with the role or label spelled out (see
-    // `describeDedication(_:)`); and the SMPTE Offset, if any. Nothing
-    // holds a subtitle, alternate title, or parent work title.
     // A marker meta event, "Fermata", where each fermata's held span starts
     // (see `Work.Rendering.fermataTimes`), whether or not it was realized.
     private static func _fermataMarkerEvents<TickMap: MIDI.ExportTimeMap>(_ times: [TickMap.TimeType],
@@ -376,6 +368,14 @@ extension MIDI.Exporter {
         }
     }
 
+    // The events every exported file's first track opens with (see
+    // `MIDI.Importer._makeInfo` for the reverse mapping): a Copyright
+    // event, which RP-001 places first of all, holding every rights notice,
+    // since a file has the one; the work's title, or its name without one;
+    // a Text event for the dedication, each credit and each remark, SMF's
+    // only home for any of them, with the role or label spelled out (see
+    // `describeDedication(_:)`); and the SMPTE Offset, if any. Nothing
+    // holds a subtitle, alternate title, or parent work title.
     private static func _headerEvents(name: String,
                                       info: Work.Info,
                                       smpteOffset: SMPTETime?) -> [MIDI.Event] {

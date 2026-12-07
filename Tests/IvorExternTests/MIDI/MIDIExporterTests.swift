@@ -1555,7 +1555,7 @@ extension MIDIExporterTests {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano", program: 1))
-        try instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Violin", program: 41))
+        try instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Solo Violin", program: 41))
 
         let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instruments",
@@ -1570,6 +1570,35 @@ extension MIDIExporterTests {
         let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
 
         expectInstrumentTablesMatch(recoveredPart.instrumentTable, in: recovered, instrumentTable, in: work)
+    }
+
+    @Test
+    func roundTrip_instrumentName_matchesTheCatalog() throws {
+        var table = NoteTable<BeatTime, NoteNumber>()
+
+        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+
+        var instrumentTable = InstrumentTable<BeatTime>()
+
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Clarinet", program: 72))
+
+        let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)
+        let work = Work(name: "Instrument",
+                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
+
+        let recovered = try roundTrip(work,
+                                      exporter: MIDI.Exporter(),
+                                      importer: MIDI.Importer(),
+                                      fileFormat: .midi)
+        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let instrument = recovered.instrument(in: recoveredPart, at: .zero)
+
+        #expect(instrument.origin?.catalogID == "clarinet-in-b-flat")
+        #expect(try instrument.profile.transposition == (Instrument.Transposition(stringValue: "-M2")))
+        #expect(instrument.profile.defaultProgram?.program == 72)
     }
 
     @Test

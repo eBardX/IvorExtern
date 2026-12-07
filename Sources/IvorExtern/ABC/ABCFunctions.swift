@@ -329,14 +329,6 @@ internal func convertToDynamic(_ name: ABCDecoration.Name) -> Dynamic? {
     }
 }
 
-// A voice name's `\n` is abcm2ps's line-break convention for stacking a
-// staff label over two lines (`nm="Tenor\nSax"`), not text — the parser
-// keeps it as a literal backslash and `n` — so each break collapses to a
-// single space, like any other run of whitespace, for a one-line part
-// name. A voice with no name of its own falls back to its id, unless that
-// id is a bare voice number (`1`, `V2`): those say nothing a positional
-// "Voice N" from `fillEmptyPartNames` doesn't, so the part is left
-// unnamed for it to number alongside every other unnamed part.
 // The `exportClef` name of a voice's clef, or `nil` for one it has no name
 // for.
 internal func convertToExportClef(_ clef: ABCClef) -> String? {
@@ -544,6 +536,14 @@ internal func convertToVoiceInstrument(_ directive: ABCDirective) -> ABC.VoiceIn
                                voiceID: voiceID)
 }
 
+// A voice name's `\n` is abcm2ps's line-break convention for stacking a
+// staff label over two lines (`nm="Tenor\nSax"`), not text — the parser
+// keeps it as a literal backslash and `n` — so each break collapses to a
+// single space, like any other run of whitespace, for a one-line part
+// name. A voice with no name of its own falls back to its id, unless that
+// id is a bare voice number (`1`, `V2`): those say nothing a positional
+// "Voice N" from `fillEmptyPartNames` doesn't, so the part is left
+// unnamed for it to number alongside every other unnamed part.
 internal func determinePartName(_ voice: ABC.Voice?) -> String {
     guard let voice
     else { return "" }

@@ -106,6 +106,7 @@ extension MusicXML.Exporter {
                                           bars: [ExportBar],
                                           divisions: Int,
                                           barKeys: [Int: MXLKey],
+                                          barTransposes: [Int: MXLTranspose],
                                           writer: OrnamentWriter?) -> [MusicXML.Score.Part.Measure] {
         var measures: [MusicXML.Score.Part.Measure] = []
         let firstNumber = bars.first?.isPickup == true ? 0 : 1
@@ -117,6 +118,7 @@ extension MusicXML.Exporter {
                                                               isFirst: index == 0,
                                                               divisions: divisions,
                                                               key: barKeys[index],
+                                                              transpose: barTransposes[index],
                                                               clefs: layout.clefs) {
                 items.append(.attributes(attributes))
             }
@@ -216,10 +218,8 @@ extension MusicXML.Exporter {
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)
         let divisions = _divisions(parts: parts, tempoMap: tempoMap, bars: bars)
-        let keys = placeMusicXMLKeys(keyTable, in: bars)
         let frame = WorkFrame(bars: bars,
                               divisions: divisions,
-                              keys: keys,
                               keyTimes: keyTable.map(\.time),
                               tempoMap: tempoMap)
 
@@ -230,8 +230,22 @@ extension MusicXML.Exporter {
         var scoreParts: [MusicXML.ScorePart] = []
         var xmlParts: [MusicXML.Score.Part] = []
 
-        for (index, part) in parts.enumerated() {
+        for (index, concertPart) in parts.enumerated() {
             let id = "P\(index + 1)"
+            let written: WrittenPart
+
+            do {
+                written = try WrittenPart(concertPart, in: work)
+            } catch {
+                throw MusicXML.Error.unrepresentablePitch("\(error.pitch) in part \(index + 1) at beat \(error.time)")
+            }
+
+            warnings.add(.mismatchedStrandTransposition,
+                         count: written.mismatchedStrandCount,
+                         workIndex: workIndex)
+
+            let part = written.part
+            let keys = placeMusicXMLKeys(written.map, in: bars)
             let layout = ExportLayout(part: part,
                                       in: work)
             let (scorePart, strandInstruments) = makeScorePart(id: id, part: part, work: work)
@@ -243,7 +257,8 @@ extension MusicXML.Exporter {
                                                                                 strandInstruments: strandInstruments,
                                                                                 index: index,
                                                                                 hiddenPedals: hiddenPedals[index],
-                                                                                frame: frame) {
+                                                                                frame: frame,
+                                                                                keys: keys) {
                                                         OrnamentWriter(part: part,
                                                                        partIndex: index,
                                                                        sharedRolls: sharedRolls,
@@ -470,8 +485,9 @@ extension MusicXML.Exporter {
                                           index: Int,
                                           hiddenPedals: Set<Pedal>,
                                           frame: WorkFrame,
+                                          keys: MusicXMLKeyPlacement,
                                           makeWriter: WriterFactory) throws(MusicXML.Error) -> [MusicXML.Score.Part.Measure] {
-        let (bars, divisions, keys) = (frame.bars, frame.divisions, frame.keys)
+        let (bars, divisions) = (frame.bars, frame.divisions)
         let barTimes = bars.dropFirst().map(\.start)
         let endTime = bars.last?.end ?? .zero
         let partDynamicsVoice = layout.voices.firstIndex { part.strands[$0.strandIndex].dynamicMap == nil && $0.isFirstOfStrand }
@@ -524,6 +540,7 @@ extension MusicXML.Exporter {
                                  bars: bars,
                                  divisions: divisions,
                                  barKeys: keys.barKeys,
+                                 barTransposes: keys.barTransposes,
                                  writer: firstWriter)
     }
 

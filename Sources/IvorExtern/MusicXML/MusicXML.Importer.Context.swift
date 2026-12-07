@@ -54,6 +54,11 @@ internal import XestiTools
 // `convertToKey(_:)` gives it — what `makeKeyTable(_:)` builds the work's
 // key table from. A key it can't represent is left out.
 //
+// `transpositionEvents` holds the part's transposition each time it changes, along the play
+// order: the part-wide (`number`-less) `<transpose>` in force, else staff 1's, or, in a
+// concert score (`isConcertScore`), the `<for-part>` one. In a concert score `transposes` stays
+// empty, since its notes are written at sounding pitch.
+//
 // `staffCount` is the most `<staves>` any `<attributes>` declared (1 if
 // none did), and `clefs` the first `<clef>` of each staff (by its `number`,
 // 1 if absent): what the importer lays the part's strands out by.
@@ -101,6 +106,7 @@ extension MusicXML.Importer {
         internal var graceRuns: [String?: GraceRun] = [:]
         internal var harpMuffleEvents: [(beatTime: BeatTime, muffle: HarpMuffle)] = []
         internal var harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)] = []
+        internal var isConcertScore = false
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastChords: [String?: (duration: BeatDuration, tones: [ToneRef])] = [:]
         internal var lastDirectionDynamics: [UInt?: Dynamic] = [:]
@@ -123,6 +129,7 @@ extension MusicXML.Importer {
         internal var tempoEvents: [(beatTime: BeatTime, tempo: Tempo)] = []
         internal var times: [UInt?: MXLTime] = [:]
         internal var transposes: [UInt?: MXLTranspose] = [:]
+        internal var transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)] = []
         internal var voiceIDs: [String?] = []
         internal var voiceInstrumentCounts: [String?: [String: Int]] = [:]
         internal var voiceStaffCounts: [String?: [UInt: Int]] = [:]
@@ -149,6 +156,36 @@ extension MusicXML.Importer.Context {
 
         if measureAdvance < cursor {
             measureAdvance = cursor
+        }
+    }
+
+    // An `<attributes>`' transposition: in a concert score, its part-wide (or first staff's)
+    // `<for-part>`, and any `<transpose>` is ignored, with a warning, since the notes already
+    // sound as written; otherwise its `<transpose>`s, by staff, recording the part-wide (or
+    // first staff's) one.
+    internal mutating func applyTranspositions(_ content: MXLAttributes.Content) {
+        switch content {
+        case let .forPart(forParts):
+            guard isConcertScore,
+                  let forPart = forParts.first(where: { $0.number == nil }) ?? forParts.first(where: { $0.number?.uintValue == 1 })
+            else { break }
+
+            recordTransposition(forPart.transpose)
+
+        case let .transpose(elements):
+            guard !elements.isEmpty
+            else { break }
+
+            guard !isConcertScore
+            else { report(.ignoredConcertTranspose); break }
+
+            for transpose in elements {
+                transposes[transpose.number?.uintValue] = transpose
+            }
+
+            if let transpose = transposes[nil] ?? transposes[1] {
+                recordTransposition(transpose.content)
+            }
         }
     }
 
@@ -207,6 +244,25 @@ extension MusicXML.Importer.Context {
         }
     }
 
+    // Records the key of each `<key>` here (see `keyEvents`), at concert
+    // pitch: a key written for a transposing instrument (under the part's
+    // `<transpose>`, part-wide or staff 1's) is read back through its
+    // transposition. Only the first staff's key counts, or one for every
+    // staff; a part whose staves differ keeps its first staff's.
+    internal mutating func recordKeys(_ mxlKeys: [MXLKey]) {
+        for mxlKey in mxlKeys where (mxlKey.number?.uintValue ?? 1) == 1 {
+            guard let written = convertToKey(mxlKey)
+            else { continue }
+
+            let key = (transposes[nil] ?? transposes[1]).flatMap { musicXMLTransposition($0.content) }.map { transposition in
+                transposition.concertKey(forWritten: written) ?? written
+            } ?? written
+
+            keyEvents.append((beatTime: convertToBeatTime(measureStart + cursor),
+                              key: key))
+        }
+    }
+
     // A direction's `<pedal>` marks, and its `<sound>`'s pedal attributes.
     // The `<sound>` values are the playback values, so they win over a
     // `<pedal>` mark for the same pedal, and come first. Each `<pedal>` mark
@@ -218,19 +274,6 @@ extension MusicXML.Importer.Context {
     // `discontinue` ends a line *without* the lift `stop` represents, and
     // `resume` starts one *without* the downstroke `start` represents, so
     // none of the three changes the level.
-    // Records the key of each `<key>` here (see `keyEvents`). Only the first
-    // staff's key counts, or one for every staff; a part whose staves differ
-    // keeps its first staff's.
-    internal mutating func recordKeys(_ mxlKeys: [MXLKey]) {
-        for mxlKey in mxlKeys where (mxlKey.number?.uintValue ?? 1) == 1 {
-            guard let key = convertToKey(mxlKey)
-            else { continue }
-
-            keyEvents.append((beatTime: convertToBeatTime(measureStart + cursor),
-                              key: key))
-        }
-    }
-
     internal mutating func recordPedals(_ direction: MXLDirection,
                                         at beatTime: BeatTime) {
         let soundPedals = direction.sound.map { recordPedals($0, at: beatTime) } ?? []
@@ -312,6 +355,16 @@ extension MusicXML.Importer.Context {
         if let instrumentID = note.instrument.first?.id {
             voiceInstrumentCounts[voiceID, default: [:]][instrumentID, default: 0] += 1
         }
+    }
+
+    // Records the transposition of the part's instrument here (see `transpositionEvents`), when
+    // it differs from the last one recorded.
+    internal mutating func recordTransposition(_ transpose: MXLTranspose.Content) {
+        guard transpositionEvents.last?.transpose != transpose
+        else { return }
+
+        transpositionEvents.append((beatTime: convertToBeatTime(measureStart + cursor),
+                                    transpose: transpose))
     }
 
     internal mutating func report(_ kind: ExternWarning.Kind) {

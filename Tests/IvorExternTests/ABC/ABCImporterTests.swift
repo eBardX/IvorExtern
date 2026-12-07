@@ -19,6 +19,153 @@ struct ABCImporterTests {
 
 extension ABCImporterTests {
     @Test
+    func import_headerKeyTranspose() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            K:D transpose=-2
+            DEFA|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(keySummary(work.beatKeyTable) == ["0 C major"])
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, .d4, .e4, .g4])
+        #expect(try work.instrument(in: part, at: .zero).profile.transposition == (Instrument.Transposition(stringValue: "-M2")))
+        #expect(work.instrument(in: part, at: .zero).name == Instrument.vanilla.name)
+    }
+
+    @Test
+    func import_inlineChange_startsANewEntry() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            V:1 name=Melody
+            K:C
+            V:1
+            CCCC|[K:D transpose=-2]D|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(part.instrumentTable.count == 2)
+        #expect(work.instrument(in: part, at: .zero).profile.transposition == nil)
+        #expect(try work.instrument(in: part, at: BeatTime(1)).profile.transposition == (Instrument.Transposition(stringValue: "-M2")))
+        #expect(part.mergedNoteTable.map(\.startPitch).last == .c4)
+    }
+
+    @Test
+    func import_middleWithTranspose_foldsIntoPitch() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            V:1 middle=d transpose=-2 name=Clarinet
+            K:C
+            V:1
+            D|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(part.instrumentTable.isEmpty)
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4])
+    }
+
+    @Test
+    func import_noTranspose_matchesWithoutAHint() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            K:C
+            %%MIDI program 71
+            C|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4])
+    }
+
+    @Test
+    func import_octave_foldsIntoPitch() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            V:1 octave=-1 name=Guitar
+            K:C
+            V:1
+            c|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(part.instrumentTable.isEmpty)
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4])
+    }
+
+    @Test
+    func import_voiceTranspose_matchesTheCatalog() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            V:1 transpose=-2 name=Clarinet
+            K:C
+            V:1
+            [K:D]DEFA|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let instrument = work.instrument(in: part, at: .zero)
+
+        #expect(instrument.origin?.catalogID == "clarinet-in-b-flat")
+        #expect(instrument.name == "Clarinet")
+        #expect(keySummary(work.beatKeyTable) == ["0 C major"])
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, .d4, .e4, .g4])
+    }
+
+    @Test
+    func import_voiceTranspose_unknownName_keepsTheTransposition() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            V:1 transpose=-3 name=Melody
+            K:C
+            V:1
+            [K:A]A|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let instrument = work.instrument(in: part, at: .zero)
+
+        #expect(instrument.origin == nil)
+        #expect(try instrument.profile.transposition == (Instrument.Transposition(stringValue: "-m3")))
+        #expect(part.mergedNoteTable.map(\.startPitch) == ["F#4"])
+    }
+
+    @Test
+    func import_voiceTranspose_withProgram_matchesByVoiceName() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            V:1 transpose=-7 name="Horn in F"
+            %%MIDI programbase 1
+            K:C
+            V:1
+            %%MIDI program 61
+            [K:G]G|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let instrument = work.instrument(in: part, at: .zero)
+
+        #expect(instrument.origin?.catalogID == "horn-in-f")
+        #expect(instrument.name == "French Horn")
+        #expect(instrument.profile.defaultProgram?.program == 61)
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4])
+    }
+
+    @Test
     func read_abc20Area_isLyricist() throws {
         let work = try readABC("""
             %abc-2.0

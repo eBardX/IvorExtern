@@ -579,6 +579,84 @@ extension ABCExporterTests {
     }
 
     @Test
+    func export_bFlatClarinet_writesTransposeWrittenKeyAndPitch() throws {
+        let text = try writeABC(transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, .g4]))
+
+        #expect(text.contains("V:V1 transpose=-2 name=Winds"))
+        #expect(text.contains("K:C major\nV:V1\n[K:D major]"))
+        #expect(text.contains("DA"))
+    }
+
+    @Test
+    func export_concertKeyNeedingTheEnharmonicMove() throws {
+        let text = try writeABC(transposingWork([(0, .clarinetInBFlat)], keys: [(0, 5)], pitches: ["B4", "F#4"]))
+
+        #expect(text.contains("[K:Db major]"))
+        #expect(text.contains("dA"))
+    }
+
+    @Test
+    func export_keyChange_writesWrittenKey() throws {
+        let text = try writeABC(transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0), (1, 2)], pitches: [.c4, .c4, .c4, .c4, .d4]))
+
+        #expect(text.contains("|[K:E major]E"))
+    }
+
+    @Test
+    func export_midVoiceChange_writesInlineTranspose() throws {
+        let text = try writeABC(transposingWork([(0, .violin), (1, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, .c4, .c4, .c4, .c4]))
+
+        #expect(text.contains("V:V1 name=Winds\n"))
+        #expect(text.contains("|[K:D major transpose=-2]"))
+    }
+
+    @Test
+    func export_noKey_writesTheKeyCMajorWritesAs() throws {
+        let text = try writeABC(transposingWork([(0, .clarinetInBFlat)], keys: [], pitches: [.c4]))
+
+        #expect(text.contains("K:C major\nV:V1\n[K:D major]"))
+    }
+
+    @Test
+    func export_nonTransposing_writesConcert() throws {
+        let text = try writeABC(transposingWork([(0, .violin)], keys: [(0, 2)], pitches: [.d4]))
+
+        #expect(!text.contains("transpose="))
+        #expect(!text.contains("[K:"))
+        #expect(text.contains("K:D major"))
+    }
+
+    @Test
+    func export_returnToConcert_namesTheClef() throws {
+        let text = try writeABC(transposingWork([(0, .clarinetInBFlat), (1, .violin)], keys: [(0, 0)], pitches: [.c4, .c4, .c4, .c4, .c4]))
+
+        #expect(text.contains("|[K:C major clef=treble]"))
+    }
+
+    @Test
+    func export_unnamedVoice_writesTransposeOnTheHeaderKey() throws {
+        let text = try writeABC(transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4], partName: ""))
+
+        #expect(!text.contains("V:"))
+        #expect(text.contains("K:D major transpose=-2"))
+    }
+
+    @Test
+    func export_unwritablePitch_throws() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, "B9"])
+
+        #expect {
+            _ = try writeABC(work)
+        } throws: { error in
+            guard case let .convertFailure(cause) = error as? ABC.Error,
+                  case .unrepresentablePitch = cause as? ABC.Error
+            else { return false }
+
+            return true
+        }
+    }
+
+    @Test
     func roundTrip_articulationAndSlur_preservesFlags() throws {
         var table = NoteTable<BeatTime, Pitch>()
 
@@ -640,6 +718,19 @@ extension ABCExporterTests {
     }
 
     @Test
+    func roundTrip_clarinetThenViolin() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat), (1, .violin)], keys: [(0, 5)], pitches: ["B4", "F#4", "E4", "C#4", .d4])
+        let file = try ABC.Exporter().write(works: [work], as: .abc)
+        let back = try #require(try ABC.Importer().read(from: file, as: .abc).first)
+        let part = try #require(standardBeatParts(of: back)?.first)
+
+        #expect(keySummary(back.beatKeyTable) == ["0 B major"])
+        #expect(part.mergedNoteTable.map(\.startPitch) == ["B4", "F#4", "E4", "C#4", .d4])
+        #expect(back.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
+        #expect(back.instrument(in: part, at: BeatTime(1)).profile.transposition == nil)
+    }
+
+    @Test
     func roundTrip_eighthNotes_keepPlainLengths() throws {
         var table = NoteTable<BeatTime, Pitch>()
         let half = Number(numerator: 1, denominator: 2)
@@ -658,6 +749,19 @@ extension ABCExporterTests {
         #expect(!symbols(in: tune).contains { if case .tuplet = $0 { true } else { false } })
         #expect(part.mergedNoteTable.map(\.attack) == [.zero, BeatTime(half)])
         #expect(part.mergedNoteTable.map(\.duration) == [BeatDuration(half), BeatDuration(half)])
+    }
+
+    @Test
+    func roundTrip_hornKeepsItsCatalogEntry() throws {
+        let work = try transposingWork([(0, .hornInF)], keys: [(0, -3)], pitches: [.c4, "Eb4"], partName: "Horn in F")
+        let file = try ABC.Exporter().write(works: [work], as: .abc)
+        let back = try #require(try ABC.Importer().read(from: file, as: .abc).first)
+        let part = try #require(standardBeatParts(of: back)?.first)
+        let instrument = back.instrument(in: part, at: .zero)
+
+        #expect(instrument.origin?.catalogID == "horn-in-f")
+        #expect(instrument.profile.transposition == InstrumentCatalog.Entry.hornInF.profile.transposition)
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, "Eb4"])
     }
 
     @Test
@@ -866,6 +970,17 @@ extension ABCExporterTests {
 
         try expectNoteTablesMatch(namedStandardPart(recovered, "Lead").mergedNoteTable, table1)
         try expectNoteTablesMatch(namedStandardPart(recovered, "Bass").mergedNoteTable, table2)
+    }
+
+    @Test
+    func roundTrip_noKey() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat)], keys: [], pitches: [.c4, "Eb4"])
+        let file = try ABC.Exporter().write(works: [work], as: .abc)
+        let back = try #require(try ABC.Importer().read(from: file, as: .abc).first)
+        let part = try #require(standardBeatParts(of: back)?.first)
+
+        #expect(keySummary(back.beatKeyTable) == ["0 C major"])
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, "Eb4"])
     }
 
     @Test

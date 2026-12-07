@@ -1,5 +1,6 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
+internal import IvorInstrument
 internal import IvorModel
 internal import IvorMXL
 internal import IvorTiming
@@ -41,13 +42,6 @@ extension MusicXML.Importer {
 extension MusicXML.Importer.Walker {
 
     // MARK: Internal Type Methods
-
-    // The `<transpose>` active for a note's staff: the note's own staff
-    // first, falling back to the part-wide (`number`-less) transpose.
-    internal static func activeTranspose(for note: MXLNote,
-                                         in context: MusicXML.Importer.Context) -> MXLTranspose? {
-        context.transposes[note.staff?.uintValue] ?? context.transposes[nil]
-    }
 
     // The Tier 1/catch-all articulation/ornament/technical vocabulary, plus
     // `fingering` and `slurStart`/`slurEnd`, read from one note's
@@ -107,7 +101,10 @@ extension MusicXML.Importer.Walker {
             guard let scorePart = scoreParts[part.id]
             else { continue }
 
-            let context = try _walk(part, order: order, firstArpeggioGroup: nextArpeggioGroup)
+            let context = try _walk(part,
+                                    order: order,
+                                    firstArpeggioGroup: nextArpeggioGroup,
+                                    isConcertScore: score.defaults?.isConcertScore ?? false)
 
             nextArpeggioGroup = context.nextArpeggioGroup
 
@@ -123,6 +120,7 @@ extension MusicXML.Importer.Walker {
                                                           clefs: context.clefs),
                                       pedalEvents: context.pedalEvents,
                                       tempoEvents: context.tempoEvents,
+                                      transpositionEvents: context.transpositionEvents,
                                       warningCounts: context.warningCounts))
         }
 
@@ -148,8 +146,6 @@ extension MusicXML.Importer.Walker {
             context.times[time.number?.uintValue] = time
         }
 
-        context.recordKeys(attributes.key)
-
         if let staves = attributes.staves {
             context.staffCount = max(context.staffCount, staves)
         }
@@ -162,11 +158,12 @@ extension MusicXML.Importer.Walker {
             }
         }
 
-        if case let .transpose(transposes) = attributes.content {
-            for transpose in transposes {
-                context.transposes[transpose.number?.uintValue] = transpose
-            }
-        }
+        context.applyTranspositions(attributes.content)
+
+        //
+        // After the transposes, which say how its keys are written.
+        //
+        context.recordKeys(attributes.key)
     }
 
     private static func _articulationExtras(_ items: [MXLArticulations.Item]) -> [Extra] {
@@ -545,10 +542,10 @@ extension MusicXML.Importer.Walker {
 
         switch fullNote.content {
         case let .pitch(written):
-            let sounding = try transposer.transpose(written,
-                                                    by: Self.activeTranspose(for: note, in: context),
-                                                    context: "note in measure \(measureNumber)")
-            let pitch = try convertToStandardPitch(sounding)
+            let pitch = try soundingPitch(written,
+                                          for: note,
+                                          in: context,
+                                          label: "note in measure \(measureNumber)")
 
             guard !fullNote.isChord
             else {
@@ -627,7 +624,8 @@ extension MusicXML.Importer.Walker {
     // than one.
     private func _walk(_ part: MXLScorePartwise.Part,
                        order: [Int],
-                       firstArpeggioGroup: UInt) throws(MusicXML.Error) -> MusicXML.Importer.Context {
+                       firstArpeggioGroup: UInt,
+                       isConcertScore: Bool) throws(MusicXML.Error) -> MusicXML.Importer.Context {
         var expansion = MusicXML.Importer.Walker.Expansion()
         let plans = part.measures.enumerated().map { index, measure in
             expansion.plan(measure, at: index, in: part)
@@ -635,6 +633,7 @@ extension MusicXML.Importer.Walker {
 
         var context = MusicXML.Importer.Context()
 
+        context.isConcertScore = isConcertScore
         context.nextArpeggioGroup = firstArpeggioGroup
 
         for index in order where index < part.measures.count {

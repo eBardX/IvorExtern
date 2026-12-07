@@ -336,6 +336,13 @@ internal func convertToGuidoTempo(_ tempo: Tempo, text: String? = nil) -> GMNTem
                                      beats: beats))
 }
 
+// An `\instrument` tag's `transp`: the pitch class written C sounds as, by the
+// key name guidolib reads it as (an uppercase letter, then `&` for a flat or
+// `#` for a sharp: "B&", "A", "F#").
+internal func convertToGuidoTransp(_ pitchClass: PitchClass) -> String {
+    pitchClass.letter.description + (pitchClass.accidental == .flat ? "&" : pitchClass.accidental == .sharp ? "#" : "")
+}
+
 // `\instrument`'s own name always wins over its `MIDI` program-number hint —
 // the name is what a listener actually recognizes, and guidolib treats it as
 // the tag's one non-omissible parameter. `MIDI` only stands in when a name
@@ -396,6 +403,32 @@ internal func convertToMeterExtras(_ meter: GMNMeter) -> Extras? {
         Extras(elements: [Extra(name: Extra.meterSymbol.name,
                                 values: [.string($0)])])
     }
+}
+
+// The pitch class an `\instrument` tag's `transp` names, read as guidolib
+// reads it: its first character as a letter in either case, then `&` for a
+// flat or `#` for a sharp. `nil` for one that doesn't start with a letter,
+// such as a number, which guidolib also accepts but this doesn't read.
+internal func convertToPitchClass(transp: String) -> PitchClass? {
+    let text = transp.trimmingCharacters(in: .whitespaces)
+
+    guard let first = text.first,
+          let letter = try? Pitch.Letter(stringValue: String(first))
+    else { return nil }
+
+    let accidental: Pitch.Accidental = switch text.dropFirst().first {
+    case "&":
+        .flat
+
+    case "#":
+        .sharp
+
+    default:
+        .natural
+    }
+
+    return PitchClass(letter: letter,
+                      accidental: accidental)
 }
 
 // guidolib's `\pizz` draws a left-hand pizzicato (a `+`) by default, and
