@@ -365,11 +365,11 @@ extension GuidoImporterTests {
     }
 
     @Test
-    func import_trumpetInD() throws {
-        let work = try readGuido("[ \\instr<\"Trumpet\", transp=\"D\"> c1/4 ]")
+    func import_clarinetInA() throws {
+        let work = try readGuido("[ \\instr<\"Clarinet\", transp=\"A\"> c1/4 ]")
         let part = try #require(standardBeatParts(of: work)?.first)
 
-        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "trumpet-in-d")
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-a")
     }
 
     @Test

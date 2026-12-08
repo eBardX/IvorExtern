@@ -144,6 +144,18 @@ extension MusicXMLImporterPlanTests {
     }
 
     @Test
+    func init_endingStopWithNoNumber_closesTheOpenEnding() throws {
+        let stop = #"<barline location="right"><ending number="" type="stop"/><repeat direction="backward"/></barline>"#
+        let order = try plannedOrder([forward,
+                                      #"<barline location="left"><ending number="1" type="start"/></barline>"#,
+                                      stop,
+                                      lastEnding(2),
+                                      ""])
+
+        #expect(order == [0, 1, 2, 0, 3, 4])
+    }
+
+    @Test
     func init_explicitTimes_winsOverFewerEndings() throws {
         let start = #"<barline location="left"><ending number="1, 2" type="start"/></barline>"#
         let stop = #"<ending number="1, 2" type="stop"/><repeat direction="backward" times="3"/>"#

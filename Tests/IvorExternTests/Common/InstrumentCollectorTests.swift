@@ -75,11 +75,11 @@ extension InstrumentCollectorTests {
     @Test
     func instrumentID_matched_bySoundID() throws {
         let collector = InstrumentCollector()
-        let soundID = try #require(Instrument.SoundID(stringValue: "brass.trumpet.d"))
+        let soundID = try #require(Instrument.SoundID(stringValue: "brass.trumpet.c"))
         let instrumentID = try #require(collector.instrumentID(name: "Solo",
                                                                soundID: soundID))
 
-        #expect(collector.instruments[instrumentID]?.origin?.catalogID == "trumpet-in-d")
+        #expect(collector.instruments[instrumentID]?.origin?.catalogID == "trumpet-in-c")
     }
 
     @Test
