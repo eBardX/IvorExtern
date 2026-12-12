@@ -1,5 +1,6 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
+public import IvorInstrument
 public import IvorModel
 
 /// Options that adjust how an ``ImportFileFormat`` reads works.

@@ -23,11 +23,13 @@ extension MIDI.Importer {
     // MusicXML importers give their own named-vs-program instrument sources.
     // Bank Select and Instrument Name are both placed ahead of Program Change
     // in the merge so a coincident event (same tick) resolves in MIDI
-    // convention order.
+    // convention order. `voiceName`, the part's own name, such as its track
+    // name, is matched against the catalog when the definition's name isn't.
     internal static func makeInstrumentTable<TimeMap: MIDI.ImportTimeMap>(_ programChangeEvents: [SMFEvent],
                                                                           _ bankSelectEvents: [SMFEvent],
                                                                           _ volumeEvents: [SMFEvent],
                                                                           _ instrumentNameEvents: [SMFEvent],
+                                                                          _ voiceName: String?,
                                                                           _ timeMap: TimeMap,
                                                                           _ instruments: InstrumentCollector) -> InstrumentTable<TimeMap.TimeType> {
         var instrumentTable = InstrumentTable<TimeMap.TimeType>()
@@ -67,7 +69,8 @@ extension MIDI.Importer {
                 instrumentTable.insert(time: time,
                                        instrumentID: instruments.instrumentID(name: name,
                                                                               program: Int(program.uintValue),
-                                                                              bank: bank.map { Int($0.uintValue) }),
+                                                                              bank: bank.map { Int($0.uintValue) },
+                                                                              fallbackName: voiceName),
                                        extras: Extras(elements: elements))
 
             default:

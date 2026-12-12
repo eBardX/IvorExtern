@@ -62,7 +62,7 @@ extension ABC.Importer {
                                  workIndex: Int) throws(ABC.Error) -> Work {
         let results = try Walker().walk(tune, fileHeader: fileHeader)
         let directives = _findMIDIDirectives(tune, fileHeader: fileHeader)
-        let instruments = InstrumentCollector()
+        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { determinePartName($0.identity) }))
         var voices: [Part<BeatTime, Pitch>] = []
         var clefs: [String?] = []
         var identities: [ABC.Voice?] = []

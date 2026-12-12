@@ -104,7 +104,7 @@ extension MusicXML.Importer {
         let groupNames = _groupNames(score)
         let strandsFromVoices = options.isOn(.strandsFromVoices, defaults: optionDefaults)
         var strandWarnings: [ExternWarning.Kind: Int] = [:]
-        let instruments = InstrumentCollector()
+        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { normalizeName($0.part.part.name.value) }))
         let parts = results.map {
             _convert($0,
                      groupName: groupNames[$0.part.part.id],
@@ -456,7 +456,8 @@ extension MusicXML.Importer {
                                          bank: midiInstrument?.midiBank.map { Int($0.uintValue) - 1 },
                                          soundID: soundID,
                                          hint: segment.hint,
-                                         transposition: segment.hint.flatMap(_exactTransposition))
+                                         transposition: segment.hint.flatMap(_exactTransposition),
+                                         fallbackName: normalizeName(scorePart.name.value).nilIfEmpty)
             }
         }
         let definitionID = definitionIDs[0]

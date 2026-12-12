@@ -24,6 +24,7 @@ extension MIDIImporterInstrumentsTests {
                                                                  .midi(.zero, .controlChange(channel, .bankSelectLSB, MIDIData1Value(2)))],
                                                                 [],
                                                                 [],
+                                                                nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 collector)
         let instrumentID = try #require(instrumentTable.first?.instrumentID)
@@ -40,6 +41,7 @@ extension MIDIImporterInstrumentsTests {
                                                                 [.midi(.zero, .controlChange(channel, .bankSelectMSB, MIDIData1Value(1)))],
                                                                 [],
                                                                 [],
+                                                                nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 collector)
         let instrumentID = try #require(instrumentTable.first?.instrumentID)
@@ -55,6 +57,7 @@ extension MIDIImporterInstrumentsTests {
                                                                 [],
                                                                 [.midi(.zero, .controlChange(channel, .channelVolumeMSB, MIDIData1Value(127)))],
                                                                 [],
+                                                                nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 InstrumentCollector())
         let entry = try #require(instrumentTable.first)
@@ -70,6 +73,7 @@ extension MIDIImporterInstrumentsTests {
                                                                 [],
                                                                 [],
                                                                 [.meta(.zero, .instrumentName(name))],
+                                                                nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 collector)
         let instrumentID = try #require(instrumentTable.first?.instrumentID)
@@ -87,6 +91,7 @@ extension MIDIImporterInstrumentsTests {
                                                                 [],
                                                                 [],
                                                                 [.meta(SMFEventTime(480), .instrumentName(name))],
+                                                                nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 collector)
         let names = instrumentTable.map { $0.instrumentID.flatMap { collector.instruments[$0]?.name } }
@@ -101,6 +106,7 @@ extension MIDIImporterInstrumentsTests {
                                                                 [],
                                                                 [],
                                                                 [],
+                                                                nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 InstrumentCollector())
 
@@ -114,6 +120,7 @@ extension MIDIImporterInstrumentsTests {
                                                                 [],
                                                                 [],
                                                                 [],
+                                                                nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 collector)
         let entry = try #require(instrumentTable.first)
@@ -134,6 +141,7 @@ extension MIDIImporterInstrumentsTests {
                                                                 [],
                                                                 [],
                                                                 [],
+                                                                nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 InstrumentCollector())
         let instrumentIDs = instrumentTable.map(\.instrumentID)
@@ -141,5 +149,23 @@ extension MIDIImporterInstrumentsTests {
         #expect(instrumentIDs.count == 3)
         #expect(instrumentIDs[0] == instrumentIDs[2])
         #expect(instrumentIDs[0] != instrumentIDs[1])
+    }
+
+    @Test
+    func makeInstrumentTable_voiceNameMatchesTheCatalog() throws {
+        let collector = InstrumentCollector()
+        let channel = MIDIChannel(1)
+        let instrumentTable = MIDI.Importer.makeInstrumentTable([.midi(.zero, .programChange(channel, MIDIProgram(89)))],
+                                                                [],
+                                                                [],
+                                                                [],
+                                                                "Violin",
+                                                                MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
+                                                                collector)
+        let instrumentID = try #require(instrumentTable.first?.instrumentID)
+        let instrument = try #require(collector.instruments[instrumentID])
+
+        #expect(instrument.origin?.catalogID == InstrumentCatalog.Entry.violin.catalogID)
+        #expect(instrument.profile.defaultProgram?.program == 89)
     }
 }

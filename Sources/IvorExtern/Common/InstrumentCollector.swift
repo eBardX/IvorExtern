@@ -8,16 +8,18 @@ internal import IvorModel
 // definition, so two parts that name the same instrument with the same sound share one, and a
 // name heard with two programs or transpositions gives two. A fresh Vanilla is the
 // work's default, for the gaps a file leaves. A reference type, so the walkers and contexts it
-// is handed to all add to the one set.
+// is handed to all add to the one set. `isChoral` says whether the work's part names look like a
+// choir's (see `InstrumentCatalog.looksChoral(_:)`), which lets voices match the catalog by name.
 //
 internal final class InstrumentCollector {
 
     // MARK: Internal Initializers
 
-    internal init() {
+    internal init(isChoral: Bool = false) {
         let defaultInstrumentID = InstrumentID()
 
         self.defaultInstrumentID = defaultInstrumentID
+        self.isChoral = isChoral
         self.instrumentIDs = [.vanilla: defaultInstrumentID]
         self.instruments = [defaultInstrumentID: .vanilla]
     }
@@ -33,6 +35,8 @@ internal final class InstrumentCollector {
 
     // MARK: Private Instance Properties
 
+    private let isChoral: Bool
+
     private var instrumentIDs: [Instrument: InstrumentID]
 }
 
@@ -46,10 +50,10 @@ extension InstrumentCollector {
     // The identity of the definition for an imported instrument, made the first time an equal
     // one is seen; `nil` if the name is empty once its whitespace is normalized.
     //
-    // The instrument is matched to the catalog by its sound ID, else its name or short name,
-    // keeping only entries that agree with `hint`, what the file says about transposition
-    // (`nil` when it says nothing); failing that, by `fallbackName`, another name the file
-    // gives the instrument, such as the label of the staff it's on. A match gives a copy of
+    // The instrument is matched to the catalog by its sound ID and its name, then by
+    // `fallbackName`, another name the file gives the instrument, such as the name of its part
+    // or the label of the staff it's on, keeping only entries that agree with `hint`, what the
+    // file says about transposition (`nil` when it says nothing). A match gives a copy of
     // the entry under the file's labels (never `fallbackName`);
     // otherwise the definition is plain, holding `soundID` and `transposition`. Either way, a
     // program (1–128) and bank (the 0-based combined Bank Select value) the file names replace
@@ -76,10 +80,10 @@ extension InstrumentCollector {
                                                                       transposition: transposition))
         else { return nil }
 
-        let entry = InstrumentCatalog.match(name: instrument.name,
+        let entry = InstrumentCatalog.match(names: [instrument.name] + (fallbackName.map { [$0] } ?? []),
                                             soundID: soundID,
-                                            transposition: hint) ?? _match(fallbackName,
-                                                                           hint: hint)
+                                            transposition: hint,
+                                            isChoral: isChoral)
 
         if let entry {
             instrument = Instrument(copying: entry,
@@ -101,17 +105,5 @@ extension InstrumentCollector {
         instruments[instrumentID] = instrument
 
         return instrumentID
-    }
-
-    // MARK: Private Instance Methods
-
-    private func _match(_ name: String?,
-                        hint: InstrumentCatalog.TranspositionHint?) -> InstrumentCatalog.Entry? {
-        guard let name
-        else { return nil }
-
-        return InstrumentCatalog.match(name: name,
-                                       soundID: nil,
-                                       transposition: hint)
     }
 }

@@ -2,6 +2,7 @@
 
 import Foundation
 import IvorExtern
+import IvorInstrument
 import IvorModel
 import Testing
 import XestiTools

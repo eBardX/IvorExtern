@@ -73,12 +73,15 @@ extension Guido.Importer {
             }
         }
 
-        let instruments = InstrumentCollector()
         // The walk's own `instrumentName` sees through `$variable` splicing;
         // `determinePartName` is kept as the fallback for an `\instrument`
         // tag nested inside a chord segment, which the walk never visits.
-        let voices = zip(validated.voices, contexts).map { voice, context in
-            Part(name: normalizeName(context.instrumentName ?? determinePartName(voice)),
+        let partNames = zip(validated.voices, contexts).map { voice, context in
+            normalizeName(context.instrumentName ?? determinePartName(voice))
+        }
+        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(partNames))
+        let voices = zip(partNames, contexts).map { name, context in
+            Part(name: name,
                  noteTable: context.noteTable,
                  dynamicMap: _makeDynamicMap(context.dynamicEvents),
                  instrumentTable: _makeInstrumentTable(context.instrumentEvents,

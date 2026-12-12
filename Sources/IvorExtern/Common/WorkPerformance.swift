@@ -4,6 +4,8 @@ public import IvorMIDI
 public import IvorModel
 public import IvorTiming
 
+internal import IvorInstrument
+
 private import IvorTuning
 
 /// A work as a MIDI player plays it: every part’s channel messages, each at

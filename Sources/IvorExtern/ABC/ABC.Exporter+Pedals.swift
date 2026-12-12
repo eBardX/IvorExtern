@@ -1,6 +1,7 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 internal import IvorABC
+internal import IvorInstrument
 internal import IvorModel
 internal import IvorTiming
 internal import IvorTuning

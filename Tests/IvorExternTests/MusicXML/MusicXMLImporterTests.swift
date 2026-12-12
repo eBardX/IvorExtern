@@ -979,7 +979,7 @@ extension MusicXMLImporterTests {
     func read_scorePart_namesTheDefinition() throws {
         let work = try readMusicXML(header: "",
                                     scorePart: """
-                                <part-name>Flute</part-name>
+                                <part-name>Solo</part-name>
                                 <score-instrument id="P1-I1">
                                   <instrument-name>Flauto 1</instrument-name>
                                   <instrument-abbreviation>Fl. 1</instrument-abbreviation>
@@ -990,6 +990,23 @@ extension MusicXMLImporterTests {
 
         #expect(entry.extras == nil)
         #expect(instrument(entry.instrumentID, in: work) == testInstrument("Flauto 1", shortName: "Fl. 1"))
+    }
+
+    @Test
+    func read_scorePart_partNameMatchesTheCatalog() throws {
+        let work = try readMusicXML(header: "",
+                                    scorePart: """
+                                <part-name>Trumpets in C</part-name>
+                                <part-abbreviation>Tpt.</part-abbreviation>
+                                <score-instrument id="P1-I1">
+                                  <instrument-name>Tpt. (V2k)</instrument-name>
+                                  <instrument-sound>brass.trumpet</instrument-sound>
+                                </score-instrument>
+                             """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let entry = try #require(part.instrumentTable.first)
+
+        #expect(instrument(entry.instrumentID, in: work).origin?.catalogID == InstrumentCatalog.Entry.trumpetInC.catalogID)
     }
 
     @Test
@@ -1006,6 +1023,24 @@ extension MusicXMLImporterTests {
         let part = try #require(standardBeatParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero) == testInstrument("Strings 1", shortName: "Str. 1", program: 49, bank: 130))
+    }
+
+    @Test(arguments: [([("Soprano", "Choir Aahs"), ("Alto", "Choir Aahs"), ("Piano", "Grand Piano")],
+                       ["soprano", "alto", "piano"]),
+                      ([("Soprano", "Choir Aahs"), ("Violin", "Violin")],
+                       [nil, "violin"])])
+    func read_scorePart_voicesMatchByNameWhenChoral(parts: [(name: String, instrument: String)],
+                                                    expected: [String?]) throws {
+        let work = try readMusicXMLScoreParts(parts.enumerated().map { index, part in
+            #"<part-name>\#(part.name)</part-name><score-instrument id="P\#(index + 1)-I1">"#
+                + "<instrument-name>\(part.instrument)</instrument-name></score-instrument>"
+        })
+        let parts = try #require(standardBeatParts(of: work))
+        let matches = parts.map { part in
+            part.instrumentTable.first.flatMap { instrument($0.instrumentID, in: work).origin?.catalogID.stringValue }
+        }
+
+        #expect(matches == expected)
     }
 
     @Test

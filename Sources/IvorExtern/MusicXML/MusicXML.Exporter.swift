@@ -1,6 +1,7 @@
 // © 2025–2026 John Gary Pusey (see LICENSE.md)
 
 internal import Foundation
+internal import IvorInstrument
 internal import IvorModel
 internal import IvorMXL
 
@@ -216,7 +217,8 @@ extension MusicXML.Exporter {
         }
 
         let bars = exportBars(meterTable,
-                              through: work.beatTimeRange?.upperBound ?? .zero)
+                              through: _exportEnd(parts: parts,
+                                                  notesEnd: work.beatTimeRange?.upperBound ?? .zero))
         let divisions = _divisions(parts: parts, tempoMap: tempoMap, bars: bars)
         let frame = WorkFrame(bars: bars,
                               divisions: divisions,
@@ -361,6 +363,22 @@ extension MusicXML.Exporter {
         }
     }
 
+    //
+    // Where the exported bars must reach: past the last note, and past any of a
+    // part's pan, pedal, harp pedal or muffle entries after it, so that such an
+    // entry keeps its time instead of being dropped. An entry exactly at the end
+    // needs no bar of its own (see `_makeChunks`).
+    //
+    private static func _exportEnd(parts: [Part<BeatTime, Pitch>],
+                                   notesEnd: BeatTime) -> BeatTime {
+        let times = parts.flatMap { part in
+            part.pedals.values.compactMap(\.last?.time)
+                + [part.panMap.last?.time, part.harpPedals.timeRange?.upperBound, part.harpMuffles.timeRange?.upperBound].compactMap(\.self)
+        }
+
+        return max(notesEnd, times.max() ?? notesEnd)
+    }
+
     private static func _firstRemark(_ remarks: [Remark],
                                      _ label: String) -> String? {
         remarks.first { $0.label == label }.map { singleLine($0.text) }
@@ -368,7 +386,10 @@ extension MusicXML.Exporter {
 
     // One chunk per boundary interval, each either a tied note/chord fragment
     // or a rest, with any tempo/pan/pedal/dynamics `<direction>` scheduled at its
-    // own start folded in ahead of it. Dynamics travel exclusively through
+    // own start folded in ahead of it. Anything scheduled at the very end, such
+    // as a final pedal release or a hairpin's stop, has no interval of its own,
+    // so it goes in a last chunk of its own, after the final note of the last
+    // measure. Dynamics travel exclusively through
     // `<direction>` marks and `<wedge>` hairpins here, never through a note's
     // own `dynamics` attribute: `MusicXML.Importer` builds a strand's map
     // from its notes' velocities whenever any carries one, in place of the
@@ -408,6 +429,20 @@ extension MusicXML.Exporter {
             items += try makeSegmentItems(slice: slice, divisions: divisions, writer: writer)
 
             chunks.append((start, items))
+        }
+
+        if let end = slices.last?.end {
+            let items = _makeDirectionItems(at: end,
+                                            tempos: tempos,
+                                            tempoIndex: &tempoIndex,
+                                            directions: directions,
+                                            directionIndex: &directionIndex,
+                                            annotations: annotations,
+                                            ramps: ramps)
+
+            if !items.isEmpty {
+                chunks.append((end, items))
+            }
         }
 
         return chunks

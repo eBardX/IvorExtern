@@ -73,6 +73,16 @@ extension InstrumentCollectorTests {
     }
 
     @Test
+    func instrumentID_matched_byFallbackName() throws {
+        let collector = InstrumentCollector()
+        let instrumentID = try #require(collector.instrumentID(name: "Choir Aahs",
+                                                               fallbackName: "Oboe"))
+
+        #expect(collector.instruments[instrumentID]?.origin?.catalogID == "oboe")
+        #expect(collector.instruments[instrumentID]?.name == "Choir Aahs")
+    }
+
+    @Test
     func instrumentID_matched_bySoundID() throws {
         let collector = InstrumentCollector()
         let soundID = try #require(Instrument.SoundID(stringValue: "brass.trumpet.c"))
@@ -117,6 +127,17 @@ extension InstrumentCollectorTests {
                                                                transposition: aClarinet))
 
         #expect(collector.instruments[instrumentID]?.origin?.catalogID == "clarinet-in-a")
+    }
+
+    @Test(arguments: [(false, nil),
+                      (true, "soprano")])
+    func instrumentID_matched_voiceByNameOnlyWhenChoral(isChoral: Bool,
+                                                        expected: String?) throws {
+        let collector = InstrumentCollector(isChoral: isChoral)
+        let instrumentID = try #require(collector.instrumentID(name: "Choir Aahs",
+                                                               fallbackName: "Soprano"))
+
+        #expect(collector.instruments[instrumentID]?.origin?.catalogID.stringValue == expected)
     }
 
     @Test

@@ -5,6 +5,7 @@ import IvorABC
 import IvorDKM
 @testable import IvorExtern
 import IvorGMN
+import IvorInstrument
 import IvorMIDI
 import IvorModel
 import IvorMXL

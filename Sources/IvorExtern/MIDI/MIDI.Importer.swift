@@ -92,7 +92,7 @@ extension MIDI.Importer {
 
         let timeline = _timeline(validated.tracks)
         let voices = try _makeVoices(validated.tracks)
-        let instruments = InstrumentCollector()
+        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(voices.map(\.voice.name)))
         let content = try _convert(voices,
                                    timeline,
                                    _keyEvents(validated.tracks),
@@ -191,6 +191,7 @@ extension MIDI.Importer {
                                                   voice.bankSelectEvents,
                                                   voice.volumeEvents,
                                                   instrumentNameEvents,
+                                                  voice.name.nilIfEmpty,
                                                   timeMap,
                                                   instruments)
         let name = voice.name.nilIfEmpty ?? _makeUnnamedPartName(instrumentTable,

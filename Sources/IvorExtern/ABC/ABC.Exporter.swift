@@ -2,6 +2,7 @@
 
 internal import Foundation
 internal import IvorABC
+internal import IvorInstrument
 internal import IvorModel
 
 private import IvorGeneralMIDI

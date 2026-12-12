@@ -1554,7 +1554,7 @@ extension MIDIExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano", program: 1))
+        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("House Piano", program: 1))
         try instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Solo Violin", program: 41))
 
         let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)

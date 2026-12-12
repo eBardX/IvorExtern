@@ -118,6 +118,24 @@ extension MusicXMLExporterTests {
     }
 
     @Test
+    func convert_dynamicAtTheEnd_writesItsMarkAndWedgeStop() throws {
+        var table = NoteTable<BeatTime, Pitch>()
+
+        table.insert(attack: BeatTime(0), duration: BeatDuration(4), pitch: "C4")
+
+        var dynamicMap = DynamicMap<BeatTime>()
+
+        dynamicMap.insert(time: BeatTime(0), dynamic: .p)
+        dynamicMap.insert(time: BeatTime(4), dynamic: .f)
+
+        let part = Part(name: "", noteTable: table, dynamicMap: dynamicMap)
+        let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
+
+        #expect(wedges(in: score).map(\.kind) == [.crescendo, .stop])
+        #expect(dynamicsItems(in: score).contains(.f))
+    }
+
+    @Test
     func convert_dynamicMarkExtra_emitsFixedCaseItem() throws {
         var table = NoteTable<BeatTime, Pitch>()
 
@@ -1023,7 +1041,9 @@ extension MusicXMLExporterTests {
         expected.rights = [RightsNotice(text: "© 1998 Acme Line two", scope: .music)].compactMap(\.self)
 
         #expect(recovered.info == expected)
-        #expect(instrument(entry.instrumentID, in: recovered) == testInstrument("Flauto 1", shortName: "Fl. 1", program: 74))
+
+        // The part's name, "Flute", matches the catalog on the way back in.
+        #expect(instrument(entry.instrumentID, in: recovered) == Instrument(copying: .flute, name: "Flauto 1", shortName: "Fl. 1"))
     }
 
     @Test
@@ -1392,6 +1412,24 @@ extension MusicXMLExporterTests {
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
         #expect(recoveredPart.panMap[.zero] == Pan(vertical: 45))
+    }
+
+    @Test(arguments: [beat(1, 1), beat(5, 4)])
+    func roundTrip_pedalReleaseAtOrAfterTheLastNote_isKept(_ releaseTime: BeatTime) throws {
+        var noteTable = NoteTable<BeatTime, Pitch>()
+
+        noteTable.insert(attack: 0, duration: 1, pitch: .c4)
+
+        let part = Part<BeatTime, Pitch>(name: "Piano",
+                                         noteTable: noteTable,
+                                         pedals: [.sustain: beatSustainTable([(0, .down), (releaseTime, .up)])])
+        let work = standardBeatWork(parts: [part])
+        let recovered = try roundTrip(work,
+                                      exporter: MusicXML.Exporter(),
+                                      importer: MusicXML.Importer(),
+                                      fileFormat: .musicXML)
+
+        #expect(try pedalSummary(standardBeatParts(of: recovered)) == pedalSummary(standardBeatParts(of: work)))
     }
 
     @Test
