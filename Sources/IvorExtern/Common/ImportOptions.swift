@@ -70,8 +70,8 @@ public struct ImportOptions {
     /// whatever the staves, or `nil` for the format’s default.
     ///
     /// By default, a part written on several staves gets a strand per staff, each voice going
-    /// to the staff most of its notes are on; on this, a fugue’s voices stay separate lines
-    /// even as they cross staves. Every format’s default is off.
+    /// to the staff most of its notes are on; with this on, a fugue’s voices stay separate
+    /// lines even as they cross staves. Every format’s default is off.
     public var strandsFromVoices: Bool?
 }
 

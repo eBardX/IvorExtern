@@ -357,19 +357,19 @@ extension GuidoImporterTests {
     }
 
     @Test
-    func import_noTransp_matchesThePrimaryEntry() throws {
-        let work = try readGuido("[ \\instr<\"Clarinet\"> c1/4 ]")
-        let part = try #require(standardBeatParts(of: work)?.first)
-
-        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
-    }
-
-    @Test
     func import_clarinetInA() throws {
         let work = try readGuido("[ \\instr<\"Clarinet\", transp=\"A\"> c1/4 ]")
         let part = try #require(standardBeatParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-a")
+    }
+
+    @Test
+    func import_noTransp_matchesThePrimaryEntry() throws {
+        let work = try readGuido("[ \\instr<\"Clarinet\"> c1/4 ]")
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
     }
 
     @Test

@@ -389,7 +389,9 @@ extension Guido.Exporter {
         let keyTable = work.beatKeyTable ?? KeyTable()
         let tones = ExportTone.tones(of: part.mergedNoteTable)
         let directives = (instrumentDirectives(part.instrumentTable,
-                                               work: work) + _pedalDirectives(part.pedals[.sustain]))
+                                               work: work)
+            + _pedalDirectives(part.pedals[.sustain])
+            + harpDirectives(part, keyTimes: keyTable.map(\.time)))
             .enumerated()
             .sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }
             .map(\.element)

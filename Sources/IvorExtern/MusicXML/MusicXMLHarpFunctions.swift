@@ -180,7 +180,9 @@ internal func makeMusicXMLHarpPedalDirections(_ table: HarpPedalTable<BeatTime>,
 
         if let changes = table.changes(at: index),
            !changes.isEmpty {
-            directions.append((entry.time, _makeDirection(.words(MXLFormattedTextID(value: _changeText(changes))), staff)))
+            let text = harpPedalChangeLines(changes).joined(separator: "\n")
+
+            directions.append((entry.time, _makeDirection(.words(MXLFormattedTextID(value: text)), staff)))
         }
     }
 
@@ -194,17 +196,6 @@ internal func makeMusicXMLHarpPedalDirections(_ table: HarpPedalTable<BeatTime>,
 }
 
 // MARK: Private Functions
-
-private func _changeText(_ changes: HarpPedals.Changes) -> String {
-    [HarpPedals.Foot.right, .left]
-        .map { foot in
-            changes.letters(on: foot)
-                .compactMap { letter in changes[letter: letter].map { "\(letter)\($0.accidental)" } }
-                .joined(separator: " ")
-        }
-        .filter { !$0.isEmpty }
-        .joined(separator: "\n")
-}
 
 private func _makeDiagram(_ pedals: HarpPedals) -> MXLHarpPedals {
     MXLHarpPedals(pedalTuning: HarpPedals.letters.map {

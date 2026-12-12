@@ -1,7 +1,9 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 import Foundation
+import IvorABC
 @testable import IvorExtern
+import IvorGMN
 import IvorInstrument
 import IvorModel
 import IvorMXL
@@ -118,3 +120,40 @@ internal func wordsDirectionXML(_ text: String) -> String {
 }
 
 internal let quarterNoteXML = "<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>"
+
+// A harp pedal table from each entry's changes over the setting before it, from all naturals.
+internal func harpPedalTable(changes entries: [(BeatTime, String)]) throws -> HarpPedalTable<BeatTime> {
+    var table = HarpPedalTable<BeatTime>()
+    var pedals = HarpPedals.allNatural
+
+    for (time, changes) in entries {
+        if !changes.isEmpty {
+            pedals = try pedals.applying(HarpPedals.Changes(parsing: changes))
+        }
+
+        table.insert(time: time, pedals: pedals)
+    }
+
+    return table
+}
+
+// Every text annotation an exported tune writes, in order.
+internal func annotations(in tune: ABCTune) -> [ABCAnnotation] {
+    symbols(in: tune).compactMap { symbol in
+        guard case let .annotation(annotation) = symbol
+        else { return nil }
+
+        return annotation
+    }
+}
+
+// The text of every plain `\text` tag an exported score writes, in order.
+internal func textTags(in score: Guido.Score) -> [String] {
+    symbols(in: score).compactMap { symbol in
+        guard case let .tag(.text(text)) = symbol,
+              text.kind == .text
+        else { return nil }
+
+        return text.text
+    }
+}

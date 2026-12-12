@@ -367,7 +367,10 @@ extension ABC.Exporter {
     // field. See `lengthAndTuplet(for:)` for how a non-power-of-2 duration
     // becomes a tuplet-marked segment instead. Only the sustain pedal is
     // written, as abcm2ps's `!ped!`/`!ped-up!` on the first note at or after
-    // each change (see `_pedalDecorations(_:)`).
+    // each change (see `pedalDecorations(_:)`). Harp pedals and muffles,
+    // which ABC has no sign for, are written as text below the staff, one
+    // annotation per line, on the first note or rest at or after their time
+    // (see `harpAnnotationSymbols(_:through:index:)`).
     private static func _makePartBody(voice: WrittenVoice,
                                       clefName: ABCClef.Name?,
                                       work: Work,
@@ -382,7 +385,8 @@ extension ABC.Exporter {
         let annotations = _dynamicAnnotations(part.dynamicMap)
         let directives = instrumentDirectives(part,
                                               work: work)
-        let pedalDecorations = _pedalDecorations(part.pedals[.sustain])
+        let pedalDecorations = pedalDecorations(part.pedals[.sustain])
+        let harpAnnotations = harpAnnotations(part, keyTable: keyTable)
         let endTime = bars.last?.end ?? .zero
         let barTimes = Set(bars.dropFirst().map(\.start))
         let meterChanges = _meterChanges(bars)
@@ -403,6 +407,7 @@ extension ABC.Exporter {
         var pending: [ABCSymbol] = []
         var carriedFigure: NoteTable<BeatTime, Pitch>.GraceFigure?
         var directiveIndex = 0
+        var harpIndex = 0
         var pedalIndex = 0
 
         func flush() {
@@ -434,6 +439,8 @@ extension ABC.Exporter {
 
                 pending.append(.decoration(decoration))
             }
+
+            pending += harpAnnotationSymbols(harpAnnotations, through: start, index: &harpIndex)
 
             let segmentDuration = BeatDuration(end.numberValue - start.numberValue)
 
@@ -595,28 +602,6 @@ extension ABC.Exporter {
         return try _makeSymbols(slice: slice,
                                 duration: duration,
                                 accidentals: &accidentals)
-    }
-
-    // The sustain pedal thresholded at `Pedal.Level.isDown`: `!ped!` where it
-    // goes down, `!ped-up!` where it comes up, and `!ped-up!!ped!` for a
-    // re-pedal. ABC has no other pedal, so the other tables are dropped, and
-    // so is a change after the last note, since there is no note to carry it.
-    private static func _pedalDecorations(_ table: PedalTable<BeatTime>?) -> [(BeatTime, ABCDecoration)] {
-        var decorations: [(BeatTime, ABCDecoration)] = []
-        var previous: Pedal.Level = .up
-
-        for (time, levels) in groupedByTime(table ?? PedalTable()) {
-            for isDown in pedalSwitches(after: previous, levels) {
-                if let name = ABCDecoration.Name(stringValue: isDown ? "ped" : "ped-up"),
-                   let decoration = ABCDecoration(name: name) {
-                    decorations.append((time, decoration))
-                }
-            }
-
-            previous = levels.last ?? previous
-        }
-
-        return decorations
     }
 
     private static func _remarkField(_ remark: Remark,

@@ -117,6 +117,18 @@ extension MusicXMLImporterPlanTests {
     }
 
     @Test
+    func init_endingStopWithNoNumber_closesTheOpenEnding() throws {
+        let stop = #"<barline location="right"><ending number="" type="stop"/><repeat direction="backward"/></barline>"#
+        let order = try plannedOrder([forward,
+                                      #"<barline location="left"><ending number="1" type="start"/></barline>"#,
+                                      stop,
+                                      lastEnding(2),
+                                      ""])
+
+        #expect(order == [0, 1, 2, 0, 3, 4])
+    }
+
+    @Test
     func init_endingStopWithNoStart_closingARepeat_isAFirstEnding() throws {
         //
         // Old Finale exports close a first ending that was never opened, with an
@@ -141,18 +153,6 @@ extension MusicXMLImporterPlanTests {
                                       ""])
 
         #expect(order == [0, 1, 0, 2, 3, 4])
-    }
-
-    @Test
-    func init_endingStopWithNoNumber_closesTheOpenEnding() throws {
-        let stop = #"<barline location="right"><ending number="" type="stop"/><repeat direction="backward"/></barline>"#
-        let order = try plannedOrder([forward,
-                                      #"<barline location="left"><ending number="1" type="start"/></barline>"#,
-                                      stop,
-                                      lastEnding(2),
-                                      ""])
-
-        #expect(order == [0, 1, 2, 0, 3, 4])
     }
 
     @Test

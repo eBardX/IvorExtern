@@ -95,7 +95,8 @@ extension ExportLayout {
     // strand per voice of this layout, in order. Each voice part follows its strand's
     // instrument table; the part's dynamics go to the first voice of the first strand that
     // follows them, and a strand's own to its first voice; the part's pan, pedals and extras go
-    // to the first voice only; and every voice keeps the part's marks. The first voice takes
+    // to the first voice only; its harp pedals and muffles to the last, on the last staff, as
+    // MusicXML writes them below it; and every voice keeps the part's marks. The first voice takes
     // the part's name, and a strand's first voice after it the strand's.
     //
     internal func voiceParts(of part: Part<BeatTime, Pitch>) -> [Part<BeatTime, Pitch>] {
@@ -112,6 +113,8 @@ extension ExportLayout {
                         instrumentTable: part.instrumentTable(for: strand),
                         panMap: index == 0 ? part.panMap : PanMap(),
                         pedals: index == 0 ? part.pedals : [:],
+                        harpPedals: index == voices.count - 1 ? part.harpPedals : HarpPedalTable(),
+                        harpMuffles: index == voices.count - 1 ? part.harpMuffles : HarpMuffleTable(),
                         markTable: part.markTable,
                         interpretationRules: part.interpretationRules,
                         extras: index == 0 ? part.extras : nil)

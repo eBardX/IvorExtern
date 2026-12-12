@@ -235,11 +235,11 @@ writes each strand as a voice of its own, in its own.
 
 ### Harp pedals
 
-MusicXML alone carries a part’s harp pedal and muffle tables. Export writes a
-`<harp-pedals>` diagram of the full setting at the table’s first entry and at
-every key change after it, and each other entry as change text in a `<words>`
-direction: the right foot’s changes on one line over the left foot’s
-(`E♭ F♯` over `C♮`). Both go below the part’s last staff. Import reads each
+MusicXML alone carries a part’s harp pedal and muffle tables through a round
+trip. Export writes a `<harp-pedals>` diagram of the full setting at the
+table’s first entry and at every key change after it, and each other entry as
+change text in a `<words>` direction: the right foot’s changes on one line over
+the left foot’s (`E♭ F♯` over `C♮`). Both go below the part’s last staff. Import reads each
 diagram as the pedals it lists, over the setting before it, and change text as
 changes to the setting in force, once a diagram has given one; text counts as
 changes only when every token has a sign, so a rehearsal letter isn’t read as
@@ -250,7 +250,15 @@ damping all strings, `<damp-all>`, and a general one, `<damp>`: a muffle of all
 strings is written as the first, of the bass strings as a bare `<damp>`, and of
 a range or named strings as a `<damp>` with `<words>` naming them (`C2–G2`,
 `D3 A3`). Import reads each back as written; a `<damp>` whose words aren’t
-strings is the bass strings. The other formats drop harp pedals and muffles.
+strings is the bass strings.
+
+ABC and Guido have no signs for either, so export writes them as text, on the
+part’s last voice, on the first note or rest at or after each one’s time: the
+full setting (`D♮ C♮ B♭ | E♭ F♮ G♮ A♮`) where MusicXML would write a diagram,
+the changes elsewhere, and each muffle as `damp` and what it damps (`damp all`,
+`damp bass`, `damp C2–G2`). ABC writes each line as an annotation below the
+staff; Guido writes a `\text` tag, its lines joined by ` / `. Import doesn’t
+read the text back. The other formats drop harp pedals and muffles.
 
 ## Playing a work
 
