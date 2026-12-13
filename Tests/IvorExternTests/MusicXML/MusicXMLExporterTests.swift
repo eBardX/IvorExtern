@@ -315,8 +315,8 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0),
-                                   instrumentID: instrumentID("Acoustic Grand Piano", program: 1, bank: 130))
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Acoustic Grand Piano", program: 1, bank: 130))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable, extras: channelExtras(3))
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -340,7 +340,7 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -363,7 +363,7 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Snare"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Snare"))
 
         let part = Part(name: "Drums", noteTable: table, instrumentTable: instrumentTable)
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -387,7 +387,7 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -498,9 +498,9 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: .zero,
-                                   instrumentID: instrumentID("Kazoo Ensemble"),
-                                   extras: Extras(elements: [Extra(name: Extra.midiUnpitched.name, values: [.int(-1)])]))
+        instrumentTable.insert(time: .zero,
+                               instrumentID: instrumentID("Kazoo Ensemble"),
+                               extras: Extras(elements: [Extra(name: Extra.midiUnpitched.name, values: [.int(-1)])]))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable, extras: channelExtras(-1))
         let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
@@ -1054,7 +1054,7 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instrument",
@@ -1129,10 +1129,10 @@ extension MusicXMLExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0),
-                                   instrumentID: instrumentID("Acoustic Grand Piano", program: 1),
-                                   extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(80)]),
-                                                             Extra(name: Extra.midiUnpitched.name, values: [.int(38)])]))
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Acoustic Grand Piano", program: 1),
+                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(80)]),
+                                                         Extra(name: Extra.midiUnpitched.name, values: [.int(38)])]))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "InstrumentExtras",

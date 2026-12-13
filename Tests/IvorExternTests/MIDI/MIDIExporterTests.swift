@@ -275,8 +275,8 @@ extension MIDIExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
-        try instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Vibraphone"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Vibraphone"))
 
         let part = Part(name: "Piano",
                         noteTable: table,
@@ -301,8 +301,8 @@ extension MIDIExporterTests {
     func convert_instrumentTable_nameUnmatchedByProgram_emitsInstrumentNameEvent() throws {
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0),
-                                   instrumentID: instrumentID("Fiddle", program: 41))
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Fiddle", program: 41))
 
         let part = Part(name: "Piano",
                         noteTable: NoteTable<BeatTime, NoteNumber>(),
@@ -333,7 +333,7 @@ extension MIDIExporterTests {
     func convert_instrumentTable_present_emitsProgramChange() throws {
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Vibraphone"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Vibraphone"))
 
         let part = Part(name: "Piano",
                         noteTable: NoteTable<BeatTime, NoteNumber>(),
@@ -358,7 +358,7 @@ extension MIDIExporterTests {
     func convert_instrumentTable_unrecognizedName_omitsDirective() throws {
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Not A Real Instrument"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Not A Real Instrument"))
 
         let part = Part(name: "Piano",
                         noteTable: NoteTable<BeatTime, NoteNumber>(),
@@ -586,8 +586,8 @@ extension MIDIExporterTests {
     func convert_midiBankExtra_emitsBankSelectBeforeProgramChange() throws {
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0),
-                                   instrumentID: instrumentID("Vibraphone", program: 12, bank: 130))
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Vibraphone", program: 12, bank: 130))
 
         let part = Part(name: "Piano",
                         noteTable: NoteTable<BeatTime, NoteNumber>(),
@@ -700,9 +700,9 @@ extension MIDIExporterTests {
     func convert_negativeMidiVolume_writesNoChannelVolume() throws {
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: .zero,
-                                   instrumentID: instrumentID("Vibraphone"),
-                                   extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(-5)])]))
+        instrumentTable.insert(time: .zero,
+                               instrumentID: instrumentID("Vibraphone"),
+                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(-5)])]))
 
         let part = Part(name: "Piano",
                         noteTable: NoteTable<BeatTime, NoteNumber>(),
@@ -1554,8 +1554,8 @@ extension MIDIExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("House Piano", program: 1))
-        try instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Solo Violin", program: 41))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("House Piano", program: 1))
+        instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Solo Violin", program: 41))
 
         let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instruments",
@@ -1609,8 +1609,8 @@ extension MIDIExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0),
-                                   instrumentID: instrumentID("Fiddle", program: 41))
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Fiddle", program: 41))
 
         let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instrument",
@@ -1752,9 +1752,9 @@ extension MIDIExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0),
-                                   instrumentID: instrumentID("Acoustic Grand Piano"),
-                                   extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(90)])]))
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Acoustic Grand Piano"),
+                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(90)])]))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Volume",

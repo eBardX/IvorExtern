@@ -46,8 +46,8 @@ extension ExternWarning {
         /// still sounds as it should when read back.
         case mismatchedStrandTransposition
 
-        /// A strand’s notes named more than one instrument, and the strand was given the one
-        /// most of them name: a strand plays one instrument at a time.
+        /// A strand’s notes named another instrument with no instrument change to it, and the
+        /// strand was given the one most of them name: a strand plays one instrument at a time.
         case mixedStrandInstruments
 
         /// A grace figure after a note was written before the next note instead: the format has

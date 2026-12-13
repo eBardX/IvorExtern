@@ -250,13 +250,13 @@ extension MusicXML.Exporter {
             let keys = placeMusicXMLKeys(written.map, in: bars)
             let layout = ExportLayout(part: part,
                                       in: work)
-            let (scorePart, strandInstruments) = makeScorePart(id: id, part: part, work: work)
+            let (scorePart, partInstruments) = makeScorePart(id: id, part: part, work: work)
 
             scoreParts.append(scorePart)
             try xmlParts.append(MusicXML.Score.Part(id: id,
                                                     measures: _makePartMeasures(part: part,
                                                                                 layout: layout,
-                                                                                strandInstruments: strandInstruments,
+                                                                                partInstruments: partInstruments,
                                                                                 index: index,
                                                                                 hiddenPedals: hiddenPedals[index],
                                                                                 frame: frame,
@@ -513,10 +513,12 @@ extension MusicXML.Exporter {
     // do harp pedals and muffles, placed on the last staff. The
     // part's dynamics go in the first voice of the first strand that follows
     // them, with no `<staff>`, and a strand's own in its own first voice, on
-    // its staff.
+    // its staff. A strand's instrument changes go in its first voice, and
+    // each note names the instrument in force at its time (see
+    // `PartInstruments`).
     private static func _makePartMeasures(part: Part<BeatTime, Pitch>,
                                           layout: ExportLayout,
-                                          strandInstruments: [Int: String],
+                                          partInstruments: PartInstruments,
                                           index: Int,
                                           hiddenPedals: Set<Pedal>,
                                           frame: WorkFrame,
@@ -536,10 +538,13 @@ extension MusicXML.Exporter {
             let dynamicMap = ownMap ?? (voiceIndex == partDynamicsVoice ? part.dynamicMap : nil)
             let tones = ExportTone.tones(of: voice.noteTable)
             let annotations = dynamicMap.map(_dynamicAnnotations) ?? []
-            let directions = isFirst ? _partDirections(part,
-                                                       hiddenPedals: hiddenPedals,
-                                                       keyTimes: frame.keyTimes,
-                                                       layout: layout) : []
+            let directions = voiceDirections(part,
+                                             voice: voice,
+                                             isFirst: isFirst,
+                                             partInstruments: partInstruments,
+                                             hiddenPedals: hiddenPedals,
+                                             keyTimes: frame.keyTimes,
+                                             layout: layout)
             let tempos = index == 0 && isFirst ? _tempoDirectives(frame.tempoMap) : []
             let midBarKeys = isFirst ? keys.midBarKeys : [:]
             let sortedBoundaries = _boundaries(tones: tones,
@@ -558,12 +563,16 @@ extension MusicXML.Exporter {
                                          midBarKeys: midBarKeys,
                                          divisions: divisions,
                                          writer: writer)
-            let placement = Placement(directionStaff: layout.staffCount > 1 && ownMap != nil ? MXLStaff(uintValue: UInt(voice.staff)) : nil,
-                                      instrument: strandInstruments[voice.strandIndex].map(MXLInstrument.init(id:)),
-                                      staff: layout.staffCount > 1 ? MXLStaff(uintValue: UInt(voice.staff)) : nil,
-                                      voice: layout.writesVoices ? MXLVoice(voice: String(voice.number)) : nil)
+            let placedChunks = chunks.map { chunk in
+                let placement = Placement(directionStaff: layout.staffCount > 1 && ownMap != nil ? MXLStaff(uintValue: UInt(voice.staff)) : nil,
+                                          instrument: partInstruments.instrument(forStrand: voice.strandIndex, at: chunk.start),
+                                          staff: layout.staffCount > 1 ? MXLStaff(uintValue: UInt(voice.staff)) : nil,
+                                          voice: layout.writesVoices ? MXLVoice(voice: String(voice.number)) : nil)
 
-            voiceBars.append(_binIntoBars(chunks: chunks, bars: bars).map { $0.map(placement.place) })
+                return (start: chunk.start, items: chunk.items.map(placement.place))
+            }
+
+            voiceBars.append(_binIntoBars(chunks: placedChunks, bars: bars))
 
             if isFirst {
                 firstWriter = writer
@@ -577,15 +586,6 @@ extension MusicXML.Exporter {
                                  barKeys: keys.barKeys,
                                  barTransposes: keys.barTransposes,
                                  writer: firstWriter)
-    }
-
-    // A `<direction>` requires at least one `<direction-type>` child even
-    // when all it carries is a `<sound>` playback hint — an empty `<words>`
-    // is the conventional, invisible placeholder for a direction with
-    // nothing of its own to display.
-    private static func _makeSoundDirection(_ sound: MXLSound) -> MXLDirection {
-        MXLDirection(kind: [MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "")))],
-                     sound: sound)
     }
 
     private static func _makeWedgeDirection(kind: MXLWedge.Kind,
@@ -604,48 +604,6 @@ extension MusicXML.Exporter {
     // A work with nothing in it has no `beatTimeRange` to derive a measure
     // count from — treated as one (empty, rest-filled) measure rather than
     // force-unwrapped away.
-    // Entries at the same time are a step, so only the last of them is the
-    // pan from then on.
-    private static func _panDirectives(_ panMap: PanMap<BeatTime>) -> [(BeatTime, Pan)] {
-        var directives: [(BeatTime, Pan)] = []
-
-        for entry in panMap {
-            if directives.last?.0 == entry.time {
-                directives.removeLast()
-            }
-
-            directives.append((entry.time, entry.pan))
-        }
-
-        return directives
-    }
-
-    // A part's pan, pedal, harp pedal and harp muffle `<direction>`s, in time
-    // order — pan first at any one time, then pedals, then harp pedals, then
-    // muffles. Harp pedals and muffles go below the part's last staff, its
-    // bass staff when it has several (see
-    // `makeMusicXMLHarpPedalDirections(_:keyTimes:staff:)` and
-    // `makeMusicXMLHarpMuffleDirections(_:staff:)`).
-    private static func _partDirections(_ part: Part<BeatTime, Pitch>,
-                                        hiddenPedals: Set<Pedal>,
-                                        keyTimes: [BeatTime],
-                                        layout: ExportLayout) -> [(BeatTime, MXLDirection)] {
-        let pans = _panDirectives(part.panMap).map { ($0.0, _makeSoundDirection(convertToMusicXMLSound(pan: $0.1))) }
-        let pedals = makeMusicXMLPedalDirections(part.pedals,
-                                                 hidden: hiddenPedals)
-        let harpStaff = layout.staffCount > 1 ? MXLStaff(uintValue: UInt(layout.staffCount)) : nil
-        let harpPedals = makeMusicXMLHarpPedalDirections(part.harpPedals,
-                                                         keyTimes: keyTimes,
-                                                         staff: harpStaff)
-        let harpMuffles = makeMusicXMLHarpMuffleDirections(part.harpMuffles,
-                                                           staff: harpStaff)
-
-        return (pans + pedals + harpPedals + harpMuffles)
-            .enumerated()
-            .sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }
-            .map(\.element)
-    }
-
     private static func _tempoDirectives(_ tempoMap: TempoMap) -> [(BeatTime, Tempo)] {
         var directives: [(BeatTime, Tempo)] = []
 

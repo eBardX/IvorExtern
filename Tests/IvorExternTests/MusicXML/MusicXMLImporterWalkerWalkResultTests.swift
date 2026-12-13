@@ -33,6 +33,7 @@ extension MusicXMLImporterWalkerWalkResultTests {
                                                              harpPedalEvents: [(beatTime: .zero,
                                                                                 changes: HarpPedals.Changes([.c: .sharp]),
                                                                                 isDiagram: true)],
+                                                             instrumentChangeEvents: [(beatTime: .zero, id: "P1-I2")],
                                                              keyEvents: [(beatTime: .zero, key: key(2, .major))],
                                                              panEvents: [(beatTime: .zero, pan: .center)],
                                                              part: part,
@@ -46,6 +47,7 @@ extension MusicXMLImporterWalkerWalkResultTests {
         #expect(result.directionDynamicEvents.map(\.kind) == [.step])
         #expect(result.harpMuffleEvents.map(\.muffle) == [.bassWire])
         #expect(result.harpPedalEvents.map(\.changes) == [HarpPedals.Changes([.c: .sharp])])
+        #expect(result.instrumentChangeEvents.map(\.id) == ["P1-I2"])
         #expect(try result.keyEvents.map(\.key) == [key(2, .major)])
         #expect(result.panEvents.map(\.pan) == [.center])
         #expect(result.part.part == scorePart)

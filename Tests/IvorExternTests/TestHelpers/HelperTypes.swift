@@ -1,6 +1,7 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 import IvorMXL
+import IvorTuning
 
 // MARK: -
 
@@ -38,6 +39,16 @@ internal struct ExportedMXLNote {
 internal struct MIDIFermataMarker {
     internal let tick: UInt
     internal let text: String
+}
+
+// A pitch converter that tunes only the keys it's given, to the frequencies
+// given, in hertz.
+internal struct StubKeyConverter: PitchConverter {
+    internal let hertz: [UInt: UInt]
+
+    internal func convert(_ noteNumber: NoteNumber) -> Frequency? {
+        hertz[noteNumber.uintValue].flatMap { Frequency(uintValue: $0 * 1_000_000) }
+    }
 }
 
 // MARK: - Equatable

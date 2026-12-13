@@ -560,10 +560,10 @@ extension WorkPerformanceTests {
     func events_instrument_picksGeneralMIDIProgram() throws {
         var instrumentTable = InstrumentTable<WallTime>()
 
-        try instrumentTable.insert(time: .zero,
-                                   instrumentID: instrumentID("Violin"))
-        try instrumentTable.insert(time: makeWallTime(2),
-                                   instrumentID: instrumentID("Not a GM Name"))
+        instrumentTable.insert(time: .zero,
+                               instrumentID: instrumentID("Violin"))
+        instrumentTable.insert(time: makeWallTime(2),
+                               instrumentID: instrumentID("Not a GM Name"))
 
         let part = Part<WallTime, NoteNumber>(name: "Part 1",
                                               instrumentTable: instrumentTable)
@@ -699,7 +699,6 @@ extension WorkPerformanceTests {
     @Test
     func events_percussion_playsOnChannel10() throws {
         let work = makeKeyboardWallWork([[(0, 1, 36)]])
-        let part = try #require(work.part(work.partIDs[0], as: Part<WallTime, NoteNumber>.self))
         let realization = try Realization(defaults: PatchTable([vanillaID: patchAssignment(.generalMIDI1Percussion)]))
         let performance = try #require(WorkPerformance(work: work,
                                                        realization: realization))

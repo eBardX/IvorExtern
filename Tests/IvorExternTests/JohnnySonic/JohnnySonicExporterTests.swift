@@ -152,7 +152,7 @@ extension JohnnySonicExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Flute"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Flute"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Test",
@@ -476,8 +476,8 @@ extension JohnnySonicExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Piano"))
-        try instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Flute"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Piano"))
+        instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Flute"))
 
         let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instruments",
@@ -538,7 +538,7 @@ extension JohnnySonicExporterTests {
 
         var instrumentTable1 = InstrumentTable<BeatTime>()
 
-        try instrumentTable1.insert(time: BeatTime(0), instrumentID: instrumentID("Piano"))
+        instrumentTable1.insert(time: BeatTime(0), instrumentID: instrumentID("Piano"))
 
         var table2 = NoteTable<BeatTime, NoteNumber>()
 
@@ -546,7 +546,7 @@ extension JohnnySonicExporterTests {
 
         var instrumentTable2 = InstrumentTable<BeatTime>()
 
-        try instrumentTable2.insert(time: BeatTime(0), instrumentID: instrumentID("Flute"))
+        instrumentTable2.insert(time: BeatTime(0), instrumentID: instrumentID("Flute"))
 
         // Distinct instruments are load-bearing here: the importer groups
         // notes into parts by instrument (see

@@ -224,8 +224,9 @@ extension ABC.Importer.Walker {
     // upstream's own voice router: the implicit voice always exists (index
     // 0), a `V:` field (header or inline) merges into that id's declared
     // identity and, in the body, switches which accumulator subsequent
-    // items land in. Directives are dropped entirely — never even
-    // represented as an `Item`.
+    // items land in. A body `%%MIDI program` or `%%MIDI voice` directive
+    // becomes an item, so that the walk can time it; every other directive
+    // is dropped (the importer finds those itself, untimed).
     private static func _routed(_ tune: ABCTune,
                                 fileHeader: [ABCHeaderEntry]) -> [Accumulator] {
         var accumulators: [Accumulator] = []
@@ -278,8 +279,8 @@ extension ABC.Importer.Walker {
 
         for entry in tune.body {
             switch entry {
-            case .directive:
-                continue
+            case let .directive(directive):
+                accumulators[index(for: currentID)].items += isInstrumentDirective(directive) ? [.directive(directive)] : []
 
             case let .field(.voice(voice)):
                 applyVoiceField(voice, activating: true)
@@ -601,6 +602,9 @@ extension ABC.Importer.Walker {
     private func _process(_ item: ABC.Importer.Item,
                           _ context: inout ABC.Importer.Context) throws(ABC.Error) {
         switch item {
+        case let .directive(directive):
+            try context.instrumentDirectives.append((beatTime: _fieldBeatTime(context), directive: directive))
+
         case let .field(field):
             try _apply(field, &context)
 

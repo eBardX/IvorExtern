@@ -64,8 +64,10 @@ internal import XestiTools
 // 1 if absent): what the importer lays the part's strands out by.
 // `voiceStaffCounts` counts, for each voice, its notes and rests on each
 // staff, so that a voice can be given the staff most of its notes are on
-// (its home staff); `voiceInstrumentCounts` counts the `<instrument>` each
-// of its notes names.
+// (its home staff); `voiceInstrumentEvents` holds, for each of its pitched
+// notes, its attack and the `<instrument>` it names, if any; and
+// `instrumentChangeEvents` holds each `<instrument-change>` in a `<sound>`,
+// by the `<score-instrument>` it names, whatever voice it's in.
 //
 // `lastDirectionDynamics` is the dynamic level in effect, per `<staff>`
 // (`nil` for directions with none), as of the most recently recorded
@@ -106,6 +108,7 @@ extension MusicXML.Importer {
         internal var graceRuns: [String?: GraceRun] = [:]
         internal var harpMuffleEvents: [(beatTime: BeatTime, muffle: HarpMuffle)] = []
         internal var harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)] = []
+        internal var instrumentChangeEvents: [(beatTime: BeatTime, id: String)] = []
         internal var isConcertScore = false
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastChords: [String?: (duration: BeatDuration, tones: [ToneRef])] = [:]
@@ -131,7 +134,7 @@ extension MusicXML.Importer {
         internal var transposes: [UInt?: MXLTranspose] = [:]
         internal var transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)] = []
         internal var voiceIDs: [String?] = []
-        internal var voiceInstrumentCounts: [String?: [String: Int]] = [:]
+        internal var voiceInstrumentEvents: [String?: [(beatTime: BeatTime, id: String?)]] = [:]
         internal var voiceStaffCounts: [String?: [UInt: Int]] = [:]
         internal var warningCounts: [ExternWarning.Kind: Int] = [:]
         internal var wavyLines: [String?: [UInt: NoteTable<BeatTime, IvorTuning.Pitch>.Ornament]] = [:]
@@ -244,6 +247,15 @@ extension MusicXML.Importer.Context {
         }
     }
 
+    // Records each `<instrument-change>` in `sound`, as taking effect at
+    // `beatTime`.
+    internal mutating func recordInstrumentChanges(_ sound: MXLSound,
+                                                   at beatTime: BeatTime) {
+        for case let change? in sound.group.map(\.instrumentChange) {
+            instrumentChangeEvents.append((beatTime: beatTime, id: change.id))
+        }
+    }
+
     // Records the key of each `<key>` here (see `keyEvents`), at concert
     // pitch: a key written for a transposing instrument (under the part's
     // `<transpose>`, part-wide or staff 1's) is read back through its
@@ -347,13 +359,15 @@ extension MusicXML.Importer.Context {
     }
 
     // Counts a sounding note or rest of `voiceID` toward its home staff, and
-    // the instrument it names, if any.
+    // records, for a pitched note (one with an `attack`), the instrument it
+    // names, if any.
     internal mutating func recordPlacement(of note: MXLNote,
-                                           voiceID: String?) {
+                                           voiceID: String?,
+                                           attack: BeatTime?) {
         voiceStaffCounts[voiceID, default: [:]][note.staff?.uintValue ?? 1, default: 0] += 1
 
-        if let instrumentID = note.instrument.first?.id {
-            voiceInstrumentCounts[voiceID, default: [:]][instrumentID, default: 0] += 1
+        if let attack {
+            voiceInstrumentEvents[voiceID, default: []].append((beatTime: attack, id: note.instrument.first?.id))
         }
     }
 

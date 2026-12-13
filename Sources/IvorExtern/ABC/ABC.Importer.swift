@@ -73,15 +73,16 @@ extension ABC.Importer {
             guard result.identity != nil || !_isEmptyImplicitVoice(result.context)
             else { continue }
 
-            let (instrumentTable, extras) = _makeInstrumentTableAndExtras(voiceID: result.identity?.id,
-                                                                          voiceName: determinePartName(result.identity),
-                                                                          transpositionEvents: result.context.transpositionEvents,
-                                                                          directives: directives,
-                                                                          instruments: instruments)
+            let (instrumentTable, extras, balance) = _makeInstrumentTableAndExtras(voiceID: result.identity?.id,
+                                                                                   voiceName: determinePartName(result.identity),
+                                                                                   transpositionEvents: result.context.transpositionEvents,
+                                                                                   instrumentDirectives: result.context.instrumentDirectives,
+                                                                                   directives: directives,
+                                                                                   instruments: instruments)
             var indices = [voices.count]
 
             voices.append(Part(name: determinePartName(result.identity),
-                               noteTable: result.context.noteTable,
+                               strands: [Strand(noteTable: result.context.noteTable, balance: balance)],
                                dynamicMap: _makeDynamicMap(result.context.dynamicEvents),
                                instrumentTable: instrumentTable,
                                pedals: [.sustain: result.context.sustainTable],
@@ -92,7 +93,10 @@ extension ABC.Importer {
 
             for overlay in result.context.overlayNoteTables {
                 indices.append(voices.count)
-                voices.append(Part(name: "", noteTable: overlay, instrumentTable: instrumentTable, extras: extras))
+                voices.append(Part(name: "",
+                                   strands: [Strand(noteTable: overlay, balance: balance)],
+                                   instrumentTable: instrumentTable,
+                                   extras: extras))
                 clefs.append(nil)
                 identities.append(nil)
             }
@@ -221,6 +225,24 @@ extension ABC.Importer {
     private static func _first<T>(in directives: [ABCDirective],
                                   _ convert: (ABCDirective) -> T?) -> T? {
         directives.lazy.compactMap(convert).first
+    }
+
+    // `directives` grouped by their time, in order of time, each group in
+    // the order written. The walk records them in order of time, except
+    // inside a `&` overlay, which goes back in time, so they're sorted
+    // (stably) all the same.
+    private static func _groupedByTime(_ directives: [(beatTime: BeatTime, directive: ABCDirective)]) -> [(BeatTime, [ABCDirective])] {
+        var groups: [(BeatTime, [ABCDirective])] = []
+
+        for (time, directive) in directives.sorted(by: { $0.beatTime < $1.beatTime }) {
+            if groups.last?.0 == time {
+                groups[groups.count - 1].1.append(directive)
+            } else {
+                groups.append((time, [directive]))
+            }
+        }
+
+        return groups
     }
 
     // The parts, each as its staves, each as indices into the voices read
@@ -433,22 +455,26 @@ extension ABC.Importer {
 
     // A voice's instrument comes from its own `%%MIDI voice`, `%%MIDI
     // program` and `%%MIDI channel` directives, or failing those from a
-    // header's — the first of each kind; abc2midi would change instrument
-    // where a later one is written, but here the first holds for the whole
-    // tune. A `%%MIDI voice` directive that names this voice wins wherever
-    // it's written (one naming another voice is skipped), and `%%MIDI
-    // voice` wins over `%%MIDI program`. A `program` directive's own channel
-    // token wins over a standalone `channel` directive, and that channel
-    // applies whichever directive gave the instrument. It's kept in the
-    // part's own `midiChannel` extra rather than on an instrument table
-    // entry, since it holds for the whole tune. The program (and bank) go on
-    // the instrument definition `instruments` collects for them, named after
-    // the program's General MIDI name.
+    // header's — the first of each kind. A `%%MIDI voice` directive that
+    // names this voice wins wherever it's written (one naming another voice
+    // is skipped), and `%%MIDI voice` wins over `%%MIDI program`. A
+    // `program` directive's own channel token wins over a standalone
+    // `channel` directive, and that channel applies whichever directive gave
+    // the instrument. It's kept in the part's own `midiChannel` extra rather
+    // than on an instrument table entry, since it holds for the whole tune.
+    // The program (and bank) go on the instrument definition `instruments`
+    // collects for them, named after the program's General MIDI name. Its
+    // first `%%MIDI control 7` gives its balance (see `convertToBalance(_:)`),
+    // the same way as its channel.
+    //
+    // As in abc2midi, a `%%MIDI program` or `%%MIDI voice` written in the
+    // voice's body after its music has started changes the instrument from
+    // there (`instrumentDirectives`, timed by the walk); those written before
+    // any music give the first instrument.
     //
     // `%%MIDI program` numbers count from `%%MIDI programbase`: 0 unless a
     // directive says 1, as in abc2midi, though the ABC standard counts from
     // 1. abc2midi keeps the last `programbase` it reads, so this does too.
-    //
     //
     // A voice whose `transpose=` makes it a transposing instrument (see
     // `ABC.Importer.Context.activeTransposition`) gets a definition for each transposition
@@ -456,34 +482,67 @@ extension ABC.Importer {
     // MIDI directive to name it is named after the voice, or after the default instrument
     // if the voice has no name. One a directive names is matched to the catalog by the
     // voice's name too, if the directive's name finds nothing, but keeps the directive's.
-    //
+    // Instrument and transposition changes merge by time: each entry has the
+    // instrument and the transposition in force there.
     private static func _makeInstrumentTableAndExtras(voiceID: ABC.Voice.ID?,
                                                       voiceName: String,
                                                       transpositionEvents: [(beatTime: BeatTime, transposition: Instrument.Transposition?)],
+                                                      instrumentDirectives: [(beatTime: BeatTime, directive: ABCDirective)],
                                                       directives: MIDIDirectives,
-                                                      instruments: InstrumentCollector) -> (InstrumentTable<BeatTime>, Extras?) {
+                                                      instruments: InstrumentCollector) -> (InstrumentTable<BeatTime>, Extras?, Int) {
         let own = directives.byVoice[voiceID] ?? []
         let programBase = directives.all.compactMap(convertToProgramBase).last ?? 0
+        let opening = instrumentDirectives.filter { $0.beatTime == .zero }.map(\.directive)
 
         func first<T>(_ convert: (ABCDirective) -> T?) -> T? {
             _first(in: own, convert) ?? _first(in: directives.header, convert)
         }
 
+        func firstOpening<T>(_ convert: (ABCDirective) -> T?) -> T? {
+            _first(in: opening, convert) ?? _first(in: directives.header, convert)
+        }
+
+        func ownVoice(_ directive: ABCDirective) -> ABC.VoiceInstrument? {
+            convertToVoiceInstrument(directive).flatMap { $0.voiceID == nil || $0.voiceID == voiceID ? $0 : nil }
+        }
+
         let namedVoice = voiceID.flatMap { voiceID in
             _first(in: directives.all) { convertToVoiceInstrument($0).flatMap { $0.voiceID == voiceID ? $0 : nil } }
         }
-        let voice = namedVoice ?? first { convertToVoiceInstrument($0).flatMap { $0.voiceID == nil ? $0 : nil } }
-        let program = first { convertToProgram($0, programBase: programBase) }
-        let channel = program?.channel ?? first(convertToChannel)
-        var segments: [(time: BeatTime, hint: InstrumentCatalog.TranspositionHint?)] = transpositionEvents.map {
+        let openingVoice = namedVoice ?? firstOpening { convertToVoiceInstrument($0).flatMap { $0.voiceID == nil ? $0 : nil } }
+        let openingSource: ABC.Importer.InstrumentSource? = if let openingVoice {
+            .voice(openingVoice)
+        } else {
+            firstOpening { convertToProgram($0, programBase: programBase) }.map { .program(name: $0.name, program: $0.program) }
+        }
+        let channel = first { convertToProgram($0, programBase: programBase) }?.channel ?? first(convertToChannel)
+
+        //
+        // The later changes, one per moment: the moment's `%%MIDI voice` if it has one, or its
+        // `%%MIDI program`.
+        //
+        var sourceChanges: [(time: BeatTime, source: ABC.Importer.InstrumentSource)] = []
+
+        for (time, group) in _groupedByTime(instrumentDirectives) where time > .zero {
+            if let voice = _first(in: group, ownVoice) {
+                sourceChanges.append((time: time, source: .voice(voice)))
+            } else if let program = _first(in: group, { convertToProgram($0, programBase: programBase) }) {
+                sourceChanges.append((time: time, source: .program(name: program.name, program: program.program)))
+            }
+        }
+
+        var hintChanges: [(time: BeatTime, hint: InstrumentCatalog.TranspositionHint?)] = transpositionEvents.map {
             (time: $0.beatTime, hint: .exact($0.transposition))
         }
 
-        if segments.first.map({ $0.time > .zero }) ?? true {
-            segments.insert((time: .zero, hint: nil), at: 0)
+        if hintChanges.first.map({ $0.time > .zero }) ?? true {
+            hintChanges.insert((time: .zero, hint: nil), at: 0)
         }
 
-        func instrumentID(_ hint: InstrumentCatalog.TranspositionHint?) -> InstrumentID? {
+        let times = Set(hintChanges.map(\.time) + sourceChanges.map(\.time)).sorted()
+
+        func instrumentID(_ hint: InstrumentCatalog.TranspositionHint?,
+                          _ source: ABC.Importer.InstrumentSource?) -> InstrumentID? {
             let transposition: Instrument.Transposition? = if case let .exact(transposition) = hint { transposition } else { nil }
 
             //
@@ -493,41 +552,44 @@ extension ABC.Importer {
             //
             let fallbackName = voiceName.isEmpty ? nil : voiceName
 
-            if let voice {
+            switch source {
+            case let .program(name, program):
+                return instruments.instrumentID(name: name,
+                                                program: program,
+                                                hint: hint,
+                                                transposition: transposition,
+                                                fallbackName: fallbackName)
+
+            case let .voice(voice):
                 return instruments.instrumentID(name: voice.name,
                                                 program: voice.program,
                                                 bank: voice.bank,
                                                 hint: hint,
                                                 transposition: transposition,
                                                 fallbackName: fallbackName)
-            }
 
-            if let program {
-                return instruments.instrumentID(name: program.name,
-                                                program: program.program,
+            case nil:
+                guard !transpositionEvents.isEmpty
+                else { return nil }
+
+                return instruments.instrumentID(name: voiceName.isEmpty ? Instrument.vanilla.name : voiceName,
                                                 hint: hint,
-                                                transposition: transposition,
-                                                fallbackName: fallbackName)
+                                                transposition: transposition)
             }
-
-            guard !transpositionEvents.isEmpty
-            else { return nil }
-
-            return instruments.instrumentID(name: voiceName.isEmpty ? Instrument.vanilla.name : voiceName,
-                                            hint: hint,
-                                            transposition: transposition)
         }
 
         var instrumentTable = InstrumentTable<BeatTime>()
         var previousID: InstrumentID?
 
-        for (index, segment) in segments.enumerated() {
-            let segmentID = instrumentID(segment.hint)
+        for (index, time) in times.enumerated() {
+            let hint = hintChanges.last { $0.time <= time }?.hint
+            let source = sourceChanges.last { $0.time <= time }?.source ?? openingSource
+            let segmentID = instrumentID(hint, source)
 
             guard index == 0 ? segmentID != nil : segmentID != previousID
             else { continue }
 
-            instrumentTable.insert(time: segment.time,
+            instrumentTable.insert(time: time,
                                    instrumentID: segmentID)
 
             previousID = segmentID
@@ -535,7 +597,7 @@ extension ABC.Importer {
 
         let extras = channel.map { Extras(elements: [Extra(name: Extra.midiChannel.name, values: [.int($0)])]) }
 
-        return (instrumentTable, extras)
+        return (instrumentTable, extras, first(convertToBalance) ?? 0)
     }
 
     // The key is work-wide, so, like the meter, it's read from the

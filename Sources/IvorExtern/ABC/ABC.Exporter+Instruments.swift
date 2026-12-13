@@ -30,6 +30,11 @@ extension ABC.Exporter {
     // ignores it, which is why `program` is still written; the importer
     // prefers it. It names no voice, so it applies to the voice whose body
     // it's written in.
+    //
+    // A voice of a strand with a balance starts with abc2midi's `%%MIDI
+    // control 7 v`, channel volume (CC 7) scaled from
+    // `defaultChannelVolume` by the balance (see `balanceFactor(_:)`) and
+    // kept to 127, so a balance above about +4 dB loses its top.
     internal static func instrumentDirectives(_ part: Part<BeatTime, Pitch>,
                                               work: Work) -> [(BeatTime, ABCDirective)] {
         var directives: [(BeatTime, ABCDirective)] = []
@@ -57,6 +62,12 @@ extension ABC.Exporter {
 
         if directives.isEmpty, let channel {
             directives.append((.zero, ABCDirective(name: midiDirectiveName, value: "channel \(channel)")))
+        }
+
+        if let balance = part.strands.first?.balance, balance != 0 {
+            let volume = min(Int((Double(defaultChannelVolume) * balanceFactor(balance)).rounded()), 127)
+
+            directives.append((.zero, ABCDirective(name: midiDirectiveName, value: "control 7 \(volume)")))
         }
 
         return directives

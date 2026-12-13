@@ -21,22 +21,23 @@ extension MusicXML.Exporter {
     // channel — so the name and the (optional) instrument assignment travel
     // independently and neither has to stand in for the other.
     //
-    // The part's first instrument is its first `<score-instrument>`, and the
-    // first instrument of each strand with an instrument table of its own
-    // adds another, unless an earlier one already names the same definition
-    // with the same data. A part with no instrument table entries declares
-    // `work`'s default. Returns, by strand index, the `<score-instrument>` id
-    // the notes of each such strand name.
+    // The part's first instrument is its first `<score-instrument>`. Every
+    // other instrument a strand plays adds another, from its own instrument
+    // table if it has one and the part's if not, unless an earlier one
+    // already names the same definition with the same data and the same
+    // balance: a later entry, as an instrument change, and a strand with a
+    // balance, as the same instruments at its own volume (see
+    // `_makeInstrumentDeclaration`). A part with no instrument table
+    // entries declares `work`'s default. The result says which the notes of
+    // each strand name, from when.
     internal static func makeScorePart(id: String,
                                        part: Part<BeatTime, Pitch>,
-                                       work: Work) -> (MusicXML.ScorePart, [Int: String]) {
+                                       work: Work) -> (MusicXML.ScorePart, PartInstruments) {
         var instruments: [MXLScoreInstrument] = []
         var group2: [MusicXML.ScorePart.Group2] = []
-        let first = _firstInstrument(part.instrumentTable,
-                                     work: work)
-        let strandFirsts = part.strands.enumerated().compactMap { index, strand in
-            strand.instrumentTable.flatMap { _firstInstrument($0, work: work) }.map { (index, $0) }
-        }
+        var midiInstruments: [String: MXLMidiInstrument] = [:]
+        let first = _entries(part.instrumentTable, work: work).first?.entry
+        let strandEntries = part.strands.map { _entries($0.instrumentTable ?? part.instrumentTable, work: work) }
 
         // Elevation lives on the `PanMap` — it is the vertical angle of pan,
         // not a property of instrument — but MusicXML declares it inside
@@ -54,13 +55,14 @@ extension MusicXML.Exporter {
         // so like elevation it needs a `<score-instrument>` even when the
         // part has no instrument assignment.
         let midiChannel = intValue(part.extras, .midiChannel).flatMap(UInt.init(exactly:)).flatMap(MXLMidi16.init(uintValue:))
-        var declared: [(instrumentID: InstrumentID, extras: Extras?, id: String)] = []
-        var strandInstruments: [Int: String] = [:]
+        let hasMore = part.strands.contains { $0.instrumentTable != nil || $0.balance != 0 } || strandEntries.contains { $0.count > 1 }
+        var declared: [(entry: (instrumentID: InstrumentID, extras: Extras?, balance: Int), id: String)] = []
 
         func declare(_ entry: (instrumentID: InstrumentID, extras: Extras?),
-                     elevation: Double?,
-                     midiChannel: MXLMidi16?) -> String {
-            if let known = declared.first(where: { $0.instrumentID == entry.instrumentID && $0.extras == entry.extras }) {
+                     balance: Int,
+                     elevation: Double? = nil,
+                     midiChannel: MXLMidi16? = nil) -> String {
+            if let known = declared.first(where: { $0.entry == (entry.instrumentID, entry.extras, balance) }) {
                 return known.id
             }
 
@@ -69,6 +71,7 @@ extension MusicXML.Exporter {
             let (scoreInstrument, midiInstrument) = _makeInstrumentDeclaration(id: instrumentID,
                                                                                instrument: instrument,
                                                                                extras: entry.extras,
+                                                                               balance: balance,
                                                                                elevation: elevation,
                                                                                midiChannel: midiChannel)
 
@@ -76,45 +79,62 @@ extension MusicXML.Exporter {
 
             if let midiInstrument {
                 group2.append(MusicXML.ScorePart.Group2(midiInstrument: midiInstrument))
+                midiInstruments[instrumentID] = midiInstrument
             }
 
-            declared.append((entry.instrumentID, entry.extras, instrumentID))
+            declared.append(((entry.instrumentID, entry.extras, balance), instrumentID))
 
             return instrumentID
         }
 
-        if first != nil || elevation != nil || midiChannel != nil || !strandFirsts.isEmpty {
-            _ = declare(first ?? (work.defaultInstrumentID, nil), elevation: elevation, midiChannel: midiChannel)
-        }
+        var firstID: String?
+        var timelines: [[(time: BeatTime, id: String)]] = []
 
-        for (index, entry) in strandFirsts {
-            strandInstruments[index] = declare(entry, elevation: nil, midiChannel: nil)
+        if first != nil || elevation != nil || midiChannel != nil || hasMore {
+            let defaultEntry = (instrumentID: work.defaultInstrumentID, extras: Extras?.none)
+
+            firstID = declare(first ?? defaultEntry, balance: 0, elevation: elevation, midiChannel: midiChannel)
+
+            for (strand, entries) in zip(part.strands, strandEntries) {
+                var timeline: [(time: BeatTime, id: String)] = []
+
+                for (offset, change) in (entries.isEmpty ? [(time: .zero, entry: defaultEntry)] : entries).enumerated() {
+                    let instrumentID = declare(change.entry, balance: strand.balance)
+
+                    if timeline.last?.id != instrumentID {
+                        timeline.append((time: offset == 0 ? .zero : change.time, id: instrumentID))
+                    }
+                }
+
+                timelines.append(timeline)
+            }
         }
 
         return (MusicXML.ScorePart(id: id,
                                    name: MXLPartName(value: part.name, text: MXLPartName.Text()),
                                    instrument: instruments,
                                    group2: group2),
-                strandInstruments)
+                PartInstruments(firstID: firstID,
+                                midiInstruments: midiInstruments,
+                                strandTimelines: timelines))
     }
 
     // MARK: Private Type Methods
 
-    // The earliest `InstrumentTable` entry only. A `<score-part>` carries at
-    // most one static `<score-instrument>`/`<midi-instrument>` pair, so a
-    // mid-piece instrument change (unlike a mid-piece tempo, pan, or dynamic
-    // change, all of which have a `<direction>`/`<sound>` home mid-measure)
-    // has no lossless home in this exporter and is dropped after the first
-    // entry. An entry that returns to the default names `work`'s default.
-    private static func _firstInstrument(_ instrumentTable: InstrumentTable<BeatTime>,
-                                         work: Work) -> (instrumentID: InstrumentID, extras: Extras?)? {
-        var first: (instrumentID: InstrumentID, extras: Extras?)?
+    // A `<midi-instrument>` volume, a percentage, scaled by `balance`,
+    // to four decimal places, so that the balance and volume read back.
+    private static func _balancedVolume(_ volume: Double?,
+                                        balance: Int) -> Double {
+        let base = volume ?? Double(defaultChannelVolume) * 100 / 127
 
-        for entry in instrumentTable where first == nil {
-            first = (work.resolvedInstrumentID(entry.instrumentID), entry.extras)
-        }
+        return (min(base * balanceFactor(balance), 100) * 10_000).rounded() / 10_000
+    }
 
-        return first
+    // An instrument table's entries, each with its definition: one that
+    // returns to the default names `work`'s default.
+    private static func _entries(_ instrumentTable: InstrumentTable<BeatTime>,
+                                 work: Work) -> [(time: BeatTime, entry: (instrumentID: InstrumentID, extras: Extras?))] {
+        instrumentTable.map { (time: $0.time, entry: (instrumentID: work.resolvedInstrumentID($0.instrumentID), extras: $0.extras)) }
     }
 
     // The earliest `PanMap` entry only, for the one datum MusicXML declares
@@ -136,9 +156,16 @@ extension MusicXML.Exporter {
     // say: the program and bank the definition sounds as (see
     // `Instrument.generalMIDIProgram`), and the entry's volume and unpitched
     // note, the latter else derived from the name.
+    //
+    // A strand's balance scales the volume, which scales channel volume
+    // (CC 7) and so follows the same curve as velocity (see
+    // `balanceFactor(_:)`): from the entry's volume, or else from
+    // `defaultChannelVolume`, clamped to 100. A positive balance on a loud
+    // part loses its top.
     private static func _makeInstrumentDeclaration(id instrumentID: String,
                                                    instrument: Instrument,
                                                    extras: Extras?,
+                                                   balance: Int,
                                                    elevation: Double?,
                                                    midiChannel: MXLMidi16?) -> (MXLScoreInstrument, MXLMidiInstrument?) {
         let virtualInstrumentData = MXLVirtualInstrumentData(instrumentSound: instrument.profile.soundID?.stringValue)
@@ -153,7 +180,7 @@ extension MusicXML.Exporter {
         let exactUnpitched = intValue(extras, .midiUnpitched)
         let derivedUnpitched = generalMIDIPercussionNote(name: instrument.name).map { $0 + 1 }
         let midiUnpitched = (exactUnpitched ?? derivedUnpitched).flatMap(UInt.init(exactly:)).flatMap(MXLMidi128.init(uintValue:))
-        let volume = doubleValue(extras, .midiVolume)
+        let volume = balance == 0 ? doubleValue(extras, .midiVolume) : _balancedVolume(doubleValue(extras, .midiVolume), balance: balance)
 
         // `<midi-program>` is optional per the MusicXML schema, so a part
         // with only a channel, or an entry returning to the default imported

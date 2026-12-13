@@ -209,7 +209,7 @@ extension GuidoExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let score = try Guido.Exporter().convert(standardBeatWork(parts: [part]))
@@ -226,7 +226,7 @@ extension GuidoExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let score = try Guido.Exporter().convert(standardBeatWork(parts: [part]))
@@ -563,7 +563,7 @@ extension GuidoExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instrument",

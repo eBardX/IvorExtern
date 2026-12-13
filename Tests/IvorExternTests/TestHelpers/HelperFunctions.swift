@@ -2594,4 +2594,16 @@ internal func dynamicMap(_ dynamic: Dynamic) -> DynamicMap<BeatTime> {
     return map
 }
 
+// A part's instruments as `makeScorePart` gives them for a part that declares none.
+internal func noPartInstruments() -> MusicXML.Exporter.PartInstruments {
+    MusicXML.Exporter.PartInstruments(firstID: nil,
+                                      midiInstruments: [:],
+                                      strandTimelines: [])
+}
+
+// The `<score-instrument>` ids each strand of a part names, in order of time.
+internal func timelineIDs(_ partInstruments: MusicXML.Exporter.PartInstruments) -> [[String]] {
+    partInstruments.strandTimelines.map { $0.map(\.id) }
+}
+
 // swiftlint:enable file_length

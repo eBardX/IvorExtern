@@ -157,11 +157,10 @@ extension MusicXML.Importer {
     // strand whose voices carry note-level `dynamics` (velocity) data plays
     // a map built from those instead. The maps are then collapsed (see
     // `collapsedDynamicMaps`), so a piano whose staves have the same
-    // dynamics, or dynamics written on one staff only, has one part map. A
-    // strand whose notes name an `<instrument>` other than the part's first
-    // gets an instrument table of its own (the most common, with a warning
-    // if its notes name several). Every voice's fermatas and caesuras go in
-    // the part's one mark table, coinciding marks once.
+    // dynamics, or dynamics written on one staff only, has one part map.
+    // Every voice's fermatas and caesuras go in the part's one mark table,
+    // coinciding marks once. Each strand's instruments and balance come from
+    // the instruments its notes name (see `assignInstruments`).
     private static func _convert(_ result: Walker.WalkResult,
                                  groupName: String?,
                                  strandsFromVoices: Bool,
@@ -176,6 +175,7 @@ extension MusicXML.Importer {
         let firstInstrumentID = scorePart.instrument.first?.id
         var strands: [Strand<BeatTime, Pitch>] = []
         var strandMaps: [DynamicMap<BeatTime>?] = []
+        var strandSegments: [[(time: BeatTime, id: String?)]] = []
 
         for layout in layouts {
             let noteDynamicEvents = layout.voices.flatMap(\.noteDynamicEvents)
@@ -214,19 +214,20 @@ extension MusicXML.Importer {
                 elements.append(Extra(name: Extra.exportClef.name, values: [.string(clef)]))
             }
 
-            let instrumentID = _strandInstrumentID(layout.voices, warnings: &warnings).flatMap { $0 == firstInstrumentID ? nil : $0 }
-            let instrumentTable = instrumentID.map {
-                _makeInstrumentTable(scorePart,
-                                     instrumentID: $0,
-                                     transpositionEvents: result.transpositionEvents,
-                                     instruments: instruments,
-                                     warnings: &warnings)
-            }
-
+            strandSegments.append(instrumentSegments(layout.voices,
+                                                     changes: result.instrumentChangeEvents,
+                                                     firstID: firstInstrumentID,
+                                                     warnings: &warnings))
             strands.append(Strand(noteTable: noteTable,
-                                  instrumentTable: instrumentTable,
                                   extras: elements.isEmpty ? nil : Extras(elements: elements)))
         }
+
+        let instrumentTable = assignInstruments(to: &strands,
+                                                segments: strandSegments,
+                                                scorePart: scorePart,
+                                                transpositionEvents: result.transpositionEvents,
+                                                instruments: instruments,
+                                                warnings: &warnings)
 
         let (partMap, collapsedMaps) = collapsedDynamicMaps(partMap: _makeDirectionDynamicMap(partEvents),
                                                             strandMaps: strandMaps)
@@ -234,11 +235,6 @@ extension MusicXML.Importer {
         for index in strands.indices {
             strands[index].dynamicMap = collapsedMaps[index]
         }
-
-        let instrumentTable = _makeInstrumentTable(scorePart,
-                                                   transpositionEvents: result.transpositionEvents,
-                                                   instruments: instruments,
-                                                   warnings: &warnings)
 
         return Part(name: determinePartName(scorePart, groupName: groupName),
                     strands: strands,
@@ -250,13 +246,6 @@ extension MusicXML.Importer {
                     harpMuffles: makeHarpMuffleTable(result.harpMuffleEvents),
                     markTable: mergedMarkTables(part.voices.map(\.markTable)),
                     extras: _makeExtras(scorePart))
-    }
-
-    private static func _exactTransposition(_ hint: InstrumentCatalog.TranspositionHint) -> Instrument.Transposition? {
-        guard case let .exact(transposition) = hint
-        else { return nil }
-
-        return transposition
     }
 
     // Maps each score-part id to the name of its nearest enclosing *named*
@@ -316,7 +305,7 @@ extension MusicXML.Importer {
     // A part's static `<score-part><midi-instrument><pan>` — the common
     // case, since most notation software declares pan once per part there
     // rather than as a repeated inline `<sound>` — seeds the map at `.zero`
-    // the same way `_makeInstrumentTable` seeds bank/volume from the
+    // the same way `makeInstrumentTable` seeds bank/volume from the
     // same element. It's placed first so a stable sort keeps it
     // ahead of any real `<sound>` pan event also at `.zero`, letting that
     // more explicit, in-score event take priority when both exist.
@@ -397,99 +386,6 @@ extension MusicXML.Importer {
         return Extras(elements: [Extra(name: Extra.midiChannel.name, values: [.int(Int(channel.uintValue))])])
     }
 
-    // An instrument assignment, like pan, applies to the whole MusicXML part
-    // rather than any one voice — see the type-level comment above — so
-    // every voice split from the same part shares this one table. Its one
-    // entry, at the start, refers to the definition `instruments` collects
-    // for the `<score-instrument>`'s name (see `convertToInstrumentName(_:)`)
-    // and abbreviation and the `<midi-instrument>`'s program and bank. A part
-    // with no usable instrument data at all (no name, no `<midi-instrument>`)
-    // gets an empty table: the work's default plays it. A `<midi-instrument>`
-    // that carries only volume data and nothing that names an instrument
-    // still produces an entry, one that returns to the default, so that the
-    // volume has somewhere to attach and doesn't vanish on import. Its
-    // channel isn't instrument data: it goes in the part's own extras
-    // instead (see `_makeExtras`).
-    //
-    // `instrumentID` picks the `<score-instrument>` (and its
-    // `<midi-instrument>`) by id, for a strand whose notes name one; `nil`
-    // takes the first, the part's.
-    //
-    // Each transposition the part's `<transpose>` (or a concert score's
-    // `<for-part>`) puts in force gives a definition of its own, from where
-    // it takes effect: matched to the catalog with that transposition, an
-    // explicit zero matching only instruments that don't transpose. Before
-    // the first, or with none, the file says nothing about transposition.
-    // An `<instrument-sound>` that isn't a valid sound ID is dropped.
-    private static func _makeInstrumentTable(_ scorePart: MusicXML.ScorePart,
-                                             instrumentID: String? = nil,
-                                             transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)],
-                                             instruments: InstrumentCollector,
-                                             warnings: inout [ExternWarning.Kind: Int]) -> InstrumentTable<BeatTime> {
-        var instrumentTable = InstrumentTable<BeatTime>()
-        let scoreInstrument = instrumentID.flatMap { id in scorePart.instrument.first { $0.id == id } } ?? scorePart.instrument.first
-        let midiInstruments = scorePart.group2.compactMap(\.midiInstrument)
-        let midiInstrument = instrumentID.flatMap { id in midiInstruments.first { $0.id == id } } ?? midiInstruments.first
-        let instrumentSound = scoreInstrument?.virtualInstrumentData.instrumentSound
-        let soundID = instrumentSound.flatMap { Instrument.SoundID(stringValue: $0) }
-
-        if instrumentSound != nil, soundID == nil {
-            warnings[.droppedInstrumentSound, default: 0] += 1
-        }
-
-        var segments: [(time: BeatTime, hint: InstrumentCatalog.TranspositionHint?)] = transpositionEvents.map {
-            (time: $0.beatTime, hint: _transpositionHint($0.transpose))
-        }
-
-        if segments.first.map({ $0.time > .zero }) ?? true {
-            segments.insert((time: .zero, hint: nil), at: 0)
-        }
-
-        let name = convertToInstrumentName(scorePart, instrumentID: instrumentID)
-        // `<midi-program>` is already 1-based, per MusicXML's own convention, and `<midi-bank>`
-        // numbers banks from 1, where a definition's bank counts from 0, the value sent.
-        let definitionIDs = segments.map { segment in
-            name.flatMap {
-                instruments.instrumentID(name: $0,
-                                         shortName: scoreInstrument?.abbreviation,
-                                         program: midiInstrument?.midiProgram.map { Int($0.uintValue) },
-                                         bank: midiInstrument?.midiBank.map { Int($0.uintValue) - 1 },
-                                         soundID: soundID,
-                                         hint: segment.hint,
-                                         transposition: segment.hint.flatMap(_exactTransposition),
-                                         fallbackName: normalizeName(scorePart.name.value).nilIfEmpty)
-            }
-        }
-        let definitionID = definitionIDs[0]
-
-        var elements: [Extra] = []
-
-        if let volume = midiInstrument?.volume {
-            elements.append(Extra(name: Extra.midiVolume.name, values: [.double(volume)]))
-        }
-
-        if let unpitched = midiInstrument?.midiUnpitched {
-            elements.append(Extra(name: Extra.midiUnpitched.name, values: [.int(Int(unpitched.uintValue))]))
-        }
-
-        if definitionID != nil || !elements.isEmpty {
-            instrumentTable.insert(time: .zero,
-                                   instrumentID: definitionID,
-                                   extras: elements.isEmpty ? nil : Extras(elements: elements))
-        }
-
-        var previousID = definitionID
-
-        for (segment, segmentID) in zip(segments, definitionIDs).dropFirst() where segmentID != previousID {
-            instrumentTable.insert(time: segment.time,
-                                   instrumentID: segmentID)
-
-            previousID = segmentID
-        }
-
-        return instrumentTable
-    }
-
     // The same prev/curr double-insert step `_makeTempoMap` uses below, for
     // the same reason: a `PanMap` lookup finds the pan active *at or before*
     // a time, so the pan in effect immediately before a change has to be
@@ -508,7 +404,7 @@ extension MusicXML.Importer {
         // the map would interpolate it away between entries). A part
         // declaring elevation but no pan at all still needs an entry at
         // `.zero` to carry it, so one facing straight ahead is synthesized,
-        // the same way `_makeInstrumentTable` falls back to an entry that
+        // the same way `makeInstrumentTable` falls back to an entry that
         // returns to the default instrument.
         let defaultEvent = _makeDefaultPanEvent(scorePart)
             ?? (elevation != nil ? (beatTime: BeatTime.zero, pan: Pan.center) : nil)
@@ -563,24 +459,6 @@ extension MusicXML.Importer {
         return tempoMap
     }
 
-    // The instrument a strand's notes name, by `<instrument>` id: the one
-    // most of them name, the first written on a tie, or `nil` if none name
-    // one. Naming several is reported.
-    private static func _strandInstrumentID(_ voices: [MusicXML.Voice],
-                                            warnings: inout [ExternWarning.Kind: Int]) -> String? {
-        var counts: [String: Int] = [:]
-
-        for voice in voices {
-            counts.merge(voice.instrumentCounts, uniquingKeysWith: +)
-        }
-
-        if counts.count > 1 {
-            warnings[.mixedStrandInstruments, default: 0] += 1
-        }
-
-        return counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
-    }
-
     // How a part's voices become strands (see `_convert(_:groupName:...)`):
     // each strand's staff and voices, and the number, within its staff, of
     // each voice on a staff that has more than one.
@@ -621,17 +499,6 @@ extension MusicXML.Importer {
                          voiceNumbers: voiceNumbers,
                          voices: part.voices.filter { staff(of: $0) == staffNumber })
         }
-    }
-
-    // What a `<transpose>` says about the instrument's transposition: `nil`
-    // (nothing) when its semitones aren't whole or it makes no interval;
-    // `<double>` isn't a transposition of the instrument, so it's left out.
-    private static func _transpositionHint(_ transpose: MXLTranspose.Content) -> InstrumentCatalog.TranspositionHint? {
-        if isZeroMusicXMLTransposition(transpose) {
-            return .exact(nil)
-        }
-
-        return musicXMLTransposition(transpose).map { .exact($0) }
     }
 
     // MARK: Private Instance Methods

@@ -108,6 +108,37 @@ extension ImportFileFormatTests {
     }
 
     @Test
+    func read_channels_addARealizationNamedAfterTheFile() throws {
+        let fmt = try #require(ImportFileFormat.importFileFormat(for: "abc"))
+        let file = FileWrapper(regularFileWithContents: Data("""
+            X:1
+            T:Duet
+            L:1/4
+            V:1
+            V:2
+            K:C
+            V:1
+            %%MIDI program 3 73
+            c d e f|
+            V:2
+            C, D, E, F,|
+            """.utf8))
+
+        file.preferredFilename = "Duet.abc"
+
+        let work = try #require(fmt.read(from: file).works.first)
+        let realization = try #require(work.realizations.last)
+        let partIDs = work.partIDs
+        let firstPart = try #require(standardBeatParts(of: work)?.first)
+        let flute = try #require(work.instrumentIDs(playedBy: firstPart).first)
+
+        #expect(work.realizations.map(\.name) == [Work.defaultRealizationName, "Duet"])
+        #expect(realization[partIDs[0]][instrumentID: flute]?.channel == 3)
+        #expect(realization[partIDs[0]][instrumentID: flute]?.patch.kind == .generalMIDI1(program: 74))
+        #expect(realization[partIDs[1]].isEmpty)
+    }
+
+    @Test
     func read_emptyStaff_isKept_unlessDropEmptyStavesAndVoices() throws {
         let musicXML = Fixtures.musicXMLScore(scoreParts: "<score-part id=\"P1\"><part-name>Piano</part-name></score-part>",
                                               parts: """
@@ -139,6 +170,15 @@ extension ImportFileFormatTests {
 
         #expect(error?.message == "Unable to read works from file")
         #expect(error?.cause != nil)
+    }
+
+    @Test
+    func read_noChannels_addNoRealization() throws {
+        let fmt = try #require(ImportFileFormat.importFileFormat(for: "abc"))
+        let file = FileWrapper(regularFileWithContents: Data("X:1\nT:Tune\nK:C\n%%MIDI program 73\nCDE|\n".utf8))
+        let work = try #require(fmt.read(from: file).works.first)
+
+        #expect(work.realizations.count == 1)
     }
 
     @Test

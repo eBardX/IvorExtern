@@ -121,6 +121,10 @@ extension ImportFileFormat {
 
     /// Reads works from the given file wrapper in this import format.
     ///
+    /// A work whose file gives any of its parts a MIDI channel gets a second realization, named
+    /// after the file, that plays each such part on its channel; the first, empty one still
+    /// plays it as usual.
+    ///
     /// - Parameter file:       The file wrapper to read from.
     /// - Parameter options:    The options to read with. Any this format doesn’t use (see
     ///                         ``supportedOptions``) are ignored.
@@ -144,6 +148,10 @@ extension ImportFileFormat {
                options.isOn(.dropEmptyStavesAndVoices, defaults: importer.optionDefaults) {
                 works = try works.map(droppingEmptyStrands)
             }
+
+            let fileName = (file.filename ?? file.preferredFilename).map { ($0 as NSString).deletingPathExtension }
+
+            works = works.map { addingChannelRealization($0, name: fileName ?? $0.name) }
 
             guard let mode = options.pedalSimplification,
                   importer.supportedOptions.contains(.pedalSimplification)

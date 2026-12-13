@@ -3,7 +3,7 @@
 internal import IvorMXL
 
 // Where one exported voice's items go: the voice and staff its notes say
-// they're in, the instrument they name (for a strand with its own), and the
+// they're in, the instrument they name (see `PartInstruments`), and the
 // staff its directions are placed on (for a strand's own dynamics). Anything
 // `nil` is left as the item has it, and so is a direction already on a
 // staff (a harp part's pedal diagrams and changes, on its last staff).

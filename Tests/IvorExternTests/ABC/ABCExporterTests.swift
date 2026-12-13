@@ -211,8 +211,8 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0),
-                                   instrumentID: instrumentID("Church Organ", program: 20, bank: 8))
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Church Organ", program: 20, bank: 8))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -234,8 +234,8 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0),
-                                   instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable, extras: channelExtras(5))
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -257,7 +257,7 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -280,7 +280,7 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Violin"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Violin"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -302,7 +302,7 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -319,8 +319,8 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0),
-                                   instrumentID: instrumentID("Kazoo Ensemble"))
+        instrumentTable.insert(time: BeatTime(0),
+                               instrumentID: instrumentID("Kazoo Ensemble"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable, extras: channelExtras(3))
         let tune = try ABC.Exporter().convert(standardBeatWork(parts: [part]))
@@ -752,6 +752,27 @@ extension ABCExporterTests {
     }
 
     @Test
+    func roundTrip_fluteThenViolin_keepsTheChange() throws {
+        var table = NoteTable<BeatTime, Pitch>()
+
+        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: "D4")
+
+        var instrumentTable = InstrumentTable<BeatTime>()
+
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Flute"))
+        instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Violin"))
+
+        let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
+        let file = try ABC.Exporter().write(works: [standardBeatWork(parts: [part])], as: .abc)
+        let back = try #require(try ABC.Importer().read(from: file, as: .abc).first)
+        let backPart = try #require(standardBeatParts(of: back)?.first)
+
+        #expect(backPart.instrumentTable.map(\.time) == [BeatTime(0), BeatTime(1)])
+        #expect(backPart.instrumentTable.map { instrument($0.instrumentID, in: back).name } == ["Flute", "Violin"])
+    }
+
+    @Test
     func roundTrip_hornKeepsItsCatalogEntry() throws {
         let work = try transposingWork([(0, .hornInF)], keys: [(0, -3)], pitches: [.c4, "Eb4"], partName: "Horn in F")
         let file = try ABC.Exporter().write(works: [work], as: .abc)
@@ -802,7 +823,7 @@ extension ABCExporterTests {
 
         var instrumentTable = InstrumentTable<BeatTime>()
 
-        try instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instrument",
@@ -884,13 +905,13 @@ extension ABCExporterTests {
 
         var organMap = InstrumentTable<BeatTime>()
 
-        try organMap.insert(time: BeatTime(0),
-                            instrumentID: instrumentID("Church Organ", program: 20, bank: 8))
+        organMap.insert(time: BeatTime(0),
+                        instrumentID: instrumentID("Church Organ", program: 20, bank: 8))
 
         var fluteMap = InstrumentTable<BeatTime>()
 
-        try fluteMap.insert(time: BeatTime(0),
-                            instrumentID: instrumentID("Flute", program: 74, bank: 0))
+        fluteMap.insert(time: BeatTime(0),
+                        instrumentID: instrumentID("Flute", program: 74, bank: 0))
 
         let parts = [Part(name: "Organ", noteTable: table, instrumentTable: organMap),
                      Part(name: "Flute", noteTable: table, instrumentTable: fluteMap)]
@@ -1124,6 +1145,27 @@ extension ABCExporterTests {
         let recoveredPart = try namedStandardPart(recovered, "")
 
         expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
+    }
+
+    @Test
+    func roundTrip_strandBalance_writesControlSeven() throws {
+        let part = Part(name: "Piano",
+                        strands: [Strand(noteTable: quarterNotes([.e5]), extras: staffExtras(1)),
+                                  Strand(noteTable: quarterNotes([.c3]), balance: -6, extras: staffExtras(2)),
+                                  Strand(noteTable: quarterNotes([.c4]), balance: 12, extras: staffExtras(3))])
+        let work = standardBeatWork(parts: [part])
+        let tune = try ABC.Exporter().convert(work)
+        let values = tune.body.compactMap { entry -> String? in
+            guard case let .directive(directive) = entry
+            else { return nil }
+
+            return directive.value
+        }
+        let file = try ABC.Exporter().write(works: [work], as: .abc)
+        let back = try #require(try ABC.Importer().read(from: file, as: .abc).first)
+
+        #expect(values == ["control 7 71", "control 7 127"])
+        #expect(standardBeatParts(of: back)?.map { $0.strands.map(\.balance) } == [[0, -6, 4]])
     }
 
     @Test

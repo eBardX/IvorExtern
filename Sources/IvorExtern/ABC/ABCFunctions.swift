@@ -262,6 +262,27 @@ internal func convertToArticulationExtra(_ name: ABCDecoration.Name) -> Extra? {
     }
 }
 
+// abc2midi's `%%MIDI control 7 v`, which sets channel volume (CC 7) to `v`,
+// 0–127, as the balance it gives from `defaultChannelVolume` (see
+// `balance(volume:reference:)`); silence is the lowest balance there is.
+// Not `%%MIDI control bass …` or `chord …`, which set the accompaniment's.
+internal func convertToBalance(_ directive: ABCDirective) -> Int? {
+    guard directive.name.stringValue.lowercased() == "midi"
+    else { return nil }
+
+    let tokens = directive.value.split(whereSeparator: \.isWhitespace)
+
+    guard tokens.count == 3,
+          tokens[0].lowercased() == "control",
+          tokens[1] == "7",
+          let volume = Int(tokens[2]),
+          (0...127).contains(volume)
+    else { return nil }
+
+    return balance(volume: Double(volume),
+                   reference: Double(defaultChannelVolume)) ?? Strand<BeatTime, Pitch>.balanceRange.lowerBound
+}
+
 // An ABC duration is a fraction of a whole note, as a beat duration is.
 internal func convertToBeatDuration(_ duration: ABC.Duration) throws(ABC.Error) -> BeatDuration {
     BeatDuration(duration.numberValue)
@@ -578,6 +599,17 @@ internal func determineWorkName(_ tune: ABCTune) -> String {
     }
 
     return ""
+}
+
+// Whether a directive is `%%MIDI program` or `%%MIDI voice`, which say what
+// instrument a voice plays (see `convertToProgram(_:programBase:)` and
+// `convertToVoiceInstrument(_:)`).
+internal func isInstrumentDirective(_ directive: ABCDirective) -> Bool {
+    guard directive.name.stringValue.lowercased() == "midi",
+          let keyword = directive.value.split(whereSeparator: \.isWhitespace).first?.lowercased()
+    else { return false }
+
+    return keyword == "program" || keyword == "voice"
 }
 
 // MARK: Private Functions

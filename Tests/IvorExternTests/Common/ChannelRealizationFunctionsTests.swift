@@ -1,0 +1,97 @@
+// © 2026 John Gary Pusey (see LICENSE.md)
+
+@testable import IvorExtern
+import IvorModel
+import IvorTiming
+import IvorTuning
+import Testing
+
+struct ChannelRealizationFunctionsTests {
+}
+
+// MARK: -
+
+extension ChannelRealizationFunctionsTests {
+    @Test
+    func addingChannelRealization_channel_addsANamedRealization() throws {
+        let flute = instrumentID("Flute", program: 74)
+        var instrumentTable = InstrumentTable<BeatTime>()
+
+        instrumentTable.insert(time: .zero, instrumentID: flute)
+
+        let part = Part(name: "Flute",
+                        noteTable: quarterNotes([.c5]),
+                        instrumentTable: instrumentTable,
+                        extras: channelExtras(3))
+        let work = addingChannelRealization(standardBeatWork(parts: [part]), name: "Song")
+        let realization = try #require(work.realizations.last)
+        let assignment = realization[work.partIDs[0]][instrumentID: flute]
+
+        #expect(work.realizations.map(\.name) == [Work.defaultRealizationName, "Song"])
+        #expect(assignment?.channel == 3)
+        #expect(assignment?.patch.kind == .generalMIDI1(program: 74))
+    }
+
+    @Test
+    func addingChannelRealization_noChannels_returnsTheWorkUnchanged() {
+        let part = Part(name: "Melody", noteTable: quarterNotes([.c4]))
+        let work = addingChannelRealization(standardBeatWork(parts: [part]), name: "Song")
+
+        #expect(work.realizations.map(\.name) == [Work.defaultRealizationName])
+    }
+
+    @Test
+    func addingChannelRealization_noProgram_assignsProgramOne() throws {
+        let wobble = instrumentID("Wobble")
+        var instrumentTable = InstrumentTable<BeatTime>()
+
+        instrumentTable.insert(time: .zero, instrumentID: wobble)
+
+        let part = Part(name: "Wobble",
+                        noteTable: quarterNotes([.c4]),
+                        instrumentTable: instrumentTable,
+                        extras: channelExtras(7))
+        let work = addingChannelRealization(standardBeatWork(parts: [part]), name: "Song")
+        let realization = try #require(work.realizations.last)
+
+        #expect(realization[work.partIDs[0]][instrumentID: wobble]?.patch.kind == .generalMIDI1(program: 1))
+    }
+
+    @Test
+    func addingChannelRealization_partWithoutChannel_getsNoAssignments() throws {
+        let flute = instrumentID("Flute", program: 74)
+        var instrumentTable = InstrumentTable<BeatTime>()
+
+        instrumentTable.insert(time: .zero, instrumentID: flute)
+
+        let withChannel = Part(name: "Flute",
+                               noteTable: quarterNotes([.c5]),
+                               instrumentTable: instrumentTable,
+                               extras: channelExtras(3))
+        let withoutChannel = Part(name: "Flute 2",
+                                  noteTable: quarterNotes([.a4]),
+                                  instrumentTable: instrumentTable)
+        let work = addingChannelRealization(standardBeatWork(parts: [withChannel, withoutChannel]), name: "Song")
+        let realization = try #require(work.realizations.last)
+
+        #expect(realization[work.partIDs[0]][instrumentID: flute]?.channel == 3)
+        #expect(realization[work.partIDs[1]].isEmpty)
+    }
+
+    @Test
+    func addingChannelRealization_programAndBank_assignsACustomPatch() throws {
+        let pad = instrumentID("Pad", program: 89, bank: 2)
+        var instrumentTable = InstrumentTable<BeatTime>()
+
+        instrumentTable.insert(time: .zero, instrumentID: pad)
+
+        let part = Part(name: "Pad",
+                        noteTable: quarterNotes([.c4]),
+                        instrumentTable: instrumentTable,
+                        extras: channelExtras(5))
+        let work = addingChannelRealization(standardBeatWork(parts: [part]), name: "Song")
+        let realization = try #require(work.realizations.last)
+
+        #expect(realization[work.partIDs[0]][instrumentID: pad]?.patch.kind == .custom(program: 89, bank: 2, name: nil))
+    }
+}

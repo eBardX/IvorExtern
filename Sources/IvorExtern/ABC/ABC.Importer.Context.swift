@@ -92,6 +92,7 @@ extension ABC.Importer {
         internal var dynamicEvents: [DynamicEvent] = []
         internal var hasExplicitUnitNoteLength = false
         internal var heldTies = HeldTies()
+        internal var instrumentDirectives: [(beatTime: BeatTime, directive: ABCDirective)] = []
         internal var keyAccidentals: [ABCPitch.Letter: ABCPitch.Accidental] = [:]
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastDynamic: Dynamic = .mp

@@ -13,8 +13,8 @@ internal import IvorTuning
 // `tempoEvents`/`panEvents`/direction-dynamics `Importer.Walker.WalkResult`
 // carries alongside it, and so is `markTable`, its fermatas on rests and
 // bar lines and its caesuras. `homeStaff` is the staff most of its notes
-// are on, and `instrumentCounts` counts the `<instrument>` its notes name,
-// by its id.
+// are on, and `instrumentEvents` holds each of its pitched notes' attack
+// and the `<instrument>` it names, by its id, if any.
 extension MusicXML {
 
     // MARK: Internal Nested Types
@@ -28,10 +28,10 @@ extension MusicXML {
                       noteTable: NoteTable<BeatTime, IvorTuning.Pitch>,
                       markTable: MarkTable<BeatTime> = MarkTable(),
                       homeStaff: UInt = 1,
-                      instrumentCounts: [String: Int] = [:]) {
+                      instrumentEvents: [(beatTime: BeatTime, id: String?)] = []) {
             self.homeStaff = homeStaff
             self.id = id
-            self.instrumentCounts = instrumentCounts
+            self.instrumentEvents = instrumentEvents
             self.markTable = markTable
             self.noteDynamicEvents = noteDynamicEvents
             self.noteTable = noteTable
@@ -43,7 +43,7 @@ extension MusicXML {
         // a part that never declares one.
         internal let homeStaff: UInt
         internal let id: String?
-        internal let instrumentCounts: [String: Int]
+        internal let instrumentEvents: [(beatTime: BeatTime, id: String?)]
         internal let markTable: MarkTable<BeatTime>
         internal let noteDynamicEvents: [(beatTime: BeatTime, dynamic: Dynamic)]
         internal let noteTable: NoteTable<BeatTime, IvorTuning.Pitch>

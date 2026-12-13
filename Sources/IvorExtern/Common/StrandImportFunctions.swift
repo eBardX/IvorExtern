@@ -87,7 +87,8 @@ internal func hasSameEntries<T>(_ lhs: InstrumentTable<T>,
 //
 // The part takes the first voice's name and its instrument table, pan, extras and
 // interpretation rules, each pedal's first table, and every voice's marks, coinciding marks
-// once. A strand made from one voice, in a part of several strands, takes that voice's name
+// once. A strand takes its first voice's balance. A strand made from one voice, in a part of
+// several strands, takes that voice's name
 // in `strandNames` (its part name, if none is given); others are unnamed. Dynamic maps are collapsed (see `collapsedDynamicMaps`), a voice with
 // no dynamics following the part's; a strand whose voice has an instrument table unlike the
 // part's keeps it as its own.
@@ -139,6 +140,7 @@ internal func joinedVoiceParts<T, P>(_ voices: [Part<T, P>],
         strands.append(Strand(name: indices.count == 1 && strandVoices.count > 1 ? voiceName : "",
                               noteTable: noteTable,
                               instrumentTable: hasSameEntries(instrumentTable, first.instrumentTable) ? nil : instrumentTable,
+                              balance: voices[indices[0]].strands.first?.balance ?? 0,
                               extras: elements.isEmpty ? nil : Extras(elements: elements)))
     }
 

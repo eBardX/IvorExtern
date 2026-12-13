@@ -109,6 +109,13 @@ that come out the same as the part’s are dropped; dynamics written on the firs
 staff only serve every staff. Pedals, pan, the instrument and the MIDI channel
 belong to the part.
 
+The channel is kept as the part’s `midiChannel` extra, which playback doesn’t
+read. So that it can be heard, ``ImportFileFormat/read(from:options:)`` gives a
+work whose file names any part’s channel a second realization, named after the
+file, that assigns each instrument such a part plays its channel, with the
+patch it plays as anyway. Choosing that realization changes the channels and
+nothing else.
+
 ### Instruments
 
 An importer gives each work the instrument definitions its file names, one per
@@ -128,6 +135,26 @@ with no instrument of its own, so the default plays it; the volume and unpitched
 note stay with the entry as extras (`midiVolume`, `midiUnpitched`). Export
 writes each entry’s definition back: its name, short name, program and bank, as
 the format allows.
+
+An entry after the first is an instrument change. MusicXML export declares it
+as a `<score-instrument>` of its own, which the notes after it name, and writes
+an `<instrument-change>` where it happens. On import, a note that names another
+instrument changes to it only if an `<instrument-change>` to it comes between
+that note and the one before; otherwise the strand keeps the instrument most of
+its notes name, as in a drum part whose notes each name their own, and that’s
+reported. ABC export writes a `%%MIDI program` where the change happens, and
+import, like abc2midi, changes instrument at each `%%MIDI program` or `%%MIDI
+voice` written after a voice’s music has started.
+
+A strand’s balance goes out as channel volume (Control Change 7), scaled on
+the same curve as velocity, in the score formats that have one. MusicXML gives
+the strand a `<score-instrument>` of its own whose `<midi-instrument>`
+`<volume>` is the part’s volume (or Control Change 7’s default of 100) scaled
+by the balance; ABC starts each of the strand’s voices with a `%%MIDI control
+7`. Both come back as balance, rounded to whole decibels, and so do the
+different volumes other apps give a part’s instruments. Volume can’t go past
+its maximum, so a positive balance on a loud part loses its top. Guido has no
+volume, so it drops balance.
 
 Each definition is matched to IvorInstrument’s catalog: by a MusicXML
 `<instrument-sound>`, if the file has one, and otherwise by name, with case,
@@ -313,6 +340,9 @@ knowledge its formats need:
 - ``IvorModel/Patch/generalMIDIName`` gives the General MIDI name of a patch’s sound.
 - ``IvorMIDI/MIDIPatch/init(instrument:)`` and ``IvorMIDI/MIDIPatch/init(patch:)`` give the bank and program
   that select an instrument or a patch.
+- ``IvorMIDI/MIDIDeviceTuning/init(converter:name:)`` gives the tuning table that tunes a
+  device’s keys as a keyboard converter does, such as one built from a work’s keyboard
+  layout, for sending to a device with a `MIDITuningCodec`.
 
 ## Error handling
 

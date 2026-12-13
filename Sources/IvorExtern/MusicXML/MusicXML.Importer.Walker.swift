@@ -112,6 +112,7 @@ extension MusicXML.Importer.Walker {
                                       directionDynamicEvents: context.directionDynamicEvents,
                                       harpMuffleEvents: context.harpMuffleEvents,
                                       harpPedalEvents: context.harpPedalEvents,
+                                      instrumentChangeEvents: context.instrumentChangeEvents,
                                       keyEvents: context.keyEvents,
                                       panEvents: context.panEvents,
                                       part: MusicXML.Part(part: scorePart,
@@ -262,6 +263,18 @@ extension MusicXML.Importer.Walker {
         }
     }
 
+    // A pitched note's attack, for recording the instrument it names: a
+    // chord note's is its chord's. A rest or unpitched note has none.
+    private static func _pitchedAttack(_ fullNote: MXLFullNote,
+                                       _ context: MusicXML.Importer.Context) -> BeatTime? {
+        guard case .pitch = fullNote.content
+        else { return nil }
+
+        let base = fullNote.isChord ? MusicXML.Duration.subtracting(context.cursor, context.lastDuration) ?? context.cursor : context.cursor
+
+        return convertToBeatTime(context.measureStart + base)
+    }
+
     private static func _recordDirectionDynamic(_ dynamic: Dynamic,
                                                 at beatTime: BeatTime,
                                                 mark: String? = nil,
@@ -376,7 +389,7 @@ extension MusicXML.Importer.Walker {
                            noteTable: context.noteTables[id] ?? NoteTable(),
                            markTable: context.markTables[id] ?? MarkTable(),
                            homeStaff: Self._homeStaff(context.voiceStaffCounts[id] ?? [:]),
-                           instrumentCounts: context.voiceInstrumentCounts[id] ?? [:])
+                           instrumentEvents: context.voiceInstrumentEvents[id] ?? [])
         }
     }
 
@@ -456,6 +469,10 @@ extension MusicXML.Importer.Walker {
             context.recordPedals(direction, at: beatTime)
             context.recordHarpPedals(direction, at: beatTime)
 
+            if let sound = direction.sound {
+                context.recordInstrumentChanges(sound, at: beatTime)
+            }
+
         case let .forward(forward):
             let duration = try rhythm.resolve(count: forward.duration.intValue,
                                               activeDivisions: context.activeDivisions,
@@ -483,6 +500,7 @@ extension MusicXML.Importer.Walker {
             }
 
             context.recordPedals(sound, at: beatTime)
+            context.recordInstrumentChanges(sound, at: beatTime)
         }
     }
 
@@ -537,7 +555,7 @@ extension MusicXML.Importer.Walker {
         let voiceID = note.voice?.voice
 
         if !isDropped {
-            context.recordPlacement(of: note, voiceID: voiceID)
+            context.recordPlacement(of: note, voiceID: voiceID, attack: Self._pitchedAttack(fullNote, context))
         }
 
         switch fullNote.content {

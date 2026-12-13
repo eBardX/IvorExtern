@@ -546,6 +546,27 @@ extension ABCImporterTests {
     }
 
     @Test
+    func read_midiControlSevenDirectives_giveEachVoiceItsBalance() throws {
+        let work = try readABC("""
+            X:1
+            T:Duet
+            L:1/4
+            V:1
+            V:2
+            K:C
+            V:1
+            %%MIDI control 7 50
+            c d e f|
+            V:2
+            %%MIDI control bass 7 50
+            C, D, E, F,|
+            """)
+        let parts = try #require(standardBeatParts(of: work))
+
+        #expect(parts.map { $0.strands.map(\.balance) } == [[-12], [0]])
+    }
+
+    @Test
     func read_midiProgramAndStandaloneChannelDirectives_programChannelTakesPriority() throws {
         let abc = """
             X:1
@@ -650,6 +671,73 @@ extension ABCImporterTests {
     }
 
     @Test
+    func read_midiProgramDirectivesLaterInBody_changeTheInstrumentThere() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            K:C
+            %%MIDI program 40
+            C D|
+            %%MIDI program 73
+            E F|
+            %%MIDI program 73
+            G A|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let notes = part.mergedNoteTable.map(\.attack)
+        let entries = part.instrumentTable.map { ($0.time, instrument($0.instrumentID, in: work).profile.defaultProgram?.program) }
+
+        #expect(entries.map(\.0) == [notes[0], notes[2]])
+        #expect(entries.map(\.1) == [41, 74])
+    }
+
+    @Test
+    func read_midiProgramDirectivesLaterInBody_keepTheTransposition() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            V:1 transpose=-2 name="Clarinet in Bb"
+            %%MIDI programbase 1
+            K:C
+            V:1
+            %%MIDI program 72
+            C D|
+            %%MIDI program 66
+            E F|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let instruments = part.instrumentTable.map { instrument($0.instrumentID, in: work) }
+
+        #expect(instruments.map(\.profile.defaultProgram?.program) == [72, 66])
+        #expect(try instruments.map(\.profile.transposition) == Array(repeating: Instrument.Transposition(stringValue: "-M2"), count: 2))
+    }
+
+    @Test
+    func read_midiProgramDirectivesLaterInBody_leaveOtherVoicesAlone() throws {
+        let work = try readABC("""
+            X:1
+            T:Duet
+            L:1/4
+            V:1
+            V:2
+            K:C
+            V:1
+            %%MIDI program 73
+            c d|
+            %%MIDI program 40
+            e f|
+            V:2
+            %%MIDI program 70
+            C, D, E, F,|
+            """)
+        let parts = try #require(standardBeatParts(of: work))
+
+        #expect(parts.map { $0.instrumentTable.map { instrument($0.instrumentID, in: work).name } } == [["Flute", "Violin"], ["Bassoon"]])
+    }
+
+    @Test
     func read_midiProgramDirectiveWithChannel_putsChannelExtraOnPart() throws {
         let abc = """
             X:1
@@ -699,6 +787,27 @@ extension ABCImporterTests {
         }
 
         #expect(banks == [1, nil])
+    }
+
+    @Test
+    func read_midiVoiceDirectiveLaterInBody_winsOverProgramAtTheSameMoment() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            %%MIDI programbase 1
+            K:C
+            %%MIDI program 41
+            C D|
+            %%MIDI program 74
+            %%MIDI voice instrument=53 bank=2
+            E F|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let programs = part.instrumentTable.map { instrument($0.instrumentID, in: work).profile.defaultProgram }
+
+        #expect(programs.map(\.?.program) == [41, 53])
+        #expect(programs.map(\.?.bank) == [nil, 1])
     }
 
     @Test

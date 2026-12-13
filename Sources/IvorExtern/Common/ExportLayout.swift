@@ -94,7 +94,8 @@ extension ExportLayout {
     // For the formats that write each voice on its own (ABC, Guido): `part` as one part of one
     // strand per voice of this layout, in order. Each voice part follows its strand's
     // instrument table; the part's dynamics go to the first voice of the first strand that
-    // follows them, and a strand's own to its first voice; the part's pan, pedals and extras go
+    // follows them, and a strand's own to its first voice; every voice keeps its strand's
+    // balance; the part's pan, pedals and extras go
     // to the first voice only; its harp pedals and muffles to the last, on the last staff, as
     // MusicXML writes them below it; and every voice keeps the part's marks. The first voice takes
     // the part's name, and a strand's first voice after it the strand's.
@@ -108,7 +109,7 @@ extension ExportLayout {
             let name = index == 0 ? part.name : (voice.isFirstOfStrand ? strand.name : "")
 
             return Part(name: name,
-                        noteTable: voice.noteTable,
+                        strands: [Strand(noteTable: voice.noteTable, balance: strand.balance)],
                         dynamicMap: ownMap ?? (index == partDynamicsVoice ? part.dynamicMap : DynamicMap()),
                         instrumentTable: part.instrumentTable(for: strand),
                         panMap: index == 0 ? part.panMap : PanMap(),

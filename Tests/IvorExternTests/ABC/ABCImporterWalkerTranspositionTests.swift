@@ -25,7 +25,7 @@ extension ABCImporterWalkerTranspositionTests {
         var context = ABC.Importer.Context()
         let octave = try #require(ABCPitch.Octave(uintValue: 4))
 
-        context.activeClef = try #require(ABCClef(transpose: -2, octave: 1))
+        context.activeClef = ABCClef(transpose: -2, octave: 1)
 
         let sounding = try ABC.Importer.Walker().soundingPitch(ABCPitch(letter: .d, accidental: .natural, octave: octave),
                                                                context)
@@ -40,7 +40,7 @@ extension ABCImporterWalkerTranspositionTests {
         var context = ABC.Importer.Context()
         let octave = try #require(ABCPitch.Octave(uintValue: 4))
 
-        context.activeClef = try #require(ABCClef(transpose: -2))
+        context.activeClef = ABCClef(transpose: -2)
 
         let sounding = try ABC.Importer.Walker().soundingPitch(ABCPitch(letter: .e, accidental: .natural, octave: octave),
                                                                context)
