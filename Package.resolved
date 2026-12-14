@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorModel.git",
       "state" : {
-        "revision" : "de5ea93326d10ad78ef69add9a7dbdee9e37979e",
-        "version" : "0.78.0"
+        "revision" : "6b62d770480a317646aa7b0147ace78913d81299",
+        "version" : "0.79.0"
       }
     },
     {
