@@ -3,6 +3,7 @@
 @testable import IvorExtern
 import IvorModel
 import IvorMXL
+import IvorTiming
 import Testing
 import XestiTools
 
