@@ -171,7 +171,9 @@ extension MusicXML.Importer {
         let staffCount = max(part.staffCount, 1)
         let layouts = _strandLayouts(part, strandsFromVoices: strandsFromVoices)
         let writesStaff = staffCount > 1 || layouts.count > 1
-        let partEvents = result.directionDynamicEvents.filter { staffCount == 1 || $0.staff == nil }
+        let partEvents = result.directionDynamicEvents.compactMap { event in
+            staffCount == 1 || event.staff == nil ? DynamicEvent(beatTime: event.beatTime, kind: event.kind) : nil
+        }
         let firstInstrumentID = scorePart.instrument.first?.id
         var strands: [Strand<BeatTime, Pitch>] = []
         var strandMaps: [DynamicMap<BeatTime>?] = []
@@ -184,7 +186,7 @@ extension MusicXML.Importer {
             let strandMap: DynamicMap<BeatTime>? = if !noteDynamicEvents.isEmpty {
                 _makeDynamicMap(noteDynamicEvents)
             } else if !staffEvents.isEmpty {
-                _makeDirectionDynamicMap(partEvents + staffEvents)
+                DynamicMapBuilder.dynamicMap(of: partEvents + staffEvents)
             } else {
                 nil
             }
@@ -229,7 +231,7 @@ extension MusicXML.Importer {
                                                 instruments: instruments,
                                                 warnings: &warnings)
 
-        let (partMap, collapsedMaps) = collapsedDynamicMaps(partMap: _makeDirectionDynamicMap(partEvents),
+        let (partMap, collapsedMaps) = collapsedDynamicMaps(partMap: DynamicMapBuilder.dynamicMap(of: partEvents),
                                                             strandMaps: strandMaps)
 
         for index in strands.indices {
@@ -317,49 +319,13 @@ extension MusicXML.Importer {
         return (beatTime: .zero, pan: pan)
     }
 
-    // Unlike `_makeDynamicMap` below, this isn't a uniform reassert-then-
-    // insert step builder: a `.step` event (a `<sound>`'s `dynamics` or a
-    // notated `<dynamics>` mark) still gets that treatment, since it is an
-    // instant change, but a `.rampBoundary` event (one endpoint of a
-    // `<wedge>`) is inserted plainly and left for `DynamicMap`'s own linear
-    // interpolation to glide across — reasserting it first would turn the
-    // glide back into a step. Mirrors Guido's and ABC's own dynamics-map
-    // builders.
-    private static func _makeDirectionDynamicMap(_ events: [MusicXML.Importer.Context.DynamicEvent]) -> DynamicMap<BeatTime> {
-        var dynamicMap = DynamicMap<BeatTime>()
-        var previousDynamic: Dynamic = .mp
-
-        for event in events.sorted(by: { $0.beatTime < $1.beatTime }) {
-            switch event.kind {
-            case .rampBoundary:
-                dynamicMap.insert(time: event.beatTime, dynamic: event.dynamic)
-
-            case .step:
-                if event.mark == nil, event.beatTime != .zero {
-                    dynamicMap.insert(time: event.beatTime, dynamic: previousDynamic)
-                }
-
-                let extras = event.mark.map { Extras(elements: [Extra(name: Extra.dynamicMark.name, values: [.string($0)])]) }
-
-                dynamicMap.insert(time: event.beatTime,
-                                  dynamic: event.dynamic,
-                                  extras: extras)
-            }
-
-            previousDynamic = event.dynamic
-        }
-
-        return dynamicMap
-    }
-
     // The same prev/curr double-insert step `_makeTempoMap` uses below, for
     // the same reason: a `DynamicMap` lookup finds the dynamic active *at or
     // before* a time, so the dynamic in effect immediately before a change
     // has to be reasserted at the change's own beat position before the new
     // dynamic is inserted there too. Every event this builds from — a
-    // note's own velocity — is a discrete point, not a ramp, so unlike
-    // `_makeDirectionDynamicMap` above this one never needs a second,
-    // plain-insert code path.
+    // note's own velocity — is a discrete point, so unlike the marks and
+    // hairpins `DynamicMapBuilder` takes, none of them is a ramp.
     private static func _makeDynamicMap(_ events: [(beatTime: BeatTime, dynamic: Dynamic)]) -> DynamicMap<BeatTime> {
         var dynamicMap = DynamicMap<BeatTime>()
         var previousDynamic: Dynamic = .mp

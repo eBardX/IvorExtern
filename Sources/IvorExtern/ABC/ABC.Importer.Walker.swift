@@ -61,14 +61,6 @@ extension ABC.Importer {
             fileprivate var items: [ABC.Importer.Item] = []
         }
 
-        // Which way a hairpin decoration ramps. Not exposed beyond this file —
-        // ABC has no typed AST payload for a hairpin the way Guido's
-        // `GMNDynamicRamp` does, so this exists solely to drive `_shifted(_:direction:)`.
-        private enum DynamicRampDirection {
-            case crescendo
-            case diminuendo
-        }
-
         // MARK: Private Instance Properties
 
         private let macroTable = MacroTable()
@@ -172,42 +164,21 @@ extension ABC.Importer.Walker {
     // just not one of `Dynamic`'s ten named levels.
     private static let dynamicMarkWords: Set<String> = ["sf", "sfz", "sfzp", "sffz", "fz", "rf", "rfz", "ffz"]
 
-    // The ten standard dynamic levels `convertToDynamic(_:)` recognizes, in
-    // rising order, so a hairpin's one-step shift can locate its starting
-    // level and move to its neighbor.
-    private static let dynamicScale: [Dynamic] = [.pppp, .ppp, .pp, .p, .mp, .mf, .f, .ff, .fff, .ffff]
-
     // MARK: Private Type Methods
 
-    // A hairpin's own two endpoints, since it carries only a direction and
-    // no target level, are the level in effect when it opens and one step
-    // further along `dynamicScale` in that direction — the same "just get
-    // louder/softer from here" reading a performer gives a bare hairpin
-    // with no `f`/`p` written at its point. An explicit dynamics decoration
-    // written between the pair still lands its own, separate event at its
-    // own beat, and `DynamicMap`'s linear interpolation threads straight
-    // through it. `pending` is `nil` when a close arrives with no matching
-    // open, and the endpoints collapse to nothing when a hairpin opens and
-    // closes at the same beat — both are silently skipped, since there is no
-    // span left to glide across.
-    private static func _closeDynamicRamp(_ pending: (beatTime: BeatTime, dynamic: Dynamic)?,
-                                          direction: DynamicRampDirection,
-                                          endBeatTime: BeatTime,
-                                          _ context: inout ABC.Importer.Context) {
-        guard let pending,
-              endBeatTime != pending.beatTime
+    // A hairpin is recorded when it closes, with both its times known. `start` is `nil` when a
+    // close arrives with no matching open; that, and a hairpin that closes at the beat it
+    // opened, are silently skipped, since there is nothing to ramp across.
+    private static func _closeHairpin(from start: BeatTime?,
+                                      direction: DynamicEvent.Direction,
+                                      _ context: inout ABC.Importer.Context) {
+        guard let start,
+              context.currentBeatTime > start
         else { return }
 
-        let endDynamic = _shifted(pending.dynamic, direction: direction)
-
-        context.dynamicEvents.append(ABC.Importer.Context.DynamicEvent(beatTime: pending.beatTime,
-                                                                       dynamic: pending.dynamic,
-                                                                       kind: .rampBoundary))
-        context.dynamicEvents.append(ABC.Importer.Context.DynamicEvent(beatTime: endBeatTime,
-                                                                       dynamic: endDynamic,
-                                                                       kind: .rampBoundary))
-
-        context.lastDynamic = endDynamic
+        context.dynamicEvents.append(DynamicEvent(beatTime: start,
+                                                  kind: .hairpin(direction: direction,
+                                                                 end: context.currentBeatTime)))
     }
 
     private static func _merged(_ existing: ABC.Voice?,
@@ -309,20 +280,6 @@ extension ABC.Importer.Walker {
         }
 
         return accumulators
-    }
-
-    // One step along `dynamicScale` in the given direction, clamped at
-    // either end — a hairpin beyond `!ffff!` stays `!ffff!`, one beyond
-    // `!pppp!` stays `!pppp!`, rather than producing no shift at all.
-    private static func _shifted(_ dynamic: Dynamic,
-                                 direction: DynamicRampDirection) -> Dynamic {
-        guard let index = dynamicScale.firstIndex(of: dynamic)
-        else { return dynamic }
-
-        let shift = direction == .crescendo ? 1 : -1
-        let clampedIndex = min(max(index + shift, 0), dynamicScale.count - 1)
-
-        return dynamicScale[clampedIndex]
     }
 
     // MARK: Private Instance Methods
@@ -477,7 +434,7 @@ extension ABC.Importer.Walker {
     }
 
     // A dynamics decoration (`!mf!`, `!ff!`, …) is an instant change, so it
-    // gets `.step`. `!<(!`/`!<)!` (crescendo) and `!>(!`/`!>)!` (diminuendo)
+    // gets `.mark`. `!<(!`/`!<)!` (crescendo) and `!>(!`/`!>)!` (diminuendo)
     // hairpins pair by direction alone — ABC decorations carry no
     // identifier the way Guido's `\crescBegin:1`/`\crescEnd:1` do — so at
     // most one hairpin of each direction can be open at a time; opening a
@@ -510,11 +467,8 @@ extension ABC.Importer.Walker {
         }
 
         if let dynamic = convertToDynamic(decoration.name) {
-            context.dynamicEvents.append(ABC.Importer.Context.DynamicEvent(beatTime: context.currentBeatTime,
-                                                                           dynamic: dynamic,
-                                                                           kind: .step))
-
-            context.lastDynamic = dynamic
+            context.dynamicEvents.append(DynamicEvent(beatTime: context.currentBeatTime,
+                                                      kind: .mark(dynamic)))
 
             return
         }
@@ -528,27 +482,25 @@ extension ABC.Importer.Walker {
         switch decoration.name.stringValue.lowercased() {
         case "<(",
              "crescendo(":
-            context.pendingCrescendo = (beatTime: context.currentBeatTime, dynamic: context.lastDynamic)
+            context.pendingCrescendo = context.currentBeatTime
 
         case "<)",
              "crescendo)":
-            Self._closeDynamicRamp(context.pendingCrescendo,
-                                   direction: .crescendo,
-                                   endBeatTime: context.currentBeatTime,
-                                   &context)
+            Self._closeHairpin(from: context.pendingCrescendo,
+                               direction: .crescendo,
+                               &context)
 
             context.pendingCrescendo = nil
 
         case ">(",
              "diminuendo(":
-            context.pendingDiminuendo = (beatTime: context.currentBeatTime, dynamic: context.lastDynamic)
+            context.pendingDiminuendo = context.currentBeatTime
 
         case ">)",
              "diminuendo)":
-            Self._closeDynamicRamp(context.pendingDiminuendo,
-                                   direction: .diminuendo,
-                                   endBeatTime: context.currentBeatTime,
-                                   &context)
+            Self._closeHairpin(from: context.pendingDiminuendo,
+                               direction: .diminuendo,
+                               &context)
 
             context.pendingDiminuendo = nil
 
@@ -564,10 +516,8 @@ extension ABC.Importer.Walker {
 
         default:
             if Self.dynamicMarkWords.contains(decoration.name.stringValue.lowercased()) {
-                context.dynamicEvents.append(ABC.Importer.Context.DynamicEvent(beatTime: context.currentBeatTime,
-                                                                               dynamic: context.lastDynamic,
-                                                                               kind: .step,
-                                                                               mark: decoration.name.stringValue))
+                context.dynamicEvents.append(DynamicEvent(beatTime: context.currentBeatTime,
+                                                          kind: .text(decoration.name.stringValue)))
             } else {
                 context.pendingNoteExtras.append(Extra(name: Extra.articulation.name,
                                                        values: [.string(decoration.name.stringValue)]))

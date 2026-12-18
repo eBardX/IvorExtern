@@ -175,16 +175,11 @@ extension GuidoImporterWalkerTests {
 
         let context = try walker.walk(voice)
 
-        #expect(context.dynamicEvents.count == 2)
-        #expect(context.dynamicEvents.allSatisfy { $0.kind == .rampBoundary })
-        #expect(context.dynamicEvents.first?.beatTime == .zero)
-        #expect(context.dynamicEvents.first?.dynamic == .mp)
-        #expect(context.dynamicEvents.last?.beatTime == beat(1, 4))
-        #expect(context.dynamicEvents.last?.dynamic == .mf)
+        #expect(context.dynamicEvents == [DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 4)))])
     }
 
     @Test
-    func walk_crescendoWhole_rampsFromStartingLevel() throws {
+    func walk_crescendoWhole_recordsItsSpan() throws {
         let octave = try #require(GMNPitch.Octave(intValue: 1))
         let note = GMNNote(pitch: GMNPitch(name: .c, accidental: .omitted, octave: octave),
                            duration: GMNDuration(numerator: 1, denominator: 4))
@@ -195,15 +190,8 @@ extension GuidoImporterWalkerTests {
 
         let context = try walker.walk(voice)
 
-        #expect(context.dynamicEvents.count == 3)
-        #expect(context.dynamicEvents[0].dynamic == .p)
-        #expect(context.dynamicEvents[0].kind == .step)
-        #expect(context.dynamicEvents[1].beatTime == .zero)
-        #expect(context.dynamicEvents[1].dynamic == .p)
-        #expect(context.dynamicEvents[1].kind == .rampBoundary)
-        #expect(context.dynamicEvents[2].beatTime == beat(1, 4))
-        #expect(context.dynamicEvents[2].dynamic == .mp)
-        #expect(context.dynamicEvents[2].kind == .rampBoundary)
+        #expect(context.dynamicEvents == [DynamicEvent(beatTime: .zero, kind: .mark(.p)),
+                                          DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 4)))])
     }
 
     @Test
@@ -305,8 +293,7 @@ extension GuidoImporterWalkerTests {
 
         #expect(context.dynamicEvents.count == 1)
         #expect(context.dynamicEvents.first?.beatTime == .zero)
-        #expect(context.dynamicEvents.first?.dynamic == .ff)
-        #expect(context.dynamicEvents.first?.kind == .step)
+        #expect(context.dynamicEvents.first?.kind == .mark(.ff))
     }
 
     @Test
@@ -319,9 +306,7 @@ extension GuidoImporterWalkerTests {
 
         #expect(context.dynamicEvents.count == 1)
         #expect(context.dynamicEvents.first?.beatTime == .zero)
-        #expect(context.dynamicEvents.first?.dynamic == .mp)
-        #expect(context.dynamicEvents.first?.kind == .step)
-        #expect(context.dynamicEvents.first?.mark == "cresc.")
+        #expect(context.dynamicEvents.first?.kind == .text("cresc."))
     }
 
     @Test

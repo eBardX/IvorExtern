@@ -259,8 +259,7 @@ extension MusicXMLImporterWalkerTests {
 
         #expect(results.first?.directionDynamicEvents.count == 1)
         #expect(results.first?.directionDynamicEvents.first?.beatTime == .zero)
-        #expect(results.first?.directionDynamicEvents.first?.dynamic == .f)
-        #expect(results.first?.directionDynamicEvents.first?.kind == .step)
+        #expect(results.first?.directionDynamicEvents.first?.kind == .mark(.f))
     }
 
     @Test
@@ -290,9 +289,7 @@ extension MusicXMLImporterWalkerTests {
 
         #expect(results.first?.directionDynamicEvents.count == 1)
         #expect(results.first?.directionDynamicEvents.first?.beatTime == .zero)
-        #expect(results.first?.directionDynamicEvents.first?.dynamic == .mp)
-        #expect(results.first?.directionDynamicEvents.first?.kind == .step)
-        #expect(results.first?.directionDynamicEvents.first?.mark == "sf")
+        #expect(results.first?.directionDynamicEvents.first?.kind == .text("sf"))
     }
 
     @Test
@@ -324,7 +321,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
 
         #expect(results.first?.directionDynamicEvents.count == 1)
-        #expect(results.first?.directionDynamicEvents.first?.dynamic == Dynamic(numberValue: Number(numerator: 81, denominator: 127)))
+        #expect(results.first?.directionDynamicEvents.first?.kind == Dynamic(numberValue: Number(numerator: 81, denominator: 127)).map { .mark($0) })
     }
 
     @Test
@@ -788,7 +785,7 @@ extension MusicXMLImporterWalkerTests {
 
         #expect(events.count == 1)
         #expect(events.first?.beatTime == beat(1, 4))
-        #expect(events.first?.kind == .step)
+        #expect(events.first?.kind == Dynamic(numberValue: Number(numerator: 72, denominator: 127)).map { .mark($0) })
     }
 
     @Test
@@ -1169,11 +1166,11 @@ extension MusicXMLImporterWalkerTests {
             """)
         let events = try #require(results.first?.directionDynamicEvents)
 
-        #expect(events.map(\.beatTime) == [.zero, beat(1, 2)])
+        #expect(events == [DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 2)))])
     }
 
     @Test
-    func walk_wedgeCrescendo_recordsRampBoundaryEvents() throws {
+    func walk_wedgeCrescendo_recordsItsDirectionAndSpan() throws {
         let musicXML = """
             <?xml version="1.0" encoding="UTF-8"?>
             <score-partwise version="4.0">
@@ -1199,12 +1196,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
         let events = results.first?.directionDynamicEvents ?? []
 
-        #expect(events.count == 2)
-        #expect(events.allSatisfy { $0.kind == .rampBoundary })
-        #expect(events.first?.beatTime == .zero)
-        #expect(events.first?.dynamic == .mp)
-        #expect(events.last?.beatTime == beat(1, 4))
-        #expect(events.last?.dynamic == .mf)
+        #expect(events == [DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 4)))])
     }
 }
 

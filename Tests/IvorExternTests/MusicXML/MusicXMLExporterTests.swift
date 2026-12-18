@@ -71,6 +71,20 @@ extension MusicXMLExporterTests {
     }
 
     @Test
+    func convert_chainedRamps_stopOneWedgeBeforeTheNext() throws {
+        var table = NoteTable<BeatTime, Pitch>()
+
+        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: "D4")
+
+        let part = Part(name: "", noteTable: table, dynamicMap: makeDynamicMap([(0, .p), (1, .f), (2, .p)]))
+        let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [part]))
+
+        #expect(wedges(in: score).map(\.kind) == [.crescendo, .stop, .diminuendo, .stop])
+        #expect(dynamicsItems(in: score) == [.p, .f, .p])
+    }
+
+    @Test
     func convert_distinctTimeDynamicPair_emitsWedge() throws {
         var table = NoteTable<BeatTime, Pitch>()
 

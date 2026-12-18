@@ -123,7 +123,7 @@ extension WorkPerformanceExpressionTests {
     }
 
     @Test
-    func velocity_exactValues_isUnchanged() throws {
+    func velocity_exactValues_isNil() throws {
         var part = try #require(makeKeyboardWallParts([[(0, 6, 60)]]).first)
 
         part.dynamicMap.insert(time: .zero,
@@ -131,7 +131,7 @@ extension WorkPerformanceExpressionTests {
                                extras: Extras(elements: [Extra(name: Extra.expressionValue.name, values: [.int(1_000)])]))
         part.dynamicMap.insert(time: makeWallTime(6), dynamic: .f)
 
-        #expect(WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).velocity(51, at: .zero) == 51)
+        #expect(WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).velocity(51, at: .zero) == nil)
     }
 
     @Test
@@ -155,9 +155,9 @@ extension WorkPerformanceExpressionTests {
     }
 
     @Test
-    func velocity_noSpans_isUnchanged() throws {
+    func velocity_noSpans_isNil() throws {
         let part = try #require(makeKeyboardWallParts([[(0, 1, 60)]]).first)
 
-        #expect(WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).velocity(51, at: .zero) == 51)
+        #expect(WorkPerformance.Expression(dynamicMap: part.dynamicMap, noteTable: part.mergedNoteTable).velocity(51, at: .zero) == nil)
     }
 }

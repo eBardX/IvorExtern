@@ -103,6 +103,29 @@ extension ABC.Importer.Walker {
     internal static func stageOrnament(_ name: ABCDecoration.Name,
                                        _ context: inout ABC.Importer.Context) -> Bool {
         switch name.stringValue.lowercased() {
+        case "/",
+             "//",
+             "///":
+            context.stagedOrnaments.tremoloMarks = UInt(name.stringValue.count)
+
+        case "arpeggio":
+            context.stagedOrnaments.arpeggio = ArpeggioGroup(uintValue: context.nextArpeggioGroup)
+            context.nextArpeggioGroup += 1
+
+        case "fermata",
+             "invertedfermata":
+            context.stagedOrnaments.fermata = true
+
+        case "lowermordent",
+             "mordent":
+            context.stagedOrnaments.ornament = .mordent
+            context.stagedOrnaments.ornamentSide = .below
+
+        case "pralltriller",
+             "uppermordent":
+            context.stagedOrnaments.ornament = .mordent
+            context.stagedOrnaments.ornamentSide = .above
+
         case "trill",
              "trill(":
             context.stagedOrnaments.ornament = .trill
@@ -110,29 +133,6 @@ extension ABC.Importer.Walker {
 
         case "trill)":
             break
-
-        case "pralltriller",
-             "uppermordent":
-            context.stagedOrnaments.ornament = .mordent
-            context.stagedOrnaments.ornamentSide = .above
-
-        case "lowermordent",
-             "mordent":
-            context.stagedOrnaments.ornament = .mordent
-            context.stagedOrnaments.ornamentSide = .below
-
-        case "arpeggio":
-            context.stagedOrnaments.arpeggio = ArpeggioGroup(uintValue: context.nextArpeggioGroup)
-            context.nextArpeggioGroup += 1
-
-        case "/",
-             "//",
-             "///":
-            context.stagedOrnaments.tremoloMarks = UInt(name.stringValue.count)
-
-        case "fermata",
-             "invertedfermata":
-            context.stagedOrnaments.fermata = true
 
         default:
             return false

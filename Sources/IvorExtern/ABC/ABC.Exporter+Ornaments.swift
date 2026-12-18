@@ -155,9 +155,6 @@ extension ABC.Exporter {
             }
 
             switch (ornament.sign, ornament.partner) {
-            case (.trill, _):
-                symbols.append(abcDecoration("trill"))
-
             case (.mordent, .step(.below, _)):
                 symbols.append(abcDecoration("lowermordent"))
 
@@ -174,6 +171,9 @@ extension ABC.Exporter {
 
             case (.tremolo, _):
                 break
+
+            case (.trill, _):
+                symbols.append(abcDecoration("trill"))
 
             case (nil, _):
                 report(.droppedOrnament)

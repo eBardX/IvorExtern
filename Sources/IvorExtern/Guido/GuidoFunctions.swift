@@ -74,9 +74,6 @@ internal func convertToExportClef(guidoClef type: String) -> String? {
          "f4":
         "bass"
 
-    case "perc":
-        "percussion"
-
     case "c4",
          "tenor":
         "tenor"
@@ -91,6 +88,9 @@ internal func convertToExportClef(guidoClef type: String) -> String? {
          "g2-8",
          "treble-8":
         "treble8vb"
+
+    case "perc":
+        "percussion"
 
     default:
         nil
@@ -417,11 +417,11 @@ internal func convertToPitchClass(transp: String) -> PitchClass? {
     else { return nil }
 
     let accidental: Pitch.Accidental = switch text.dropFirst().first {
-    case "&":
-        .flat
-
     case "#":
         .sharp
+
+    case "&":
+        .flat
 
     default:
         .natural

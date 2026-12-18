@@ -99,21 +99,21 @@ extension ABC.ScoreLayout {
                     items.append(.staff(staff))
                 }
 
-            case "{":
-                items.append(.brace(_items(&tokens, closer: "}")))
-
-            case "[":
-                items.append(.bracket(_items(&tokens, closer: "]")))
-
-            case "*":
-                isFloating = true
-                continue
-
             case ")",
                  "]",
                  "}",
                  "|":
                 break
+
+            case "*":
+                isFloating = true
+                continue
+
+            case "[":
+                items.append(.bracket(_items(&tokens, closer: "]")))
+
+            case "{":
+                items.append(.brace(_items(&tokens, closer: "}")))
 
             default:
                 items.append(.voice(token, isFloating: isFloating))

@@ -83,7 +83,7 @@ extension ABC.Importer {
 
             voices.append(Part(name: determinePartName(result.identity),
                                strands: [Strand(noteTable: result.context.noteTable, balance: balance)],
-                               dynamicMap: _makeDynamicMap(result.context.dynamicEvents),
+                               dynamicMap: DynamicMapBuilder.dynamicMap(of: result.context.dynamicEvents),
                                instrumentTable: instrumentTable,
                                pedals: [.sustain: result.context.sustainTable],
                                markTable: result.context.markTable,
@@ -286,44 +286,6 @@ extension ABC.Importer {
 
     private static func _isMIDIDirective(_ directive: ABCDirective) -> Bool {
         directive.name.stringValue.lowercased() == "midi"
-    }
-
-    // Unlike `_makeTempoMap`, this isn't a uniform reassert-then-insert step
-    // builder: a `.step` event (a dynamics decoration) still gets that
-    // treatment, since it is an instant change, but a `.rampBoundary` event
-    // (one endpoint of a crescendo/diminuendo hairpin) is inserted plainly
-    // and left for `DynamicMap`'s own linear interpolation to glide across —
-    // reasserting it first would turn the glide back into a step. Dynamics
-    // are per-voice, unlike tempo, so this runs once per voice rather than
-    // once for the whole tune.
-    private static func _makeDynamicMap(_ events: [ABC.Importer.Context.DynamicEvent]) -> DynamicMap<BeatTime> {
-        var dynamicMap = DynamicMap<BeatTime>()
-        var prevDynamic: Dynamic = .mp
-
-        for event in events.sorted(by: { $0.beatTime < $1.beatTime }) {
-            switch event.kind {
-            case .rampBoundary:
-                dynamicMap.insert(time: event.beatTime,
-                                  dynamic: event.dynamic)
-
-            case .step:
-                if event.mark == nil, event.beatTime != .zero {
-                    dynamicMap.insert(time: event.beatTime,
-                                      dynamic: prevDynamic)
-                }
-
-                dynamicMap.insert(time: event.beatTime,
-                                  dynamic: event.dynamic,
-                                  extras: event.mark.map {
-                                      Extras(elements: [Extra(name: Extra.dynamicMark.name,
-                                                              values: [.string($0)])])
-                                  })
-            }
-
-            prevDynamic = event.dynamic
-        }
-
-        return dynamicMap
     }
 
     // The descriptive fields of the file header apply to every tune in the

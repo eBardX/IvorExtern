@@ -636,8 +636,8 @@ extension Guido.Exporter {
     // body-scoping, not flat markers. A hairpin alone carries no target
     // level (`GMNDynamicRamp` has only a direction), so an explicit
     // `\intensity` mark is nested at each end, inside the ramp's own span,
-    // where `DynamicMap`'s linear interpolation on reimport threads straight
-    // through it.
+    // where reimport takes them as the levels it starts from and ends at. The
+    // level where one ramp ends and the next starts is written once.
     private static func _wrapDynamicRamps(chunks: [(start: BeatTime, symbols: [GMNSymbol])],
                                           annotations: [DynamicAnnotation]) -> [GMNSymbol] {
         var rampsByStart: [BeatTime: Ramp] = [:]
@@ -653,6 +653,7 @@ extension Guido.Exporter {
 
         var symbols: [GMNSymbol] = []
         var index = 0
+        var lastRamp: Ramp?
 
         while index < chunks.count {
             let chunk = chunks[index]
@@ -666,7 +667,8 @@ extension Guido.Exporter {
 
             var body: [GMNSymbol] = []
 
-            if let startMark = convertToGuidoIntensity(ramp.startDynamic) {
+            if lastRamp?.end != chunk.start || lastRamp?.endDynamic != ramp.startDynamic,
+               let startMark = convertToGuidoIntensity(ramp.startDynamic) {
                 body.append(.tag(.intensity(startMark)))
             }
 
@@ -682,6 +684,7 @@ extension Guido.Exporter {
             let dynamicRamp = GMNDynamicRamp(direction: ramp.direction, body: body).require()
 
             symbols.append(.tag(.dynamicRamp(dynamicRamp)))
+            lastRamp = ramp
         }
 
         return symbols

@@ -382,10 +382,6 @@ extension MusicXML.Exporter.OrnamentWriter {
         var accidentalMarks: [MXLAccidentalMark] = []
 
         switch (ornament.sign, ornament.partner) {
-        case (nil, _):
-            _report(.droppedOrnament)
-            return []
-
         case let (.tremolo(kind)?, .repeat):
             if !(ornament.execution?.isEmpty ?? true) {
                 _report(.droppedExecution)
@@ -427,6 +423,10 @@ extension MusicXML.Exporter.OrnamentWriter {
             default:
                 content = .trillMark(MXLEmptyTrillSound(trillSound: trillSound))
             }
+
+        case (nil, _):
+            _report(.droppedOrnament)
+            return []
 
         default:
             return []

@@ -25,7 +25,7 @@ extension MusicXML.Importer.Walker {
         // MARK: Internal Instance Properties
 
         internal let barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)]
-        internal let directionDynamicEvents: [MusicXML.Importer.Context.DynamicEvent]
+        internal let directionDynamicEvents: [DynamicEvent]
         internal let harpMuffleEvents: [(beatTime: BeatTime, muffle: HarpMuffle)]
         internal let harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)]
         internal let instrumentChangeEvents: [(beatTime: BeatTime, id: String)]

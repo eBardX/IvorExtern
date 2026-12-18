@@ -11,10 +11,10 @@ public struct ExternWarning {
 
     // MARK: Public Instance Properties
 
-    /// How many times this happened.
+    /// The number of times this happened.
     public let count: Int
 
-    /// What was dropped or approximated.
+    /// The kind of loss or approximation.
     public let kind: Kind
 
     /// The index of the work it happened in, among the works read or written, or `nil` if it

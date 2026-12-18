@@ -25,8 +25,8 @@ public struct ExportOptions {
 
     // MARK: Public Instance Properties
 
-    /// How a format that writes sound — a Standard MIDI File or a JohnnySonic score — renders
-    /// fermata holds and caesura pauses (see ``IvorModel/Work/rendered(options:)``).
+    /// The way a format that writes sound — a Standard MIDI File or a JohnnySonic score —
+    /// renders fermata holds and caesura pauses (see ``IvorModel/Work/rendered(options:)``).
     ///
     /// The default, ``IvorModel/RenderingOptions/FermataMode/tempoChanges``, slows the tempo
     /// over each held span, which keeps the bar grid.

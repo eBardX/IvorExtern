@@ -8,8 +8,8 @@ public struct ImportResult {
 
     // MARK: Public Instance Properties
 
-    /// What was dropped or approximated while reading, one warning per kind of loss in each
-    /// work.
+    /// The warnings for what was dropped or approximated while reading, one per kind of loss in
+    /// each work.
     public let warnings: [ExternWarning]
 
     /// The works read.

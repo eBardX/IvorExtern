@@ -121,16 +121,17 @@ extension WorkPerformance.Expression {
     }
 
     // The velocity for an attack at `time` that sounds as `velocity` would
-    // with the channel at unity.
-    internal func velocity(_ velocity: MIDIData1Value,
-                           at time: WallTime) -> MIDIData1Value {
-        guard !spans.isEmpty
-        else { return velocity }
-
-        let value = Double(_controllerValue(at: time.uintValue).uintValue)
-        let compensated = (Double(velocity.uintValue) * 127.0 / value).rounded()
-
-        return MIDIData1Value(clamping: UInt(max(1, min(compensated, 127))))
+    // with the channel at unity, or `nil` if no span has hold of the channel
+    // then, and the attack needs no change.
+    //
+    // Neither `velocity` nor the gain is rounded first. Near silence both are
+    // only a step or two of 127, so rounding either would put the note's peak
+    // off by several decibels.
+    internal func velocity(_ velocity: Double,
+                           at time: WallTime) -> MIDIData1Value? {
+        _gain(at: time.uintValue).map { gain in
+            MIDIData1Value(clamping: UInt(max(1, min((velocity / gain).rounded(), 127))))
+        }
     }
 
     // MARK: Private Type Aliases
@@ -247,11 +248,7 @@ extension WorkPerformance.Expression {
     // MARK: Private Instance Methods
 
     private func _controllerValue(at time: UInt) -> MIDIData1Value {
-        let gain = spans.first { $0.begin <= time && time < ($0.end ?? .max) }.map { span in
-            _level(at: min(max(time, span.start), span.last)) / span.peak
-        }
-
-        return MIDIData1Value(clamping: UInt(max(1, min(((gain ?? 1) * 127).rounded(), 127))))
+        MIDIData1Value(clamping: UInt(max(1, min(((_gain(at: time) ?? 1) * 127).rounded(), 127))))
     }
 
     private func _controllerValues() -> [(WallTime, MIDIData1Value)] {
@@ -301,6 +298,13 @@ extension WorkPerformance.Expression {
         }
 
         return events
+    }
+
+    // The gain at `time`, or `nil` outside every span.
+    private func _gain(at time: UInt) -> Double? {
+        spans.first { $0.begin <= time && time < ($0.end ?? .max) }.map { span in
+            _level(at: min(max(time, span.start), span.last)) / span.peak
+        }
     }
 
     private func _isSounding(_ time: UInt) -> Bool {

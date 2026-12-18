@@ -85,13 +85,6 @@ extension Guido.Importer.Walker {
         return context
     }
 
-    // MARK: Private Type Properties
-
-    // The ten standard dynamic levels `convertToDynamic(_:)` recognizes, in
-    // rising order, so a ramp's one-step shift can locate its starting level
-    // and move to its neighbor.
-    private static let dynamicScale: [Dynamic] = [.pppp, .ppp, .pp, .p, .mp, .mf, .f, .ff, .fff, .ffff]
-
     // MARK: Private Type Methods
 
     // A fermata is ornamentation, not an extra (see `_handleTag`).
@@ -133,30 +126,18 @@ extension Guido.Importer.Walker {
         }
     }
 
-    // The two endpoints of a ramp are inserted plainly (`.rampBoundary`),
-    // left for `DynamicMap`'s own linear interpolation to connect, rather
-    // than the reassert-then-insert step `_handleIntensity` uses — a ramp is
-    // a glide, not an instant change. A zero-length ramp (an empty `.whole`
-    // body, or a `.begin`/`.end` pair with nothing between) contributes
-    // nothing: there is no span left to glide across.
+    // A ramp is recorded when it closes, with both its times known. A
+    // zero-length ramp (an empty `.whole` body, or a `.begin`/`.end` pair with
+    // nothing between) contributes nothing: there is nothing to ramp across.
     private static func _closeDynamicRamp(direction: GMNDynamicRamp.Direction,
                                           startBeatTime: BeatTime,
-                                          startDynamic: Dynamic,
-                                          endBeatTime: BeatTime,
                                           _ context: inout Guido.Importer.Context) {
-        guard endBeatTime != startBeatTime
+        guard context.currentBeatTime > startBeatTime
         else { return }
 
-        let endDynamic = _shifted(startDynamic, direction: direction)
-
-        context.dynamicEvents.append(Guido.Importer.Context.DynamicEvent(beatTime: startBeatTime,
-                                                                         dynamic: startDynamic,
-                                                                         kind: .rampBoundary))
-        context.dynamicEvents.append(Guido.Importer.Context.DynamicEvent(beatTime: endBeatTime,
-                                                                         dynamic: endDynamic,
-                                                                         kind: .rampBoundary))
-
-        context.lastDynamic = endDynamic
+        context.dynamicEvents.append(DynamicEvent(beatTime: startBeatTime,
+                                                  kind: .hairpin(direction: direction == .crescendo ? .crescendo : .diminuendo,
+                                                                 end: context.currentBeatTime)))
     }
 
     private static func _declarationsText(_ variables: [GMNVariable.Name: GMNVariable]) -> String {
@@ -201,20 +182,8 @@ extension Guido.Importer.Walker {
 
     private static func _handleIntensity(_ intensity: GMNIntensity,
                                          _ context: inout Guido.Importer.Context) {
-        guard let dynamic = convertToDynamic(intensity.type) else {
-            context.dynamicEvents.append(Guido.Importer.Context.DynamicEvent(beatTime: context.currentBeatTime,
-                                                                             dynamic: context.lastDynamic,
-                                                                             kind: .step,
-                                                                             mark: intensity.type))
-
-            return
-        }
-
-        context.dynamicEvents.append(Guido.Importer.Context.DynamicEvent(beatTime: context.currentBeatTime,
-                                                                         dynamic: dynamic,
-                                                                         kind: .step))
-
-        context.lastDynamic = dynamic
+        context.dynamicEvents.append(DynamicEvent(beatTime: context.currentBeatTime,
+                                                  kind: convertToDynamic(intensity.type).map { .mark($0) } ?? .text(intensity.type)))
     }
 
     private static func _handleNote(_ note: GMNNote,
@@ -272,20 +241,6 @@ extension Guido.Importer.Walker {
         }
     }
 
-    // One step along `dynamicScale` in the given direction, clamped at
-    // either end — a ramp beyond `\ffff` stays `\ffff`, one beyond `\pppp`
-    // stays `\pppp`, rather than producing no shift at all.
-    private static func _shifted(_ dynamic: Dynamic,
-                                 direction: GMNDynamicRamp.Direction) -> Dynamic {
-        guard let index = dynamicScale.firstIndex(of: dynamic)
-        else { return dynamic }
-
-        let shift = direction == .crescendo ? 1 : -1
-        let clampedIndex = min(max(index + shift, 0), dynamicScale.count - 1)
-
-        return dynamicScale[clampedIndex]
-    }
-
     private static func _slurExtra(_ extra: Extra, ident: GMNTag.Ident?) -> Extra {
         guard let ident
         else { return extra }
@@ -308,22 +263,16 @@ extension Guido.Importer.Walker {
         try _walk(expandedSymbols(name), &context, &inProgressVariableNames)
     }
 
-    // A ramp's own two endpoints, since `GMNDynamicRamp` carries only a
-    // direction and no target level, are the level in effect when the ramp
-    // opens and one step further along `dynamicScale` in that direction —
-    // the same "just get louder/softer from here" reading a performer gives
-    // a bare hairpin with no `f`/`p` written at its point. An explicit
-    // `\intensity` mark inside the ramp's own span (nested in its `.whole`
-    // body, or written between a `.begin`/`.end` pair) still lands its own,
-    // separate event at its own beat, and `DynamicMap`'s linear
-    // interpolation threads straight through it.
+    // `GMNDynamicRamp` carries a direction, not a level, so where a ramp
+    // starts and ends is left to `DynamicMapBuilder`. An explicit `\intensity`
+    // mark nested in the ramp's `.whole` body, or written between a
+    // `.begin`/`.end` pair, is an event of its own.
     private func _handleDynamicRamp(_ ramp: GMNDynamicRamp,
                                     _ context: inout Guido.Importer.Context,
                                     _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
         switch ramp.span {
         case .begin:
             context.pendingDynamicRamps[ramp.ident] = (beatTime: context.currentBeatTime,
-                                                       dynamic: context.lastDynamic,
                                                        direction: ramp.direction)
 
         case .end:
@@ -332,20 +281,15 @@ extension Guido.Importer.Walker {
 
             Self._closeDynamicRamp(direction: pending.direction,
                                    startBeatTime: pending.beatTime,
-                                   startDynamic: pending.dynamic,
-                                   endBeatTime: context.currentBeatTime,
                                    &context)
 
         case .whole:
             let startBeatTime = context.currentBeatTime
-            let startDynamic = context.lastDynamic
 
             try _walk(ramp.body, &context, &inProgressVariableNames)
 
             Self._closeDynamicRamp(direction: ramp.direction,
                                    startBeatTime: startBeatTime,
-                                   startDynamic: startDynamic,
-                                   endBeatTime: context.currentBeatTime,
                                    &context)
         }
     }

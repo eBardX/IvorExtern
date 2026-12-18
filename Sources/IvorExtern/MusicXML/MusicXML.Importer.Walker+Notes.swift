@@ -224,8 +224,8 @@ extension MusicXML.Importer.Walker {
     // same as one written on the first or last leg.
     private static func _mergedExtras(_ lhs: Extras?, _ rhs: Extras?) -> Extras? {
         switch (lhs, rhs) {
-        case (nil, nil):
-            nil
+        case let (lhs?, rhs?):
+            Extras(elements: lhs.elements + rhs.elements)
 
         case let (lhs?, nil):
             lhs
@@ -233,8 +233,8 @@ extension MusicXML.Importer.Walker {
         case let (nil, rhs?):
             rhs
 
-        case let (lhs?, rhs?):
-            Extras(elements: lhs.elements + rhs.elements)
+        case (nil, nil):
+            nil
         }
     }
 

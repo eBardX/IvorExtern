@@ -32,13 +32,12 @@ internal import XestiTools
 // collects each `<direction>`'s and bare `<sound>`'s own dynamic — a
 // `<sound>`'s own `dynamics` attribute (also MIDI-style) when present,
 // falling back to that direction's notated, visual-only `<dynamics>` mark or
-// a `<wedge>` hairpin endpoint — those aren't tied to any one voice, so
-// they're part-wide like `tempoEvents`/`panEvents`. Each event's own `Kind`
-// says whether it should read as an instant step or, for a wedge endpoint,
-// glide smoothly to the next — see `DynamicEvent.Kind`'s own comment. The
-// importer prefers a voice's own `noteDynamicEvents` when it has any and
-// falls back to `directionDynamicEvents` otherwise — see
-// `MusicXML.Importer._makeDynamicMap`.
+// a `<wedge>` hairpin — those aren't tied to any one voice, so they're
+// part-wide like `tempoEvents`/`panEvents`. The importer prefers a voice's
+// own `noteDynamicEvents` when it has any (see
+// `MusicXML.Importer._makeDynamicMap`) and falls back to
+// `directionDynamicEvents` otherwise, which `DynamicMapBuilder` makes a
+// `DynamicMap` of.
 //
 // `barlines` holds one entry per measure visit with a meter in force: where
 // the measure starts, the meter of its `<time>`, and the `meterSymbol` of a
@@ -69,15 +68,9 @@ internal import XestiTools
 // `instrumentChangeEvents` holds each `<instrument-change>` in a `<sound>`,
 // by the `<score-instrument>` it names, whatever voice it's in.
 //
-// `lastDirectionDynamics` is the dynamic level in effect, per `<staff>`
-// (`nil` for directions with none), as of the most recently recorded
-// `directionDynamicEvents` entry, used as a wedge's
-// implicit starting level and as the level a wedge shifts one step from
-// when it has no explicit target dynamic written after it — `<wedge>`
-// carries only a crescendo/diminuendo direction, not a level.
 // `pendingWedges`, keyed by a wedge's optional `number` exactly as
 // MusicXML itself distinguishes concurrent wedges, holds an open wedge's
-// starting beat, level, and kind (`.crescendo`/`.diminuendo`) until its
+// starting beat, kind (`.crescendo`/`.diminuendo`) and staff until its
 // matching `.stop`.
 //
 // The ornamentation state is per voice too. `graceRuns` holds the grace
@@ -112,7 +105,6 @@ extension MusicXML.Importer {
         internal var isConcertScore = false
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastChords: [String?: (duration: BeatDuration, tones: [ToneRef])] = [:]
-        internal var lastDirectionDynamics: [UInt?: Dynamic] = [:]
         internal var lastDuration: MusicXML.Duration = .zero
         internal var lastEvents: [String?: (attack: BeatTime, duration: BeatDuration)] = [:]
         internal var markTables: [String?: MarkTable<BeatTime>] = [:]
@@ -190,12 +182,6 @@ extension MusicXML.Importer.Context {
                 recordTransposition(transpose.content)
             }
         }
-    }
-
-    // The level in effect on `staff` as of the last dynamic recorded there,
-    // or else as of the last one without a staff.
-    internal func lastDirectionDynamic(on staff: UInt?) -> Dynamic {
-        lastDirectionDynamics[staff] ?? lastDirectionDynamics[nil] ?? .mp
     }
 
     // Registers `id` as a voice this part carries, in first-appearance order,

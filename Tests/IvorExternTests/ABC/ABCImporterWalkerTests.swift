@@ -96,8 +96,7 @@ extension ABCImporterWalkerTests {
 
         #expect(events.count == 1)
         #expect(events.first?.beatTime == .zero)
-        #expect(events.first?.dynamic == .mf)
-        #expect(events.first?.kind == .step)
+        #expect(events.first?.kind == .mark(.mf))
     }
 
     // A decoration just before a bar line belongs to the bar line, not the
@@ -154,7 +153,7 @@ extension ABCImporterWalkerTests {
     }
 
     @Test
-    func walk_hairpin_recordsRampBoundaryEvents() throws {
+    func walk_hairpin_recordsItsDirectionAndSpan() throws {
         let abc = """
             X:1
             L:1/4
@@ -167,12 +166,7 @@ extension ABCImporterWalkerTests {
         let results = try walker.walk(tune, fileHeader: tunebook.fileHeader)
         let events = results[0].context.dynamicEvents
 
-        #expect(events.count == 2)
-        #expect(events.allSatisfy { $0.kind == .rampBoundary })
-        #expect(events.first?.beatTime == .zero)
-        #expect(events.first?.dynamic == .mp)
-        #expect(events.last?.beatTime == beat(1, 2))
-        #expect(events.last?.dynamic == .mf)
+        #expect(events == [DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 2)))])
     }
 
     @Test
@@ -287,7 +281,7 @@ extension ABCImporterWalkerTests {
     }
 
     @Test
-    func walk_shorthandMappedToDynamic_recordsStepDynamicEvent() throws {
+    func walk_shorthandMappedToDynamic_recordsAMark() throws {
         let abc = """
             X:1
             L:1/4
@@ -303,8 +297,7 @@ extension ABCImporterWalkerTests {
 
         #expect(events.count == 1)
         #expect(events.first?.beatTime == beat(1, 4))
-        #expect(events.first?.dynamic == .ff)
-        #expect(events.first?.kind == .step)
+        #expect(events.first?.kind == .mark(.ff))
     }
 
     @Test
@@ -413,7 +406,7 @@ extension ABCImporterWalkerTests {
     }
 
     @Test
-    func walk_unrecognizedDecoration_recordsMarkedStepAtPreviousLevel() throws {
+    func walk_unrecognizedDecoration_recordsItsText() throws {
         let abc = """
             X:1
             L:1/4
@@ -428,9 +421,7 @@ extension ABCImporterWalkerTests {
 
         #expect(events.count == 1)
         #expect(events.first?.beatTime == .zero)
-        #expect(events.first?.dynamic == .mp)
-        #expect(events.first?.kind == .step)
-        #expect(events.first?.mark == "sfz")
+        #expect(events.first?.kind == .text("sfz"))
     }
 
     @Test

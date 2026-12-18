@@ -500,7 +500,7 @@ extension ABCImporterTests {
             """))?.first)
 
         #expect(part.dynamicMap.map(\.time) == [.zero, beat(1, 2)])
-        #expect(part.dynamicMap.map(\.dynamic) == [.mp, .mf])
+        #expect(part.dynamicMap.map(\.dynamic) == [.mp, .f])
     }
 
     @Test

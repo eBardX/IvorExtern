@@ -140,28 +140,40 @@ extension ABC.Exporter {
 
     // A dynamic map's shapes as decoration placements: a mark as a single
     // decoration, and a ramp as a `!crescendo(!`/`!crescendo)!` (or
-    // diminuendo) hairpin pair spanning it. Only the ten standard levels
+    // diminuendo) hairpin pair spanning it, with the level at each end, since
+    // a hairpin alone carries none. The level at its start is left out where
+    // it's the last one written. Only the ten standard levels
     // convert to a decoration name (see `convertToABCDecorationName(_:)`);
     // anything else is silently dropped rather than rounded to the nearest
     // one.
     private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<BeatTime>) -> [BeatTime: [ABCDecoration.Name]] {
         var annotations: [BeatTime: [ABCDecoration.Name]] = [:]
+        var writtenLevel: Dynamic?
+
+        func write(_ dynamic: Dynamic, at time: BeatTime) {
+            annotations[time, default: []] += [convertToABCDecorationName(dynamic)].compactMap(\.self)
+            writtenLevel = dynamic
+        }
 
         for shape in DynamicShape.shapes(of: dynamicMap) {
             switch shape {
             case let .mark(time, dynamic, mark):
-                if let name = mark.flatMap({ ABCDecoration.Name(stringValue: $0) }) ?? convertToABCDecorationName(dynamic) {
+                if let name = mark.flatMap({ ABCDecoration.Name(stringValue: $0) }) {
                     annotations[time, default: []].append(name)
+                } else {
+                    write(dynamic, at: time)
                 }
 
             case let .ramp(start, startDynamic, end, endDynamic):
                 let direction = endDynamic > startDynamic ? "crescendo" : "diminuendo"
 
-                if let openName = ABCDecoration.Name(stringValue: direction + "("),
-                   let closeName = ABCDecoration.Name(stringValue: direction + ")") {
-                    annotations[start, default: []].append(openName)
-                    annotations[end, default: []].append(closeName)
+                if startDynamic != writtenLevel {
+                    write(startDynamic, at: start)
                 }
+
+                annotations[start, default: []] += [ABCDecoration.Name(stringValue: direction + "(")].compactMap(\.self)
+                annotations[end, default: []] += [ABCDecoration.Name(stringValue: direction + ")")].compactMap(\.self)
+                write(endDynamic, at: end)
             }
         }
 
@@ -608,9 +620,6 @@ extension ABC.Exporter {
     private static func _remarkField(_ remark: Remark,
                                      _ text: ABCText) -> ABCField {
         switch remark.label {
-        case nil:
-            .remark(text)
-
         case RemarkLabel.area:
             .area(text)
 
@@ -640,6 +649,9 @@ extension ABC.Exporter {
 
         case RemarkLabel.source:
             .source(text)
+
+        case nil:
+            .remark(text)
 
         default:
             .notes(ABCText(stringValue: singleLine(describeRemark(remark))).require())

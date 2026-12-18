@@ -1425,14 +1425,14 @@ extension MusicXMLImporterTests {
 
         //
         // The wedge opens at `f` (the notated mark just before it) and
-        // shifts one level down, to `mf`, by the time it closes two beats
+        // falls to `mp`, at least 4 dB down, by the time it closes two beats
         // later — with a genuinely interpolated (not stepped) value partway
         // through.
         //
         #expect(dynamicMap[.zero] == .f)
-        #expect(dynamicMap[BeatTime(2)] == .mf)
+        #expect(dynamicMap[BeatTime(2)] == .mp)
         #expect(dynamicMap[BeatTime(1)] != .f)
-        #expect(dynamicMap[beat(1, 4)] != .mf)
+        #expect(dynamicMap[beat(1, 4)] != .mp)
     }
 
     @Test

@@ -23,9 +23,8 @@ extension MusicXMLImporterWalkerWalkResultTests {
                                    noteTable: NoteTable<BeatTime, Pitch>())
         let part = MusicXML.Part(part: scorePart,
                                  voices: [voice])
-        let dynamicEvent = MusicXML.Importer.Context.DynamicEvent(beatTime: .zero,
-                                                                  dynamic: .mf,
-                                                                  kind: .step)
+        let dynamicEvent = DynamicEvent(beatTime: .zero,
+                                        kind: .mark(.mf))
 
         let result = try MusicXML.Importer.Walker.WalkResult(barlines: [(beatTime: .zero, meter: .free, extras: nil)],
                                                              directionDynamicEvents: [dynamicEvent],
@@ -44,7 +43,7 @@ extension MusicXMLImporterWalkerWalkResultTests {
                                                              warningCounts: [.droppedNonArpeggiate: 1])
 
         #expect(result.barlines.map(\.meter) == [.free])
-        #expect(result.directionDynamicEvents.map(\.kind) == [.step])
+        #expect(result.directionDynamicEvents == [dynamicEvent])
         #expect(result.harpMuffleEvents.map(\.muffle) == [.bassWire])
         #expect(result.harpPedalEvents.map(\.changes) == [HarpPedals.Changes([.c: .sharp])])
         #expect(result.instrumentChangeEvents.map(\.id) == ["P1-I2"])

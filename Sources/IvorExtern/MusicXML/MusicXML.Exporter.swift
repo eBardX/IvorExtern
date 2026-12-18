@@ -482,12 +482,19 @@ extension MusicXML.Exporter {
             }
         }
 
-        if let ramp = ramps[start] {
-            items.append(_makeWedgeDirection(kind: ramp.kind, dynamic: ramp.startDynamic))
+        //
+        // A wedge stops before the next one starts, since they share a number, and the level
+        // where they meet is written once.
+        //
+        let endingRamp = ramps.values.first { $0.end == start }
+
+        if let endingRamp {
+            items.append(_makeWedgeDirection(kind: .stop, dynamic: endingRamp.endDynamic))
         }
 
-        if let ramp = ramps.values.first(where: { $0.end == start }) {
-            items.append(_makeWedgeDirection(kind: .stop, dynamic: ramp.endDynamic))
+        if let ramp = ramps[start] {
+            items.append(_makeWedgeDirection(kind: ramp.kind,
+                                             dynamic: ramp.startDynamic == endingRamp?.endDynamic ? nil : ramp.startDynamic))
         }
 
         return items
@@ -589,10 +596,10 @@ extension MusicXML.Exporter {
     }
 
     private static func _makeWedgeDirection(kind: MXLWedge.Kind,
-                                            dynamic: Dynamic) -> MXLMusicItem {
+                                            dynamic: Dynamic?) -> MXLMusicItem {
         var kinds: [MXLDirection.Kind] = []
 
-        if let item = convertToMusicXMLDynamics(dynamic) {
+        if let item = dynamic.flatMap({ convertToMusicXMLDynamics($0) }) {
             kinds.append(MXLDirection.Kind(content: .dynamics([MXLDynamics(items: [item])])))
         }
 

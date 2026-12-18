@@ -11,7 +11,7 @@ public struct ExportResult {
     /// The file written.
     public let file: FileWrapper
 
-    /// What was dropped or approximated while writing, one warning per kind of loss in each
-    /// work.
+    /// The warnings for what was dropped or approximated while writing, one per kind of loss in
+    /// each work.
     public let warnings: [ExternWarning]
 }

@@ -396,12 +396,12 @@ extension MusicXML.Importer.Walker {
         var extent: OrnamentExtent?
 
         switch (trillSound.startNote, side) {
-        case (.main, _):
-            startNote = .main
-
         case (.below, .below),
              (.upper, .above):
             startNote = .partner
+
+        case (.main, _):
+            startNote = .main
 
         case (nil, _):
             break

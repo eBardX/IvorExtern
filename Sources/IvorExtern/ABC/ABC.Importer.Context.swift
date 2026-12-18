@@ -25,16 +25,10 @@ internal import XestiTools
 // `TempoMap` once every voice has been walked.
 //
 // `dynamicEvents` collects both dynamics decorations (`!mf!`, `!ff!`, …) and
-// the two endpoints of every crescendo/diminuendo hairpin, tagged by
-// `DynamicEvent.Kind` so the importer's `DynamicMap` builder knows which
-// points should read as an instant step (a decoration) and which should read
-// as a smooth glide (a hairpin's two endpoints) — `Kind`'s own comment has
-// the detail. `lastDynamic` is the dynamic level in effect as of the most
-// recently processed mark or hairpin endpoint, used both as a hairpin's
-// implicit starting level and as the level a hairpin shifts one step from
-// when it has no explicit target dynamic written after it.
+// every crescendo/diminuendo hairpin, for `DynamicMapBuilder` to make the
+// voice's `DynamicMap` of once the walk is done.
 // `pendingCrescendo`/`pendingDiminuendo` hold an open hairpin's starting beat
-// and level until its matching close — ABC decorations carry no identifier
+// until its matching close — ABC decorations carry no identifier
 // to pair by, so (unlike Guido's `\crescBegin`/`\crescEnd`) at most one
 // hairpin of each direction can be open at a time.
 //
@@ -95,7 +89,6 @@ extension ABC.Importer {
         internal var instrumentDirectives: [(beatTime: BeatTime, directive: ABCDirective)] = []
         internal var keyAccidentals: [ABCPitch.Letter: ABCPitch.Accidental] = [:]
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
-        internal var lastDynamic: Dynamic = .mp
         internal var lastEvent: (attack: BeatTime, duration: BeatDuration)?
         internal var macros: [ABCMacro] = []
         internal var markTable = MarkTable<BeatTime>()
@@ -106,8 +99,8 @@ extension ABC.Importer {
         internal var overlayMainEnd: BeatTime?
         internal var overlays: [Int: (noteTable: NoteTable<BeatTime, Pitch>, heldTies: HeldTies, tieArmed: Bool)] = [:]
         internal var pendingBrokenRhythmRight: (numerator: UInt, denominator: UInt)?
-        internal var pendingCrescendo: (beatTime: BeatTime, dynamic: Dynamic)?
-        internal var pendingDiminuendo: (beatTime: BeatTime, dynamic: Dynamic)?
+        internal var pendingCrescendo: BeatTime?
+        internal var pendingDiminuendo: BeatTime?
         internal var pendingEvent: ABC.Importer.PendingEvent?
         internal var pendingNoteExtras: [Extra] = []
         internal var pendingTuplet: (beatCount: UInt, noteCount: UInt, remainingCount: UInt)?

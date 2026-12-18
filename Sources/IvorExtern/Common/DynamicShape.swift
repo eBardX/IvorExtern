@@ -20,52 +20,39 @@ extension DynamicShape {
 
     // MARK: Internal Type Methods
 
-    // A step is one mark, at the level of the last of its entries (which
-    // may be more than two, for a chord's velocities). Two entries at the
-    // same level are no ramp, so the first stands alone and the second is
-    // looked at again, since it may be the reasserted first half of a step.
-    // An entry that stands alone is a mark, unless it only repeats the level
-    // already in effect.
+    // Entries at one time are looked at together, and the last of them (a
+    // chord's velocities may make more than two) is the level from then on.
+    // It starts a ramp if the next entry is at another level; the ramp
+    // carries the level at its start, so a step to that level is no mark of
+    // its own. Otherwise it's a mark, unless it only repeats the level
+    // already in effect. An entry's literal text is always a mark. A ramp's
+    // end is looked at again, since a step or another ramp may start there.
     internal static func shapes(of dynamicMap: DynamicMap<BeatTime>) -> [Self] {
-        var entries: [(time: BeatTime, dynamic: Dynamic, mark: String?)] = []
-
-        for entry in dynamicMap {
-            entries.append((entry.time, entry.dynamic, stringValue(entry.extras, .dynamicMark)))
-        }
-
+        let entries = Array(dynamicMap)
         var shapes: [Self] = []
-        var index = 0
         var level: Dynamic?
 
-        while index < entries.count {
-            let (time, dynamic, mark) = entries[index]
-
+        for (index, entry) in entries.enumerated() {
             let next = index + 1 < entries.count ? entries[index + 1] : nil
 
-            if let next, next.time == time {
-                var last = index + 1
+            guard next?.time != entry.time
+            else { continue }
 
-                while last + 1 < entries.count, entries[last + 1].time == time {
-                    last += 1
-                }
+            let mark = stringValue(entry.extras, .dynamicMark)
+            let rampEnd = next.flatMap { $0.dynamic == entry.dynamic ? nil : $0 }
 
-                shapes.append(.mark(time: time, dynamic: entries[last].dynamic, mark: entries[last].mark))
-
-                level = entries[last].dynamic
-                index = last + 1
-            } else if let next, next.dynamic != dynamic {
-                shapes.append(.ramp(start: time, startDynamic: dynamic, end: next.time, endDynamic: next.dynamic))
-
-                level = next.dynamic
-                index += 2
-            } else {
-                if mark != nil || dynamic != level {
-                    shapes.append(.mark(time: time, dynamic: dynamic, mark: mark))
-                }
-
-                level = dynamic
-                index += 1
+            if mark != nil || (rampEnd == nil && entry.dynamic != level) {
+                shapes.append(.mark(time: entry.time, dynamic: entry.dynamic, mark: mark))
             }
+
+            if let rampEnd {
+                shapes.append(.ramp(start: entry.time,
+                                    startDynamic: entry.dynamic,
+                                    end: rampEnd.time,
+                                    endDynamic: rampEnd.dynamic))
+            }
+
+            level = rampEnd?.dynamic ?? entry.dynamic
         }
 
         return shapes

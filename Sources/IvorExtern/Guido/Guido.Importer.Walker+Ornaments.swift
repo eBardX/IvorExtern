@@ -180,10 +180,6 @@ extension Guido.Importer.Walker {
         var extent: OrnamentExtent?
 
         switch (ornament.kind, ornament.type?.lowercased()) {
-        case (.trill, _):
-            ornaments.ornamentSign = .trill
-            ornaments.ornamentSide = .above
-
         case (.mordent, "inverted"):
             ornaments.ornamentSign = .mordent
             ornaments.ornamentSide = .below
@@ -200,6 +196,10 @@ extension Guido.Importer.Walker {
 
         case (.mordent, _):
             ornaments.ornamentSign = .mordent
+            ornaments.ornamentSide = .above
+
+        case (.trill, _):
+            ornaments.ornamentSign = .trill
             ornaments.ornamentSide = .above
 
         case (.turn, _):

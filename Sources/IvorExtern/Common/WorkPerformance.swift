@@ -7,6 +7,7 @@ public import IvorTiming
 internal import IvorInstrument
 
 private import IvorTuning
+private import XestiNumbers
 
 /// A work as a MIDI player plays it: every part’s channel messages, each at
 /// its time in the work, in the order they are sent.
@@ -296,15 +297,20 @@ extension WorkPerformance {
             else { continue }
 
             let key = MIDIData1Value(clamping: note.startPitch.uintValue)
-            let velocity = balancedKeyVelocity(exactKeyVelocity(note.extras)
-                ?? convertToMIDIKeyVelocity(group.dynamicMap[note.attack])
-                ?? defaultVelocity,
-                                               balance: group.balance(of: note.noteID))
-            let attackVelocity = expressiveChannels.contains(channel) ? expression.velocity(velocity, at: note.attack) : velocity
+            let balance = group.balance(of: note.noteID)
+            let dynamic = group.dynamicMap[note.attack]
+            let exactVelocity = exactKeyVelocity(note.extras)
+            let velocity = balancedKeyVelocity(exactVelocity ?? convertToMIDIKeyVelocity(dynamic) ?? defaultVelocity,
+                                               balance: balance)
+            let unroundedVelocity = (exactVelocity.map { Double($0.uintValue) } ?? max(1, dynamic.doubleValue * 127.0))
+                * balanceFactor(balance)
+            let expressiveVelocity = expressiveChannels.contains(channel)
+                ? expression.velocity(unroundedVelocity, at: note.attack)
+                : nil
             let strandIndex = group.strandIndex(of: note.noteID)
 
             events.append(Event(time: note.attack,
-                                message: .noteOn(channel, key, attackVelocity),
+                                message: .noteOn(channel, key, expressiveVelocity ?? velocity),
                                 partIndex: partIndex,
                                 strandIndex: strandIndex))
             events.append(Event(time: note.release,

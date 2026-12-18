@@ -22,18 +22,12 @@ internal import XestiTools
 // tag's resolved beats-per-minute, in source order, for the importer to
 // fold into a `TempoMap` once every voice has been walked.
 //
-// `dynamicEvents` collects both `\intensity` marks and the two endpoints of
-// every `\crescendo`/`\diminuendo` ramp, tagged by `DynamicEvent.Kind` so the
-// importer's `DynamicMap` builder knows which points should read as an
-// instant step (an `\intensity` mark) and which should read as a smooth
-// glide (a ramp's two endpoints) — `Kind`'s own comment has the detail.
-// `lastDynamic` is the dynamic level in effect as of the most recently
-// processed mark or ramp endpoint, used both as a ramp's implicit starting
-// level and as the level a ramp shifts one step from when it has no explicit
-// target (`GMNDynamicRamp` carries a direction, not a level).
+// `dynamicEvents` collects both `\intensity` marks and every
+// `\crescendo`/`\diminuendo` ramp, for `DynamicMapBuilder` to make the
+// voice's `DynamicMap` of once the walk is done.
 // `pendingDynamicRamps`, keyed by a ramp's optional `GMNTag.Ident` exactly as
 // guidolib itself pairs `\crescBegin`/`\crescEnd`-style spans, holds an open
-// ramp's starting beat, level, and direction until its matching close.
+// ramp's starting beat and direction until its matching close.
 //
 // `instrumentName` is the name of the first `\instrument` tag the walk
 // reaches, for the importer to name the part with — read here rather than
@@ -86,14 +80,13 @@ extension Guido.Importer {
         internal var instrumentName: String?
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastDuration: Guido.Duration = Self.defaultDuration
-        internal var lastDynamic: Dynamic = .mp
         internal var lastEvent: (attack: BeatTime, duration: BeatDuration)?
         internal var lastOctave: GMNPitch.Octave = Self.defaultOctave
         internal var markTable = MarkTable<BeatTime>()
         internal var meter: Meter?
         internal var nextArpeggioGroup: UInt = 1
         internal var noteTable: NoteTable<BeatTime, Pitch> = NoteTable()
-        internal var pendingDynamicRamps: [GMNTag.Ident?: (beatTime: BeatTime, dynamic: Dynamic, direction: GMNDynamicRamp.Direction)] = [:]
+        internal var pendingDynamicRamps: [GMNTag.Ident?: (beatTime: BeatTime, direction: GMNDynamicRamp.Direction)] = [:]
         internal var pendingNote: Guido.Importer.PendingNote?
         internal var pendingNoteExtras: [Extra] = []
         internal var pendingTiedIndices: Set<Int> = []

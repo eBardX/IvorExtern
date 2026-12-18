@@ -268,16 +268,6 @@ extension Guido.Exporter.OrnamentWriter {
                               duration: BeatDuration,
                               body: [GMNSymbol]) -> GMNTag? {
         switch (ornament.sign, ornament.partner) {
-        case (nil, _):
-            _report(.droppedOrnament)
-            return nil
-
-        case let (.tremolo(kind), .repeat):
-            return _tremoloTag(kind, pitch: nil, written: duration, execution: ornament.execution, body: body)
-
-        case (.tremolo, _):
-            return nil
-
         case let (.mordent?, .step(side, written)),
              let (.trill?, .step(side, written)):
             let execution = ornament.execution
@@ -319,6 +309,16 @@ extension Guido.Exporter.OrnamentWriter {
             }
 
             return GMNOrnament(kind: .mordent, note: note, type: type, dur: dur, body: body).map { .ornament($0) }
+
+        case let (.tremolo(kind), .repeat):
+            return _tremoloTag(kind, pitch: nil, written: duration, execution: ornament.execution, body: body)
+
+        case (.tremolo, _):
+            return nil
+
+        case (nil, _):
+            _report(.droppedOrnament)
+            return nil
 
         default:
             return nil

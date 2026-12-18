@@ -14,9 +14,6 @@ private import XestiTools
 // order (`K:C exp _b ^f`), so its meaning doesn't depend on any key's own.
 internal func convertToABCKeySignature(_ key: Key?) -> ABCKeySignature {
     switch key {
-    case nil:
-        return cMajor
-
     case .atonal:
         return .empty
 
@@ -41,6 +38,9 @@ internal func convertToABCKeySignature(_ key: Key?) -> ABCKeySignature {
         else { return cMajor }
 
         return .standard(standard)
+
+    case nil:
+        return cMajor
     }
 }
 

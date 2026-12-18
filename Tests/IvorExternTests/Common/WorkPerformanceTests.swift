@@ -7,6 +7,7 @@ import IvorModel
 import IvorTiming
 import IvorTuning
 import Testing
+import XestiNumbers
 import XestiTools
 
 // swiftlint:disable file_length
@@ -256,9 +257,9 @@ extension WorkPerformanceTests {
                                                                   defaultInstrumentID: vanillaID)))
 
         //
-        // pp is 0.3 and ff 0.8, so halfway is 0.55: 38, 70 and 102 out of 127. No note lasts long enough to drift.
+        // pp is 0.3 and ff 0.8, so halfway is √(0.3 · 0.8), or 0.49: 38, 62 and 102 out of 127. No note lasts long enough to drift.
         //
-        #expect(noteOnVelocities(performance) == [38, 70, 102])
+        #expect(noteOnVelocities(performance) == [38, 62, 102])
         #expect(expressionValues(performance).map(\.value) == [127])
     }
 
@@ -306,6 +307,24 @@ extension WorkPerformanceTests {
                                                                   defaultInstrumentID: vanillaID)))
 
         #expect(noteOnVelocities(performance) == [89, 77])
+    }
+
+    // Each starts within a step or two of silence, where rounding would be many decibels.
+    @Test(arguments: [(0.0, 0, 89), (0.01, 0, 89), (0.015, 0, 89), (0.05, 0, 89), (0.0, -6, 63), (0.0, 6, 126)])
+    func events_expressionCrescendoFromNearSilence_peaksAtTheWrittenLevel(level: Double,
+                                                                          balance: Int,
+                                                                          velocity: UInt) throws {
+        var part = Part(name: "Held", strands: [Strand(noteTable: wallNotes([(0, 7, 60)]), balance: balance)])
+
+        try part.dynamicMap.insert(time: .zero, dynamic: #require(Dynamic(numberValue: Number(level))))
+        part.dynamicMap.insert(time: makeWallTime(6), dynamic: .f)
+
+        let performance = try #require(WorkPerformance(work: Work(content: .keyboardWall([part], KeyTable()),
+                                                                  instruments: testInstruments(),
+                                                                  defaultInstrumentID: vanillaID)))
+
+        #expect(expressionValues(performance).last?.value == 127)
+        #expect(noteOnVelocities(performance) == [velocity])
     }
 
     @Test

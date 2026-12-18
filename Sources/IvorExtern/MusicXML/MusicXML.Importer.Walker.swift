@@ -128,13 +128,6 @@ extension MusicXML.Importer.Walker {
         return results
     }
 
-    // MARK: Private Type Properties
-
-    // The ten standard dynamic levels `convertToDynamic(_:)` recognizes, in
-    // rising order, so a wedge's one-step shift can locate its starting
-    // level and move to its neighbor.
-    private static let dynamicScale: [Dynamic] = [.pppp, .ppp, .pp, .p, .mp, .mf, .f, .ff, .fff, .ffff]
-
     // MARK: Private Type Methods
 
     private static func _apply(_ attributes: MXLAttributes,
@@ -194,18 +187,13 @@ extension MusicXML.Importer.Walker {
         }
     }
 
-    // `<wedge>` carries only a crescendo/diminuendo direction, not a target
-    // level, so a wedge's own two endpoints are the level in effect when it
-    // opens and one step further along `dynamicScale` in that direction —
-    // the same "just get louder/softer from here" reading a performer gives
-    // a bare hairpin with no dynamics mark written after it. An explicit
-    // `<sound>`/notated `<dynamics>` mark within the wedge's span still
-    // lands its own, separate event at its own beat, and `DynamicMap`'s
-    // linear interpolation threads straight through it. `type="continue"`
-    // (formatting a wedge across a system break) is a transparent pass-
-    // through — neither opens nor closes anything — and a `type="stop"`
-    // with no matching open, or one that closes at the very beat it opened,
-    // is silently skipped: there is no span left to glide across.
+    // `<wedge>` carries only a crescendo/diminuendo direction, so where one
+    // starts and ends is left to `DynamicMapBuilder`; it's recorded at its
+    // stop, with both its times known. `type="continue"` (formatting a wedge
+    // across a system break) is a transparent pass-through — neither opens
+    // nor closes anything — and a `type="stop"` with no matching open, or one
+    // that closes at the very beat it opened, is silently skipped: there is
+    // nothing to ramp across.
     private static func _handleWedge(_ wedge: MXLWedge,
                                      at beatTime: BeatTime,
                                      staff: UInt?,
@@ -217,27 +205,18 @@ extension MusicXML.Importer.Walker {
         case .crescendo,
              .diminuendo:
             context.pendingWedges[wedge.number] = MusicXML.Importer.PendingWedge(beatTime: beatTime,
-                                                                                 dynamic: context.lastDirectionDynamic(on: staff),
                                                                                  kind: wedge.kind,
                                                                                  staff: staff)
 
         case .stop:
             guard let pending = context.pendingWedges.removeValue(forKey: wedge.number),
-                  beatTime != pending.beatTime
+                  beatTime > pending.beatTime
             else { return }
 
-            let endDynamic = _shifted(pending.dynamic, kind: pending.kind)
-
-            context.directionDynamicEvents.append(MusicXML.Importer.Context.DynamicEvent(beatTime: pending.beatTime,
-                                                                                         dynamic: pending.dynamic,
-                                                                                         kind: .rampBoundary,
-                                                                                         staff: pending.staff))
-            context.directionDynamicEvents.append(MusicXML.Importer.Context.DynamicEvent(beatTime: beatTime,
-                                                                                         dynamic: endDynamic,
-                                                                                         kind: .rampBoundary,
-                                                                                         staff: pending.staff))
-
-            context.lastDirectionDynamics[pending.staff] = endDynamic
+            context.directionDynamicEvents.append(DynamicEvent(beatTime: pending.beatTime,
+                                                               kind: .hairpin(direction: pending.kind == .crescendo ? .crescendo : .diminuendo,
+                                                                              end: beatTime),
+                                                               staff: pending.staff))
         }
     }
 
@@ -275,20 +254,6 @@ extension MusicXML.Importer.Walker {
         return convertToBeatTime(context.measureStart + base)
     }
 
-    private static func _recordDirectionDynamic(_ dynamic: Dynamic,
-                                                at beatTime: BeatTime,
-                                                mark: String? = nil,
-                                                staff: UInt? = nil,
-                                                _ context: inout MusicXML.Importer.Context) {
-        context.directionDynamicEvents.append(MusicXML.Importer.Context.DynamicEvent(beatTime: beatTime,
-                                                                                     dynamic: dynamic,
-                                                                                     kind: .step,
-                                                                                     mark: mark,
-                                                                                     staff: staff))
-
-        context.lastDirectionDynamics[staff] = dynamic
-    }
-
     // A chord tone's own `dynamics` is recorded exactly like its lead note's
     // — both are individually written `<note>` elements, each free to carry
     // (or omit) the attribute.
@@ -313,22 +278,6 @@ extension MusicXML.Importer.Walker {
         }
 
         return result
-    }
-
-    // One step along `dynamicScale` in the given wedge kind's direction,
-    // clamped at either end — a wedge beyond `ffff` stays `ffff`, one
-    // beyond `pppp` stays `pppp`, rather than producing no shift at all.
-    // `kind` is always `.crescendo` or `.diminuendo` in practice: those are
-    // the only cases `_handleWedge` ever stores in `pendingWedges`.
-    private static func _shifted(_ dynamic: Dynamic,
-                                 kind: MXLWedge.Kind) -> Dynamic {
-        guard let index = dynamicScale.firstIndex(of: dynamic)
-        else { return dynamic }
-
-        let shift = kind == .crescendo ? 1 : -1
-        let clampedIndex = min(max(index + shift, 0), dynamicScale.count - 1)
-
-        return dynamicScale[clampedIndex]
     }
 
     private static func _slurExtra(_ slur: MXLSlur) -> Extra? {
@@ -457,9 +406,9 @@ extension MusicXML.Importer.Walker {
             let staff = direction.staff?.uintValue
 
             if let dynamic = direction.sound.flatMap(convertToDynamic) ?? convertToDynamic(direction) {
-                Self._recordDirectionDynamic(dynamic, at: beatTime, staff: staff, &context)
+                context.directionDynamicEvents.append(DynamicEvent(beatTime: beatTime, kind: .mark(dynamic), staff: staff))
             } else if let mark = dynamicMarkText(direction) {
-                Self._recordDirectionDynamic(context.lastDirectionDynamic(on: staff), at: beatTime, mark: mark, staff: staff, &context)
+                context.directionDynamicEvents.append(DynamicEvent(beatTime: beatTime, kind: .text(mark), staff: staff))
             }
 
             if let wedge = extractWedge(direction) {
@@ -496,7 +445,7 @@ extension MusicXML.Importer.Walker {
             }
 
             if let dynamic = convertToDynamic(sound) {
-                Self._recordDirectionDynamic(dynamic, at: beatTime, &context)
+                context.directionDynamicEvents.append(DynamicEvent(beatTime: beatTime, kind: .mark(dynamic)))
             }
 
             context.recordPedals(sound, at: beatTime)

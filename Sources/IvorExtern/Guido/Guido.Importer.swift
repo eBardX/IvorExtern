@@ -83,7 +83,7 @@ extension Guido.Importer {
         let voices = zip(partNames, contexts).map { name, context in
             Part(name: name,
                  noteTable: context.noteTable,
-                 dynamicMap: _makeDynamicMap(context.dynamicEvents),
+                 dynamicMap: DynamicMapBuilder.dynamicMap(of: context.dynamicEvents),
                  instrumentTable: _makeInstrumentTable(context.instrumentEvents,
                                                        firstAttack: context.noteTable.timeRange?.lowerBound,
                                                        instruments: instruments),
@@ -174,44 +174,6 @@ extension Guido.Importer {
         return counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
             ?? context.staffChanges.first?.staff
             ?? ownStaff
-    }
-
-    // Unlike `_makeTempoMap`, this isn't a uniform reassert-then-insert step
-    // builder: a `.step` event (an `\intensity` mark) still gets that
-    // treatment, since it is an instant change, but a `.rampBoundary` event
-    // (one endpoint of a `\crescendo`/`\diminuendo`) is inserted plainly and
-    // left for `DynamicMap`'s own linear interpolation to glide across —
-    // reasserting it first would turn the glide back into a step. Dynamics
-    // are per-voice, unlike tempo, so this runs once per voice rather than
-    // once for the whole score.
-    private static func _makeDynamicMap(_ events: [Guido.Importer.Context.DynamicEvent]) -> DynamicMap<BeatTime> {
-        var dynamicMap = DynamicMap<BeatTime>()
-        var prevDynamic: Dynamic = .mp
-
-        for event in events.sorted(by: { $0.beatTime < $1.beatTime }) {
-            switch event.kind {
-            case .rampBoundary:
-                dynamicMap.insert(time: event.beatTime,
-                                  dynamic: event.dynamic)
-
-            case .step:
-                if event.mark == nil, event.beatTime != .zero {
-                    dynamicMap.insert(time: event.beatTime,
-                                      dynamic: prevDynamic)
-                }
-
-                dynamicMap.insert(time: event.beatTime,
-                                  dynamic: event.dynamic,
-                                  extras: event.mark.map {
-                                      Extras(elements: [Extra(name: Extra.dynamicMark.name,
-                                                              values: [.string($0)])])
-                                  })
-            }
-
-            prevDynamic = event.dynamic
-        }
-
-        return dynamicMap
     }
 
     // Unlike `_makeDynamicMap`/`_makeTempoMap`, no reassert-then-insert step

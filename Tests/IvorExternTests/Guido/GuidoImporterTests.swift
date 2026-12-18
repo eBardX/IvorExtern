@@ -240,7 +240,7 @@ extension GuidoImporterTests {
         let part = try #require(standardBeatParts(of: readGuido(#"[ \cresc( c d ) e ]"#))?.first)
 
         #expect(part.dynamicMap.map(\.time) == [.zero, beat(1, 2)])
-        #expect(part.dynamicMap.map(\.dynamic) == [.mp, .mf])
+        #expect(part.dynamicMap.map(\.dynamic) == [.mp, .f])
     }
 
     @Test
