@@ -19,8 +19,10 @@ internal import XestiTools
 // `pendingTiedIndices`) — not yet in `noteTable`: the next note or chord
 // continues it with a tone of the same pitch, or it ends where it was
 // written (see `HeldTies`). `tempoEvents` collects every `\tempo`
-// tag's resolved beats-per-minute, in source order, for the importer to
-// fold into a `TempoMap` once every voice has been walked.
+// tag and `tempoChanges` every `\accelerando`/`\ritardando`, in source order,
+// for the importer to fold into a `TempoMap` once every voice has been walked
+// (see `TempoMapBuilder`). `pendingTempoChanges` holds an open change until
+// its end, as `pendingDynamicRamps` does a ramp.
 //
 // `dynamicEvents` collects both `\intensity` marks and every
 // `\crescendo`/`\diminuendo` ramp, for `DynamicMapBuilder` to make the
@@ -89,12 +91,14 @@ extension Guido.Importer {
         internal var pendingDynamicRamps: [GMNTag.Ident?: (beatTime: BeatTime, direction: GMNDynamicRamp.Direction)] = [:]
         internal var pendingNote: Guido.Importer.PendingNote?
         internal var pendingNoteExtras: [Extra] = []
+        internal var pendingTempoChanges: [GMNTag.Ident?: (beatTime: BeatTime, tag: GMNTempoChange)] = [:]
         internal var pendingTiedIndices: Set<Int> = []
         internal var staffChanges: [(beatTime: BeatTime, staff: Int)] = []
         internal var stagedGrace: NoteTable<BeatTime, Pitch>.GraceFigure?
         internal var stagedOrnamentTags: [GMNTag] = []
         internal var sustainTable: PedalTable<BeatTime> = PedalTable()
-        internal var tempoEvents: [(beatTime: BeatTime, tempo: Tempo, text: String?)] = []
+        internal var tempoChanges: [Guido.Importer.TempoChange] = []
+        internal var tempoEvents: [Guido.Importer.TempoEvent] = []
         internal var tieArmed = false
         internal var warningCounts: [ExternWarning.Kind: Int] = [:]
     }
@@ -128,7 +132,7 @@ extension Guido.Importer.Context {
     // with a new arpeggio group if it's rolled.
     internal mutating func considerTie(_ notes: [Guido.Note],
                                        tiedIndices: Set<Int> = [],
-                                       attackTime: BeatTime,
+                                       attack: BeatTime,
                                        ornaments: Guido.Importer.Ornaments = .init()) throws(Guido.Error) {
         if tieArmed,
            var pending = pendingNote,
@@ -153,7 +157,7 @@ extension Guido.Importer.Context {
             }
 
             try flushPendingNote()
-            pendingNote = Guido.Importer.PendingNote(attackTime: attackTime,
+            pendingNote = Guido.Importer.PendingNote(attack: attack,
                                                      extras: pendingNoteExtras,
                                                      notes: notes,
                                                      ornaments: ornaments)
@@ -161,7 +165,7 @@ extension Guido.Importer.Context {
         }
 
         if let pending = pendingNote {
-            lastEvent = (attack: pending.attackTime,
+            lastEvent = (attack: pending.attack,
                          duration: pending.notes.map { convertToBeatDuration($0.duration) }.max() ?? .zero)
         }
 
@@ -172,7 +176,7 @@ extension Guido.Importer.Context {
     // Each tone is tied on its own (see `heldTies`): all of them by a bare
     // `\tieEnd` after them, while `tieArmed`, or one by a `\tieBegin` in its
     // chord segment. A note or chord tied as a whole to a matching one has
-    // already merged with it (see `considerTie(_:tiedIndices:attackTime:)`),
+    // already merged with it (see `considerTie(_:tiedIndices:attack:)`),
     // so this is what keeps a tie on one tone of a chord
     // (`{ \tieBegin:1 c, e } { c \tieEnd:1, g }`), or one that a tag
     // interrupts.
@@ -194,7 +198,7 @@ extension Guido.Importer.Context {
             guard let pitch = pitches[index]
             else { continue }
 
-            tones.append(HeldTies.Tone(attack: pending.attackTime,
+            tones.append(HeldTies.Tone(attack: pending.attack,
                                        duration: convertToBeatDuration(note.duration),
                                        extras: extras,
                                        isTied: tieArmed || pendingTiedIndices.contains(index),
@@ -206,6 +210,22 @@ extension Guido.Importer.Context {
         heldTies.commit(tones, into: &noteTable)
         pendingNote = nil
         pendingTiedIndices = []
+    }
+
+    // Marks a breath after the last note or chord: the pending one, or if
+    // something has come between them (a rest, say), whichever was attacked
+    // last. One before any note marks nothing.
+    internal mutating func markBreath() {
+        guard pendingNote == nil
+        else { pendingNote?.extras.append(.breathMark); return }
+
+        guard let lastAttack = noteTable.map(\.attack).max()
+        else { return }
+
+        for note in Array(noteTable) where note.attack == lastAttack {
+            noteTable.updateExtras(noteID: note.noteID,
+                                   extras: (note.extras ?? Extras(elements: [])).inserting(.breathMark))
+        }
     }
 
     // Records the key of a `\key` tag here (see `keyEvents`).

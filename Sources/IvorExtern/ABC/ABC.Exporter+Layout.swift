@@ -78,4 +78,28 @@ extension ABC.Exporter {
 
         return (clefs, layouts.contains { $0.voices.count > 1 } ? groups.joined(separator: " ") : nil)
     }
+
+    // Each of `voices` as it's written, `clefs` giving the clef each one writes.
+    // A reader takes a `treble-8` clef's notes to sound an octave lower, so a
+    // voice with one is written an octave up.
+    internal static func writtenVoices(_ voices: [Part<BeatTime, Pitch>],
+                                       clefs: [ABCClef?],
+                                       in work: Work,
+                                       concertKeyTable: KeyTable<BeatTime>) throws(ABC.Error) -> [WrittenVoice] {
+        var result: [WrittenVoice] = []
+
+        for (index, voice) in voices.enumerated() {
+            do {
+                let written = try WrittenPart(voice,
+                                              in: work,
+                                              raisesOctave: clefs[index]?.ottava == .bassa)
+
+                result.append(WrittenVoice(written, concertKeyTable: concertKeyTable))
+            } catch {
+                throw ABC.Error.unrepresentablePitch("\(error.pitch) in voice \(index + 1) at beat \(error.time)")
+            }
+        }
+
+        return result
+    }
 }

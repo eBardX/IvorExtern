@@ -71,7 +71,7 @@ extension Guido.Exporter {
     // exactly where the model says it should.
     private static func _boundaries(tones: [ExportTone],
                                     directives: [(BeatTime, GMNTag)],
-                                    tempos: [(BeatTime, GMNTempo)],
+                                    tempos: [(BeatTime, GMNTag)],
                                     annotations: [DynamicAnnotation],
                                     barTimes: Set<BeatTime>,
                                     keyTimes: [BeatTime],
@@ -319,7 +319,7 @@ extension Guido.Exporter {
     // continues; any other boundary has no tied note across it.
     private static func _makeChunks(slices: [ExportSlice],
                                     directives: [(BeatTime, GMNTag)],
-                                    tempos: [(BeatTime, GMNTempo)],
+                                    tempos: [(BeatTime, GMNTag)],
                                     annotations: [DynamicAnnotation],
                                     barTimes: Set<BeatTime>,
                                     meterTags: [BeatTime: GMNMeter],
@@ -338,7 +338,7 @@ extension Guido.Exporter {
             symbols += keyTags[start].map { [.tag(.key($0))] } ?? []
 
             while tempoIndex < tempos.count, tempos[tempoIndex].0 <= start {
-                symbols.append(.tag(.tempo(tempos[tempoIndex].1)))
+                symbols.append(.tag(tempos[tempoIndex].1))
                 tempoIndex += 1
             }
 
@@ -375,6 +375,13 @@ extension Guido.Exporter {
             chunks.append((start, symbols))
         }
 
+        // A ramp that ends with the music ends after its last note.
+        let trailing = tempos[tempoIndex...]
+
+        if let last = chunks.indices.last, case .tempoChange = trailing.first?.1 {
+            chunks[last].symbols += trailing.map { .tag($0.1) }
+        }
+
         return chunks
     }
 
@@ -395,7 +402,7 @@ extension Guido.Exporter {
             .enumerated()
             .sorted { ($0.element.0, $0.offset) < ($1.element.0, $1.offset) }
             .map(\.element)
-        let tempos = _tempoDirectives(tempoMap)
+        let tempos = convertToGuidoTempoTags(tempoMap)
         let annotations = _dynamicAnnotations(part.dynamicMap)
         let barTimes = Set(bars.dropFirst().map(\.start))
         let endTime = bars.last?.end ?? .zero
@@ -408,7 +415,7 @@ extension Guido.Exporter {
         var keyTags: [BeatTime: GMNKey] = [:]
 
         for entry in keyTable where entry.time < endTime || entry.time == .zero {
-            keyTags[entry.time] = convertToGMNKey(entry.key)
+            keyTags[entry.time] = convertToGuidoKey(entry.key)
         }
 
         let sortedBoundaries = _boundaries(tones: tones,
@@ -576,22 +583,16 @@ extension Guido.Exporter {
 
         if !releasedTones.isEmpty {
             symbols += _trailingSlurEndSymbols(releasedTones.map(\.extras))
+            symbols += _trailingBreathSymbols(releasedTones.map(\.extras))
             writer.carryFigureAfter(releasedTones)
         }
 
         return symbols
     }
 
-    private static func _tempoDirectives(_ tempoMap: TempoMap) -> [(BeatTime, GMNTempo)] {
-        var directives: [(BeatTime, GMNTempo)] = []
-
-        for entry in tempoMap {
-            if let gTempo = convertToGuidoTempo(entry.tempo, text: stringValue(entry.extras, .tempoText)) {
-                directives.append((entry.beatTime, gTempo))
-            }
-        }
-
-        return directives
+    // A `\breathMark`, written after the note or chord it follows.
+    private static func _trailingBreathSymbols(_ extrasList: [Extras?]) -> [GMNSymbol] {
+        _unionElements(extrasList).contains { $0.name == Extra.breathMark.name } ? [.tag(.breathMark(GMNBreathMark()))] : []
     }
 
     // A `\slurEnd:n` marker, written immediately after a note/chord's own
@@ -616,7 +617,7 @@ extension Guido.Exporter {
     }
 
     // Wraps `symbols` (a slice's own note/chord symbol(s)) one layer per
-    // Tier 1/fingering/breathMark extra present, innermost-first, from the
+    // Tier 1/fingering extra present, innermost-first, from the
     // tones attacked there (a tie-continuation carries no repeated
     // wrapping). `body:`-form tags are the only
     // shape guidolib's own template gives most of these kinds — see

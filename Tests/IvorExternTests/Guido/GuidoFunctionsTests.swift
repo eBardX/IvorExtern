@@ -32,6 +32,29 @@ extension GuidoFunctionsTests {
         #expect(convertToDynamic("cresc.") == nil)
     }
 
+    @Test(arguments: [("violin", "treble"),
+                      ("G2", "treble"),
+                      ("g -8", "treble8vb"),
+                      ("c", "alto"),
+                      ("f", "bass"),
+                      ("c1", nil)] as [(String, String?)])
+    func convertToExportClef_guidoClef_readsAliases(type: String,
+                                                    expected: String?) {
+        #expect(convertToExportClef(guidoClef: type) == expected)
+    }
+
+    @Test(arguments: ["alto", "bass", "percussion", "tenor", "treble", "treble8vb"])
+    func convertToGuidoClefType_exportClefNames_roundTrip(_ name: String) throws {
+        let type = try #require(convertToGuidoClefType(name))
+
+        #expect(convertToExportClef(guidoClef: type) == name)
+    }
+
+    @Test
+    func convertToGuidoClefType_unknownName_returnsNil() {
+        #expect(convertToGuidoClefType("soprano") == nil)
+    }
+
     @Test
     func convertToGuidoIntensity_namedLevels_roundTrip() throws {
         let dynamics: [Dynamic] = [.pppp, .ppp, .pp, .p, .mp, .mf, .f, .ff, .fff, .ffff]
@@ -132,7 +155,6 @@ extension GuidoFunctionsTests {
     }
 
     @Test(arguments: [Extra.accent,
-                      .breathMark,
                       .downBow,
                       .harmonic,
                       .marcato,

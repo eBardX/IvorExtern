@@ -83,6 +83,43 @@ extension PedalFunctionsTests {
     }
 
     @Test
+    func simplifyingPedals_everyContent_simplifiesItsParts() throws {
+        let half = Pedal.Level(Number(numerator: 1, denominator: 2))
+        let beatPedals: [Pedal: PedalTable<BeatTime>] = [.sustain: beatSustainTable([(.zero, .down), (beat(1, 4), half), (beat(1, 2), .up)])]
+        let wallPedals: [Pedal: PedalTable<WallTime>] = [.sustain: wallSustainTable([(0, .down), (1, half), (2, .up)])]
+        let contents: [Work.Content] = [.absoluteBeat([Part(name: "A", pedals: beatPedals)], TempoMap(), MeterTable(), KeyTable()),
+                                        .absoluteWall([Part(name: "B", pedals: wallPedals)], KeyTable()),
+                                        .keyboardBeat([Part(name: "C", pedals: beatPedals)], TempoMap(), MeterTable(), KeyTable()),
+                                        .keyboardWall([Part(name: "D", pedals: wallPedals)], KeyTable()),
+                                        .standardBeat([Part(name: "E", pedals: beatPedals)], TempoMap(), MeterTable(), KeyTable()),
+                                        .standardWall([Part(name: "F", pedals: wallPedals)], KeyTable())]
+
+        for content in contents {
+            let levels: [Pedal.Level]? = switch try simplifyingPedals(of: Work(content: content), .snap).content.cases {
+            case let .absoluteBeat(parts, _, _, _):
+                parts[0].pedals[.sustain]?.map(\.level)
+
+            case let .absoluteWall(parts, _):
+                parts[0].pedals[.sustain]?.map(\.level)
+
+            case let .keyboardBeat(parts, _, _, _):
+                parts[0].pedals[.sustain]?.map(\.level)
+
+            case let .keyboardWall(parts, _):
+                parts[0].pedals[.sustain]?.map(\.level)
+
+            case let .standardBeat(parts, _, _, _):
+                parts[0].pedals[.sustain]?.map(\.level)
+
+            case let .standardWall(parts, _):
+                parts[0].pedals[.sustain]?.map(\.level)
+            }
+
+            #expect(levels == [.down, .up])
+        }
+    }
+
+    @Test
     func simplifyingPedals_simplifiesEveryPart() throws {
         let half = Pedal.Level(Number(numerator: 1, denominator: 2))
         var parts = makeKeyboardWallParts([[(0, 1, 60)], [(0, 1, 64)]])

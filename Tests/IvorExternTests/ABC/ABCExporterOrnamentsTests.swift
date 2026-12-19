@@ -90,6 +90,26 @@ extension ABCExporterOrnamentsTests {
     }
 
     @Test
+    func warnings_executionsOfEveryKindAreDropped() throws {
+        let third = try proportion(1, 3)
+        let event = try #require(BeatNotes.GraceFigure.Event(pitches: [.d4]))
+        let timedEvent = try #require(BeatNotes.GraceFigure.Event(pitches: [.d4], execution: .init(fromMain: .share(third))))
+        let timedFigure = try #require(BeatNotes.GraceFigure(events: [event], execution: .init(fromMain: .share(third))))
+        let figureOfTimedEvents = try #require(BeatNotes.GraceFigure(events: [timedEvent]))
+        let trill = try #require(BeatNotes.Ornament(sign: .trill, partner: .step(.above, written: .dFlat4)))
+        let ornamentations: [BeatNotes.Ornamentation] = [.init(graceBefore: timedFigure),
+                                                         .init(graceBefore: figureOfTimedEvents),
+                                                         .init(arpeggio: .init(group: 1, execution: .init(anchor: .lastOnBeat))),
+                                                         .init(fermata: Fermata(execution: .init(isPlayed: true))),
+                                                         .init(arpeggio: .init(group: 1, direction: .down)),
+                                                         .init(ornament: trill)]
+
+        for ornamentation in ornamentations {
+            #expect(try abcExportWarnings(ornamentedNoteWork(ornamentation)) == [ExternWarning(kind: .droppedExecution, count: 1, workIndex: 0)])
+        }
+    }
+
+    @Test
     func warnings_figureAfterMovesToTheNextNote() throws {
         let work = try readABC("""
             X:1
@@ -128,5 +148,33 @@ extension ABCExporterOrnamentsTests {
 
         #expect(try abcExportWarnings(standardBeatWork(parts: [part])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0),
                                                                            ExternWarning(kind: .splitArpeggio, count: 1, workIndex: 0)])
+    }
+
+    @Test
+    func write_graceLengthABCCannotHold_becomesTheUnit() throws {
+        let length = try #require(PositiveDuration(dur(1, 12)))
+        let event = try #require(BeatNotes.GraceFigure.Event(pitches: [.d4], length: length))
+        let figure = try #require(BeatNotes.GraceFigure(events: [event]))
+
+        #expect(try writeABC(ornamentedNoteWork(.init(graceBefore: figure))).contains("{D}C"))
+    }
+
+    @Test
+    func write_twoNoteTremoloOfATripletLength_writesAPlainNote() throws {
+        let strokes = try #require(TremoloStrokes(uintValue: 2))
+        let tremolo = try #require(BeatNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4])))
+        let text = try writeABC(ornamentedNoteWork(.init(ornament: tremolo), duration: dur(1, 6)))
+
+        #expect(!text.contains("!trem"))
+        #expect(try standardBeatParts(of: readABC(text))?.first?.mergedNoteTable.map(\.startPitch) == [.c4])
+    }
+
+    @Test
+    func write_unmeasuredTremolo_hasThreeStrokes() throws {
+        let single = try #require(BeatNotes.Ornament(sign: .tremolo(.unmeasured), partner: .repeat))
+        let double = try #require(BeatNotes.Ornament(sign: .tremolo(.unmeasured), partner: .pitches([.e4])))
+
+        #expect(try writeABC(ornamentedNoteWork(.init(ornament: single))).contains("!///!C"))
+        #expect(try writeABC(ornamentedNoteWork(.init(ornament: double))).contains("!trem3!"))
     }
 }

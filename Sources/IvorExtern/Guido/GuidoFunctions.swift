@@ -259,8 +259,9 @@ internal func convertToGuidoPitchText(_ pitch: Pitch,
 // `GMNArticulation`/ `GMNOrnament` kind but `\stacc` only has guidolib's
 // bracketing `.whole` form — no open-span `Begin`/`End` alternative — so
 // `body:` (not a sibling `Begin`/`End` pair) is this vocabulary's one uniform
-// wrapping shape; `\breathMark`/`\fingering` take the same shape for
-// consistency, even though guidolib's own template doesn't require it of them.
+// wrapping shape; `\fingering` takes the same shape for consistency, even though
+// guidolib's own template doesn't require it. A `\breathMark` has no body, so
+// the exporter writes it after its note instead.
 // Guido has no free-text escape hatch the way ABC's open decoration names or
 // MusicXML's `other…` cases do, so the `articulation` catch-all extra has
 // nothing to convert to here and is silently dropped on export — a real,
@@ -277,9 +278,6 @@ internal func convertToGuidoTag(_ extra: Extra, body: [GMNSymbol]) -> GMNTag? {
         _convertToPizzicatoType(extra).flatMap {
             GMNArticulation(kind: .pizzicato, type: $0, body: body).map { GMNTag.articulation($0) }
         }
-
-    case Extra.breathMark.name:
-        .breathMark(GMNBreathMark(body: body))
 
     case Extra.downBow.name:
         GMNArticulation(kind: .bow, type: "down", body: body).map { GMNTag.articulation($0) }

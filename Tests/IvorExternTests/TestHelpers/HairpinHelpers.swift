@@ -1,0 +1,142 @@
+// © 2026 John Gary Pusey (see LICENSE.md)
+
+@testable import IvorExtern
+import IvorModel
+import IvorTiming
+import IvorTuning
+import Testing
+import XestiNumbers
+
+// The levels `DynamicMapBuilder` makes of `events`.
+internal func builtDynamicLevels(_ events: [DynamicEvent]) -> [DynamicLevel] {
+    DynamicMapBuilder.dynamicMap(of: events).map { DynamicLevel(time: $0.time, dynamic: $0.dynamic) }
+}
+
+internal func dynamicLevels(_ levels: [(Number, Dynamic)]) -> [DynamicLevel] {
+    levels.map { DynamicLevel(time: BeatTime($0.0), dynamic: $0.1) }
+}
+
+internal func hairpinEvent(_ direction: DynamicEvent.Direction,
+                           _ start: Number,
+                           _ end: Number) -> DynamicEvent {
+    DynamicEvent(beatTime: BeatTime(start), kind: .hairpin(direction: direction, end: BeatTime(end)))
+}
+
+internal func markEvent(_ time: Number,
+                        _ dynamic: Dynamic) -> DynamicEvent {
+    DynamicEvent(beatTime: BeatTime(time), kind: .mark(dynamic))
+}
+
+internal func hairpinABC(_ item: HairpinItem) -> String {
+    switch item {
+    case .close:
+        "!<)!"
+
+    case let .mark(name):
+        "!\(name)!"
+
+    case .note:
+        "C"
+
+    case .open:
+        "!<(!"
+    }
+}
+
+internal func hairpinGuido(_ item: HairpinItem) -> String {
+    switch item {
+    case .close:
+        #"\crescEnd"#
+
+    case let .mark(name):
+        #"\intens<"\#(name)">"#
+
+    case .note:
+        "c1/4"
+
+    case .open:
+        #"\crescBegin"#
+    }
+}
+
+internal func hairpinItemXML(_ item: HairpinItem) -> String {
+    switch item {
+    case .close:
+        #"<direction><direction-type><wedge type="stop"/></direction-type></direction>"#
+
+    case let .mark(name):
+        "<direction><direction-type><dynamics><\(name)/></dynamics></direction-type></direction>"
+
+    case .note:
+        hairpinNoteXML(voice: 1, staff: 1)
+
+    case .open:
+        #"<direction><direction-type><wedge type="crescendo"/></direction-type></direction>"#
+    }
+}
+
+internal func hairpinMusicXML(_ measure: String) -> String {
+    """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <score-partwise version="4.0">
+      <part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list>
+      <part id="P1"><measure number="1">\(measure)</measure></part>
+    </score-partwise>
+    """
+}
+
+internal func hairpinNoteXML(voice: Int,
+                             staff: Int) -> String {
+    """
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration>\
+    <voice>\(voice)</voice><type>quarter</type><staff>\(staff)</staff></note>
+    """
+}
+
+// Each entry as its time, in quarter notes, and its level.
+internal func hairpinSummary(_ dynamicMap: DynamicMap<BeatTime>) -> [String] {
+    let names: [Dynamic: String] = [.pp: "pp", .p: "p", .mf: "mf", .f: "f", .ff: "ff", .fff: "fff", .ffff: "ffff"]
+
+    return dynamicMap.map { "\(BeatTime($0.time.numberValue * 4).plain) \(names[$0.dynamic] ?? $0.dynamic.plain)" }
+}
+
+internal func hairpinLevels(_ format: HairpinFormat,
+                            _ items: [HairpinItem]) throws -> [String] {
+    let part = switch format {
+    case .abc:
+        try #require(standardBeatParts(of: readABC("X:1\nT:T\nL:1/4\nK:C\n" + items.map(hairpinABC).joined(separator: " ")))?.first)
+
+    case .guido:
+        try #require(standardBeatParts(of: readGuido("[ " + items.map(hairpinGuido).joined(separator: " ") + " ]"))?.first)
+
+    case .musicXML:
+        try onlyMusicXMLPart(hairpinMusicXML("<attributes><divisions>1</divisions></attributes>"
+                + items.map(hairpinItemXML).joined()))
+    }
+
+    return hairpinSummary(part.dynamicMap)
+}
+
+// A whole note's worth of quarter notes, then one more, out to `format` and back.
+internal func hairpinRoundTrip(_ format: HairpinFormat,
+                               _ entries: [(Number, Dynamic)]) throws -> [String] {
+    var noteTable = NoteTable<BeatTime, Pitch>()
+
+    for index in 0...4 {
+        noteTable.insert(attack: BeatTime(Number(numerator: index, denominator: 4)), duration: dur(1, 4), pitch: "C4")
+    }
+
+    let work = standardBeatWork(parts: [Part(name: "", noteTable: noteTable, dynamicMap: makeDynamicMap(entries))])
+    let recovered = switch format {
+    case .abc:
+        try readABC(writeABC(work))
+
+    case .guido:
+        try readGuido(writeGuido(work))
+
+    case .musicXML:
+        try roundTrip(work, exporter: MusicXML.Exporter(), importer: MusicXML.Importer(), fileFormat: .musicXML)
+    }
+
+    return try hairpinSummary(#require(standardBeatParts(of: recovered)?.first).dynamicMap)
+}

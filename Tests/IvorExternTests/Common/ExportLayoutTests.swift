@@ -85,6 +85,18 @@ extension ExportLayoutTests {
     }
 
     @Test
+    func init_someStaffHints_keyboardGivesTheRestStavesOfTheirOwn() {
+        let piano = unhintedPart(instrument: "Acoustic Grand Piano")
+        let flute = unhintedPart(instrument: "Flute")
+        let strands = [Strand(noteTable: quarterNotes([.c5]), extras: staffExtras(1)), Strand(noteTable: quarterNotes([.c3]))]
+        let keyboardPart = Part(name: "Piano", strands: strands, instrumentTable: piano.instrumentTable)
+        let otherPart = Part(name: "Flute", strands: strands, instrumentTable: flute.instrumentTable)
+
+        #expect(ExportLayout(part: keyboardPart, in: testWork()).voices.map(\.staff) == [1, 2])
+        #expect(ExportLayout(part: otherPart, in: testWork()).voices.map(\.staff) == [1, 1])
+    }
+
+    @Test
     func init_staffHints_numberTheStavesWithoutGaps() {
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.c3]), extras: staffExtras(5)),
@@ -109,6 +121,17 @@ extension ExportLayoutTests {
         #expect(voiceParts.map { $0.mergedNoteTable.map(\.startPitch) } == [[.c5], [.c3]])
         #expect(voiceParts[0].pedals[.sustain]?.count == 2)
         #expect(voiceParts[1].pedals.isEmpty)
+    }
+
+    @Test
+    func voiceParts_harpPedals_goToTheLastVoice() throws {
+        let part = try Part(name: "Harp",
+                            strands: [Strand(noteTable: quarterNotes([.c5]), extras: staffExtras(1)),
+                                      Strand(noteTable: quarterNotes([.c3]), extras: staffExtras(2))],
+                            harpPedals: harpPedalTable(changes: [(.zero, "")]))
+        let voiceParts = ExportLayout(part: part, in: testWork()).voiceParts(of: part)
+
+        #expect(voiceParts.map(\.harpPedals.count) == [0, 1])
     }
 
     @Test

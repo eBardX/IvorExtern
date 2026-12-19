@@ -111,9 +111,13 @@ extension Guido.Importer {
             return part
         }
 
+        var tempoMapBuilder = TempoMapBuilder(events: contexts.flatMap(\.tempoEvents),
+                                              changes: contexts.flatMap(\.tempoChanges),
+                                              attacks: contexts.flatMap { $0.noteTable.map(\.attack) })
+
         return Work(name: determineWorkName(validated),
                     content: .standardBeat(fillEmptyPartNames(parts),
-                                           _makeTempoMap(contexts.flatMap(\.tempoEvents)),
+                                           tempoMapBuilder.build(),
                                            _makeMeterTable(contexts.first),
                                            _makeKeyTable(contexts.first)),
                     info: determineWorkInfo(validated),
@@ -176,7 +180,7 @@ extension Guido.Importer {
             ?? ownStaff
     }
 
-    // Unlike `_makeDynamicMap`/`_makeTempoMap`, no reassert-then-insert step
+    // Unlike `TempoMapBuilder`, no reassert-then-insert step
     // is needed: `InstrumentTable`'s own subscript already reads as a step
     // function — the entry in effect at or before a queried time, with no
     // interpolation — so one plain insert per `\instrument` tag is enough.
@@ -243,34 +247,6 @@ extension Guido.Importer {
         let end = context.currentBeatTime
 
         return makeMeterTable(context.barlines.filter { $0.beatTime < end || $0.beatTime == .zero })
-    }
-
-    // Mirrors `MIDI.Importer`'s own `TempoMap` builder: inserting both the
-    // previous tempo and the new one at the same beat time turns what would
-    // otherwise interpolate into a step, since a `\tempo` tag is an instant
-    // change, not a curve.
-    private static func _makeTempoMap(_ events: [(beatTime: BeatTime, tempo: Tempo, text: String?)]) -> TempoMap {
-        var tempoMap = TempoMap()
-        var prevTempo: Tempo = .default
-
-        for event in events.sorted(by: { $0.beatTime < $1.beatTime }) {
-            if event.beatTime != .zero {
-                tempoMap.insert(beatTime: event.beatTime,
-                                tempo: prevTempo)
-            }
-
-            let extras = event.text.map {
-                Extras(elements: [Extra(name: Extra.tempoText.name, values: [.string($0)])])
-            }
-
-            tempoMap.insert(beatTime: event.beatTime,
-                            tempo: event.tempo,
-                            extras: extras)
-
-            prevTempo = event.tempo
-        }
-
-        return tempoMap
     }
 
     // An accolade's `range` ("1-2", or "3"), as staff numbers.

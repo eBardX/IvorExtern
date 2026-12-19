@@ -70,6 +70,12 @@ extension MusicXMLFunctionsTests {
     }
 
     @Test
+    func convertToExportClef_unnamedClef_returnsNil() {
+        #expect(convertToExportClef(MXLClef.Content(sign: .c, line: MXLStaffLinePosition(intValue: 1))) == nil)
+        #expect(convertToExportClef(MXLClef.Content(sign: .tab)) == nil)
+    }
+
+    @Test
     func convertToInstrumentName_midiProgramFallback_looksUpGeneralMIDIName() throws {
         let program = try #require(MXLMidi128(uintValue: 41))
         let midiInstrument = MXLMidiInstrument(id: "P1-I1", midiProgram: program)
@@ -118,6 +124,18 @@ extension MusicXMLFunctionsTests {
                                      instrument: [scoreInstrument])
 
         #expect(convertToInstrumentName(scorePart) == "Violin")
+    }
+
+    @Test(arguments: ["alto", "bass", "percussion", "tenor", "treble", "treble8vb"])
+    func convertToMusicXMLClef_exportClefNames_roundTrip(_ name: String) throws {
+        let clef = try #require(convertToMusicXMLClef(name))
+
+        #expect(convertToExportClef(clef) == name)
+    }
+
+    @Test
+    func convertToMusicXMLClef_unknownName_returnsNil() {
+        #expect(convertToMusicXMLClef("soprano") == nil)
     }
 
     @Test

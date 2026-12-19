@@ -1,0 +1,28 @@
+// © 2026 John Gary Pusey (see LICENSE.md)
+
+@testable import IvorExtern
+import IvorModel
+import Testing
+
+struct DynamicEventKindTests {
+}
+
+// MARK: -
+
+extension DynamicEventKindTests {
+    @Test
+    func equality() {
+        #expect(DynamicEvent.Kind.hairpin(direction: .crescendo, end: beat(1, 4)) == .hairpin(direction: .crescendo, end: beat(1, 4)))
+        #expect(DynamicEvent.Kind.mark(.p) == .mark(.p))
+        #expect(DynamicEvent.Kind.text("sfz") == .text("sfz"))
+    }
+
+    @Test
+    func inequality() {
+        #expect(DynamicEvent.Kind.hairpin(direction: .crescendo, end: beat(1, 4)) != .hairpin(direction: .diminuendo, end: beat(1, 4)))
+        #expect(DynamicEvent.Kind.hairpin(direction: .crescendo, end: beat(1, 4)) != .hairpin(direction: .crescendo, end: beat(1, 2)))
+        #expect(DynamicEvent.Kind.mark(.p) != .mark(.f))
+        #expect(DynamicEvent.Kind.mark(.p) != .text("p"))
+        #expect(DynamicEvent.Kind.text("sfz") != .text("fp"))
+    }
+}

@@ -82,6 +82,26 @@ extension InstrumentCollectorTests {
         #expect(collector.instruments[instrumentID]?.name == "Choir Aahs")
     }
 
+    @Test(arguments: [("Guitar", "pluck.guitar.steel-string", "pluck.guitar.steel-string"),
+                      ("Guitar", "pluck.guitar.nylon-string.alto", "pluck.guitar.nylon-string.alto"),
+                      ("Guitar", "pluck.guitar", "pluck.guitar.nylon-string"),
+                      ("Guitar", "pluck", "pluck.guitar.nylon-string"),
+                      ("Trumpet in C", "brass.trumpet", "brass.trumpet.c"),
+                      ("Flute", "brass.kazoo", "wind.flutes.flute")])
+    func instrumentID_matched_byName_keepsACloserSoundID(name: String,
+                                                         soundID: String,
+                                                         expected: String) throws {
+        let collector = InstrumentCollector()
+        let instrumentID = try #require(collector.instrumentID(name: name,
+                                                               soundID: #require(Instrument.SoundID(stringValue: soundID))))
+        let instrument = try #require(collector.instruments[instrumentID])
+        let origin = try #require(instrument.origin)
+
+        #expect(instrument.profile.soundID?.stringValue == expected)
+        #expect(instrument.isEdited == (instrument.profile.soundID != origin.snapshot.soundID))
+        #expect(InstrumentCatalog.pendingUpdate(for: instrument) == nil)
+    }
+
     @Test
     func instrumentID_matched_bySoundID() throws {
         let collector = InstrumentCollector()
@@ -147,6 +167,23 @@ extension InstrumentCollectorTests {
                                                                program: 129))
 
         #expect(collector.instruments[instrumentID]?.profile.defaultProgram == nil)
+    }
+
+    @Test
+    func instrumentID_requiresMatch_matched_copiesTheEntry() throws {
+        let collector = InstrumentCollector()
+        let instrumentID = try #require(collector.instrumentID(name: "Flute",
+                                                               requiresMatch: true))
+
+        #expect(collector.instruments[instrumentID]?.origin?.catalogID == "flute")
+    }
+
+    @Test
+    func instrumentID_requiresMatch_unmatched_makesNoDefinition() {
+        let collector = InstrumentCollector()
+
+        #expect(collector.instrumentID(name: "Melody", requiresMatch: true) == nil)
+        #expect(collector.instruments.count == 1)
     }
 
     @Test

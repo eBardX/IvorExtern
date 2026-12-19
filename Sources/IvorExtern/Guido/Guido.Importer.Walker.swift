@@ -140,6 +140,17 @@ extension Guido.Importer.Walker {
                                                                  end: context.currentBeatTime)))
     }
 
+    private static func _closeTempoChange(_ change: GMNTempoChange,
+                                          start: BeatTime,
+                                          _ context: inout Guido.Importer.Context) {
+        let after = change.after.flatMap(convertToMetronome(text:))?.metronome
+
+        context.tempoChanges.append(Guido.Importer.TempoChange(after: after.flatMap(convertToTempo),
+                                                               direction: change.direction,
+                                                               end: context.currentBeatTime,
+                                                               start: start))
+    }
+
     private static func _declarationsText(_ variables: [GMNVariable.Name: GMNVariable]) -> String {
         variables.values.map { _declarationText($0) }.joined(separator: " ")
     }
@@ -166,7 +177,7 @@ extension Guido.Importer.Walker {
 
     private static func _handleChord(_ chord: GMNChord,
                                      _ context: inout Guido.Importer.Context) throws(Guido.Error) {
-        let attackTime = context.currentBeatTime
+        let attack = context.currentBeatTime
         let members = try resolveChordMembers(chord, &context)
         var notes = Guido.Chord(notes: members.map(\.note)).notes
         let ornaments = takeOrnaments(&notes, &context)
@@ -174,7 +185,7 @@ extension Guido.Importer.Walker {
 
         try context.considerTie(notes,
                                 tiedIndices: Set(members.indices.filter { members[$0].isTied }),
-                                attackTime: attackTime,
+                                attack: attack,
                                 ornaments: ornaments)
 
         context.advance(maxDuration)
@@ -188,13 +199,13 @@ extension Guido.Importer.Walker {
 
     private static func _handleNote(_ note: GMNNote,
                                     _ context: inout Guido.Importer.Context) throws(Guido.Error) {
-        let attackTime = context.currentBeatTime
+        let attack = context.currentBeatTime
         var notes = try [resolveNote(note, &context)]
         let ornaments = takeOrnaments(&notes, &context)
         let bdur = convertToBeatDuration(notes[0].duration)
 
         try context.considerTie(notes,
-                                attackTime: attackTime,
+                                attack: attack,
                                 ornaments: ornaments)
 
         context.advance(bdur)
@@ -380,10 +391,11 @@ extension Guido.Importer.Walker {
 
             Self.placeAtBarLine(&context)
 
+        // A breath comes after the note or chord before it.
         case let .breathMark(breathMark):
-            context.pendingNoteExtras.append(.breathMark)
-
             try _walk(breathMark.body, &context, &inProgressVariableNames)
+
+            context.markBreath()
 
         // A cue note's body is an alternate, non-sounding passage, so it
         // stays inert. It ends any tie it interrupts.
@@ -496,12 +508,14 @@ extension Guido.Importer.Walker {
 
             context.tieArmed = false
 
-            if let metronome = tempo.metronome,
-               let tempoValue = convertToTempo(metronome) {
-                context.tempoEvents.append((beatTime: context.currentBeatTime,
-                                            tempo: tempoValue,
-                                            text: tempo.tempo.nilIfEmpty))
+            if let event = convertToTempoEvent(tempo, at: context.currentBeatTime) {
+                context.tempoEvents.append(event)
             }
+
+            try _walk(tempo.body, &context, &inProgressVariableNames)
+
+        case let .tempoChange(change):
+            try _handleTempoChange(change, &context, &inProgressVariableNames)
 
         case let .tie(tie) where tie.span == .end:
             context.tieArmed = true
@@ -521,6 +535,35 @@ extension Guido.Importer.Walker {
 
                 context.tieArmed = false
             }
+        }
+    }
+
+    // An `\accelerando` or `\ritardando` covers the notes in its body, or those
+    // between its two halves. One that's never ended covers nothing.
+    private func _handleTempoChange(_ change: GMNTempoChange,
+                                    _ context: inout Guido.Importer.Context,
+                                    _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
+        switch change.span {
+        case .begin:
+            context.pendingTempoChanges[change.ident] = (beatTime: context.currentBeatTime,
+                                                         tag: change)
+
+        case .end:
+            guard let pending = context.pendingTempoChanges.removeValue(forKey: change.ident)
+            else { return }
+
+            Self._closeTempoChange(pending.tag,
+                                   start: pending.beatTime,
+                                   &context)
+
+        case .whole:
+            let start = context.currentBeatTime
+
+            try _walk(change.body, &context, &inProgressVariableNames)
+
+            Self._closeTempoChange(change,
+                                   start: start,
+                                   &context)
         }
     }
 

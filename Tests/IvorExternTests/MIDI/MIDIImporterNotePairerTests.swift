@@ -216,6 +216,27 @@ extension MIDIImporterNotePairerTests {
         #expect(notes.map(\.startTime) == [t0, t10])
     }
 
+    @Test(arguments: [([(10, 0x3c), (0, 0x40)], 0x40),
+                      ([(0, 0x40), (0, 0x3c)], 0x3c)] as [([(UInt, UInt)], UInt)])
+    func makeVoice_severalUnpairedNoteOns_reportsTheEarliestThenLowest(noteOns: [(tick: UInt, key: UInt)],
+                                                                       reported: UInt) throws {
+        let channel = MIDIChannel(1)
+        var pairer = MIDI.Importer.NotePairer(channel: channel)
+
+        for noteOn in noteOns {
+            try pairer.ingest(.midi(SMFEventTime(noteOn.tick), .noteOn(channel, MIDIData1Value(noteOn.key), MIDIData1Value(100))))
+        }
+
+        let error = try #require(throws: MIDI.Error.self) {
+            try pairer.makeVoice(name: "Test")
+        }
+
+        guard case let .unpairedNoteOn(_, key, _) = error
+        else { Issue.record("Expected an unpaired note-on, not \(error)"); return }
+
+        #expect(key.uintValue == reported)
+    }
+
     @Test
     func makeVoice_unpairedNoteOn_throws() {
         let t0 = SMFEventTime(0)

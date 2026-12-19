@@ -116,6 +116,14 @@ file, that assigns each instrument such a part plays its channel, with the
 patch it plays as anyway. Choosing that realization changes the channels and
 nothing else.
 
+Guido’s gradual tempo changes (`\accel`, `\rit`) become ramps in the tempo map.
+One ends at the tempo the next `\tempo` gives, if that comes straight after it
+and goes the same way, or else the one its own `after` text names, or else a
+third faster or a quarter slower. A `\tempo` that’s only words, such as “a
+tempo”, then returns to the tempo from before it. Export writes each ramp as an
+`\accelBegin` or `\ritBegin` and its end, between the `\tempo` tags of its two
+tempos.
+
 ### Instruments
 
 An importer gives each work the instrument definitions its file names, one per
@@ -159,14 +167,20 @@ volume, so it drops balance.
 Each definition is matched to IvorInstrument’s catalog: by a MusicXML
 `<instrument-sound>`, if the file has one, and otherwise by name, with case,
 diacritics, a trailing part number and the word “in” ignored, so “Clarinet”,
-“clarinet 2” and “Clarinet in B♭” all name clarinets. Voices match only by
-sound. A transposition the file states narrows the match (see
+“clarinet 2” and “Clarinet in B♭” all name clarinets. Voices match by name only
+with a voice’s sound, or where the part names look like a choir’s. A MusicXML
+part that names no instrument is matched by its part name and then its
+abbreviation, and gets a definition only if one matches. A transposition the
+file states narrows the match (see
 <doc:UsingIvorExtern#Transposing-instruments>), and of several entries left the
 primary one wins: a plain “Clarinet” is the clarinet in B♭. A matched
 definition is a copy of the entry, with the file’s name and short name and the
-entry’s transposition; a program the file names replaces the entry’s. A
-definition that matches nothing holds what the file gives, transposition
-included.
+entry’s transposition; a program the file names replaces the entry’s. So does
+its sound ID, where that’s a closer description of the same kind of instrument:
+a steel-string guitar matched by name keeps `pluck.guitar.steel-string`. A
+MusicXML voice of no stated kind (`voice.vocals`, as most songs have) becomes
+the voice whose range best fits its notes. A definition that matches nothing
+holds what the file gives, transposition included.
 
 ## Exporting
 
@@ -242,15 +256,18 @@ as `K:Am`, and MusicXML’s `<mode>ionian</mode>` as `<mode>major</mode>`.
 ### Transposing instruments
 
 A work holds its pitches as they sound; a part’s instruments say how its music
-is written (see IvorModel’s `Work.WrittenPitchMap`). The score formats carry the
-transposition both ways. MusicXML and ABC write a transposing part at written
-pitch, in written keys: a clarinet in B♭ in concert C is written in D, and a
-concert key that would need seven or more sharps or flats is written
+is written (see IvorModel’s `Work.WrittenPitchMap`). The score formats carry
+the transposition both ways. MusicXML and ABC write a transposing part at
+written pitch, in written keys: a clarinet in B♭ in concert C is written in D,
+and a concert key that would need seven or more sharps or flats is written
 enharmonically (concert B major for the clarinet is D♭ major). Reading them
 back gives concert pitches and keys again. A strand whose instrument differs
 from its part’s, so that its transposition does too, is written in its part’s,
 with ``ExternWarning/Kind/mismatchedStrandTransposition``, in MusicXML; ABC
-writes each strand as a voice of its own, in its own.
+writes each strand as a voice of its own, in its own. An instrument that only
+sounds an octave lower than written, such as a tenor or guitar, is written at
+sounding pitch where the part’s clef already says so: a treble clef with an 8
+below it, or for a voice any clef but treble.
 
  Format      | Reads                                       | Writes                                      | Loses
 :------      |:-----                                       |:------                                      |:-----

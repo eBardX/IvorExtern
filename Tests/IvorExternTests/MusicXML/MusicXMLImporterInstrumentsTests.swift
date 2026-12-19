@@ -1,6 +1,7 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorTiming
 import IvorTuning
@@ -14,6 +15,55 @@ struct MusicXMLImporterInstrumentsTests {
 // MARK: -
 
 extension MusicXMLImporterInstrumentsTests {
+    @Test
+    func read_bareChoralParts_matchTheVoices() throws {
+        let work = try readMusicXMLBareParts(["Soprano", "Alto", "Tenor", "Bass"].map { "<part-name>\($0)</part-name>" })
+
+        #expect(try openingCatalogIDs(of: work) == ["soprano", "alto", "tenor", "bass"])
+    }
+
+    @Test
+    func read_bareLoneBass_isNotTheVoice() throws {
+        let work = try readMusicXMLBareParts(["<part-name>Bass</part-name>"])
+
+        #expect(try openingCatalogIDs(of: work) != ["bass"])
+    }
+
+    @Test(arguments: [("<part-name>Flute</part-name>", "flute"),
+                      ("<part-name>Solo</part-name><part-abbreviation>Ob.</part-abbreviation>", "oboe"),
+                      ("<part-name/><part-abbreviation>Ob.</part-abbreviation>", "oboe"),
+                      ("<part-name>Melody</part-name>", nil),
+                      ("<part-name/>", nil)])
+    func read_barePart_isMatchedByItsName(names: String,
+                                          expected: String?) throws {
+        let work = try readMusicXMLBareParts([names])
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(try openingCatalogIDs(of: work) == [expected])
+        #expect(part.instrumentTable.isEmpty == (expected == nil))
+        #expect(work.instruments.count == (expected == nil ? 1 : 2))
+    }
+
+    @Test
+    func read_barePart_keepsThePartLabels() throws {
+        let work = try readMusicXMLBareParts(["<part-name>Flute 1</part-name><part-abbreviation>Fl. 1</part-abbreviation>"])
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let instrumentID = try #require(part.instrumentTable.first?.instrumentID)
+        let instrument = try #require(work.instruments[instrumentID])
+
+        #expect(instrument.name == "Flute 1")
+        #expect(instrument.shortName == "Fl. 1")
+        #expect(!instrument.isEdited)
+    }
+
+    @Test
+    func read_barePart_matchesItsTransposition() throws {
+        let work = try readMusicXMLBareParts(["<part-name>Clarinet</part-name>"],
+                                             attributes: "<transpose><diatonic>-2</diatonic><chromatic>-3</chromatic></transpose>")
+
+        #expect(try openingCatalogIDs(of: work) == ["clarinet-in-a"])
+    }
+
     @Test
     func read_instrumentChangeBeforeTheNotesNamingIt_changesThere() throws {
         // As MuseScore writes an instrument change: a `<sound>` with

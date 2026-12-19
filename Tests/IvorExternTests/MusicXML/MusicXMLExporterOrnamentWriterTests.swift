@@ -60,6 +60,40 @@ extension MusicXMLExporterOrnamentWriterTests {
     }
 
     @Test
+    func roundTrip_executions() throws {
+        let half = try proportion(1, 2)
+        let four = try #require(AlternationCount(uintValue: 4))
+        let twice = try #require(AlternationCount(uintValue: 2))
+        let above = BeatNotes.Ornament.Partner.step(.above, written: nil)
+        let below = BeatNotes.Ornament.Partner.step(.below, written: nil)
+        let wholeStep = BeatNotes.OrnamentExecution(startNote: .partner, partnerRule: .wholeStep, extent: .count(four))
+        let ornaments = try [#require(BeatNotes.Ornament(sign: .trill, partner: above, execution: wholeStep)),
+                             #require(BeatNotes.Ornament(sign: .trill, partner: above, execution: .init(startNote: .main, extent: .span(half)))),
+                             #require(BeatNotes.Ornament(sign: .mordent, partner: below, execution: .init(startNote: .partner))),
+                             #require(BeatNotes.Ornament(sign: .mordent, partner: below, execution: .init(extent: .count(twice)))),
+                             #require(BeatNotes.Ornament(sign: .mordent, partner: above, execution: .init(partnerRule: .halfStep)))]
+
+        for ornament in ornaments {
+            let work = try ornamentedNoteWork(.init(ornament: ornament))
+
+            #expect(try firstPartOrnamentations(readMusicXMLText(writeMusicXML(work))) == [.init(ornament: ornament)])
+            #expect(try musicXMLExportWarnings(work).isEmpty)
+        }
+    }
+
+    @Test
+    func roundTrip_fermataMarkAndCaesuraOnARest() throws {
+        let notations = "<notations><fermata/><articulations><caesura/></articulations></notations>"
+        let work = try readMusicXMLDocument([musicXMLNoteItem("C", 4),
+                                             "<note><rest/><duration>4</duration><voice>1</voice>\(notations)</note>",
+                                             musicXMLNoteItem("D", 4)])
+        let marks = try firstMarkTable(work)
+
+        #expect(marks.count == 2)
+        #expect(try firstMarkTable(readMusicXMLText(writeMusicXML(work))) == marks)
+    }
+
+    @Test
     func roundTrip_figureAfterMidMeasure_isBoundBySlur() throws {
         let grace = #"<note><grace steal-time-previous="20"/><pitch><step>D</step><octave>4</octave></pitch><voice>1</voice></note>"#
         let work = try readMusicXMLDocument([musicXMLNoteItem("C", 4), grace, musicXMLNoteItem("E", 4)])
@@ -94,6 +128,16 @@ extension MusicXMLExporterOrnamentWriterTests {
     }
 
     @Test
+    func roundTrip_tiedGraceChord() throws {
+        let length = try #require(PositiveDuration(dur(1, 16)))
+        let event = try #require(BeatNotes.GraceFigure.Event(pitches: [.c4, .e4], length: length))
+        let figure = try #require(BeatNotes.GraceFigure(events: [event], isSlashed: true, isTiedToMainNote: true))
+        let work = try ornamentedNoteWork(.init(graceBefore: figure))
+
+        #expect(try firstPartOrnamentations(readMusicXMLText(writeMusicXML(work))) == [.init(graceBefore: figure)])
+    }
+
+    @Test
     func roundTrip_twoNoteTremolo() throws {
         let timeModification = "<time-modification><actual-notes>2</actual-notes><normal-notes>1</normal-notes></time-modification>"
         let start = #"<ornaments><tremolo type="start">3</tremolo></ornaments>"#
@@ -106,6 +150,29 @@ extension MusicXMLExporterOrnamentWriterTests {
         #expect(text.contains(#"<tremolo type="start">3</tremolo>"#))
         #expect(text.contains("<actual-notes>2</actual-notes>"))
         #expect(try firstPartOrnamentations(readMusicXMLText(text)) == firstPartOrnamentations(work))
+    }
+
+    @Test
+    func roundTrip_twoRollsAtOnce_areNumbered() throws {
+        var part = Part<BeatTime, Pitch>(name: "P")
+
+        try part.strandNoteTable.insert(attack: .zero, duration: dur(1, 4), pitch: .c4, ornamentation: .init(arpeggio: .init(group: 1)))
+        try part.strandNoteTable.insert(attack: .zero, duration: dur(1, 4), pitch: .g4, ornamentation: .init(arpeggio: .init(group: 2)))
+
+        let text = try writeMusicXML(standardBeatWork(parts: [part]))
+        let groups = try firstPartOrnamentations(readMusicXMLText(text)).map { $0?.arpeggio?.group.uintValue }
+
+        #expect(text.contains(#"<arpeggiate number="1"/>"#))
+        #expect(text.contains(#"<arpeggiate number="2"/>"#))
+        #expect(Set(groups).count == 2)
+    }
+
+    @Test
+    func roundTrip_unmeasuredTremolo() throws {
+        let tremolo = try #require(BeatNotes.Ornament(sign: .tremolo(.unmeasured), partner: .repeat))
+        let work = try ornamentedNoteWork(.init(ornament: tremolo))
+
+        #expect(try firstPartOrnamentations(readMusicXMLText(writeMusicXML(work))) == [.init(ornament: tremolo)])
     }
 
     @Test
@@ -124,6 +191,28 @@ extension MusicXMLExporterOrnamentWriterTests {
 
         #expect(try writeMusicXML(work).contains("<caesura"))
         #expect(try musicXMLExportWarnings(work) == [ExternWarning(kind: .droppedExecution, count: 1, workIndex: 0)])
+    }
+
+    @Test
+    func warnings_executionsMusicXMLCannotHoldAreDropped() throws {
+        let sixteenth = try #require(PositiveDuration(dur(1, 16)))
+        let strokes = try #require(TremoloStrokes(uintValue: 3))
+        let rated = BeatNotes.OrnamentExecution(rate: .noteValue(sixteenth))
+        let event = try #require(BeatNotes.GraceFigure.Event(pitches: [.d4], execution: .init(fromMain: .duration(sixteenth))))
+        let figure = try #require(BeatNotes.GraceFigure(events: [event]))
+        let single = try #require(BeatNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .repeat, execution: rated))
+        let double = try #require(BeatNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4]), execution: rated))
+        let trill = try #require(BeatNotes.Ornament(sign: .trill, partner: .step(.above, written: .e4)))
+        let ornamentations: [BeatNotes.Ornamentation] = [.init(graceBefore: figure),
+                                                         .init(ornament: single),
+                                                         .init(ornament: double),
+                                                         .init(ornament: trill),
+                                                         .init(arpeggio: .init(group: 1, execution: .init(anchor: .lastOnBeat))),
+                                                         .init(fermata: Fermata(execution: .init(isPlayed: true)))]
+
+        for ornamentation in ornamentations {
+            #expect(try musicXMLExportWarnings(ornamentedNoteWork(ornamentation)) == [ExternWarning(kind: .droppedExecution, count: 1, workIndex: 0)])
+        }
     }
 
     @Test
@@ -147,5 +236,26 @@ extension MusicXMLExporterOrnamentWriterTests {
 
         #expect(try musicXMLExportWarnings(standardBeatWork(parts: parts)) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0)])
         #expect(try musicXMLExportWarnings(standardBeatWork(parts: [hands])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0)])
+    }
+
+    @Test
+    func write_fermataMarkAtANote_isOnIt() throws {
+        var part = Part<BeatTime, Pitch>(name: "P", noteTable: quarterNotes([.c4, .d4]))
+
+        try part.markTable.insert(time: .zero, mark: .fermata(Fermata(shape: .long), span: #require(PositiveDuration(dur(1, 4)))))
+
+        let again = try readMusicXMLText(writeMusicXML(standardBeatWork(parts: [part])))
+
+        #expect(try firstPartOrnamentations(again) == [.init(fermata: Fermata(shape: .long)), nil])
+    }
+
+    @Test
+    func write_unmeasuredTwoNoteTremolo_hasThreeMarksAndAChord() throws {
+        let tremolo = try #require(BeatNotes.Ornament(sign: .tremolo(.unmeasured), partner: .pitches([.e4, .g4])))
+        let text = try writeMusicXML(ornamentedNoteWork(.init(ornament: tremolo), duration: dur(1, 2)))
+
+        #expect(text.contains(#"<tremolo type="start">3</tremolo>"#))
+        #expect(text.contains(#"<tremolo type="stop">3</tremolo>"#))
+        #expect(text.components(separatedBy: "<chord/>").count == 2)
     }
 }

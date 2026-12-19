@@ -14,7 +14,7 @@ internal import IvorTuning
 // free key, every note with its own accidental, in canonical order
 // (`\key<"free=b&f#">`), so its meaning doesn't depend on guidolib's running
 // accidentals.
-internal func convertToGMNKey(_ key: Key) -> GMNKey {
+internal func convertToGuidoKey(_ key: Key) -> GMNKey {
     switch key {
     case .atonal:
         return GMNKey(key: .number(0))

@@ -36,6 +36,33 @@ extension ABCImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func fermata_afterABarLine_marksTheLastEventBeforeIt() throws {
+        let context = try abcContext("""
+            X:1
+            L:1/4
+            M:1/4
+            K:C
+            C|!fermata!|D|
+            """)
+
+        #expect(context.noteTable.allSatisfy { $0.ornamentation == nil })
+        #expect(context.markTable.map(\.time) == [.zero])
+    }
+
+    @Test
+    func fermata_onABarLineWithNothingBeforeIt_waitsForTheNextNote() throws {
+        let context = try abcContext("""
+            X:1
+            L:1/4
+            K:C
+            !fermata!|C D|
+            """)
+
+        #expect(context.noteTable.map { $0.ornamentation?.fermata } == [Fermata(), nil])
+        #expect(context.markTable.isEmpty)
+    }
+
+    @Test
     func fermata_onANoteAChordAndARest() throws {
         let context = try abcContext("""
             X:1
@@ -48,6 +75,19 @@ extension ABCImporterWalkerOrnamentsTests {
         #expect(notes.map { $0.ornamentation?.fermata } == Array(repeating: Fermata(), count: 4))
         #expect(context.markTable.map(\.time) == [beatTime(frac(3, 4))])
         #expect(context.markTable.first?.mark == .fermata(Fermata(), span: PositiveDuration(beats(frac(1, 4))).unsafelyUnwrapped))
+    }
+
+    @Test
+    func grace_afterARest_gracesTheNextNote() throws {
+        let notes = try abcNotes("""
+            X:1
+            L:1/4
+            K:C
+            C z {D}z E|
+            """)
+
+        #expect(notes.map { $0.ornamentation?.graceAfter } == [nil, nil])
+        #expect(notes.map { $0.ornamentation?.graceBefore?.pitches } == [nil, [.d4]])
     }
 
     @Test
@@ -87,6 +127,20 @@ extension ABCImporterWalkerOrnamentsTests {
 
         #expect(notes.map(\.attack) == [0, beatTime(frac(1, 4))])
         #expect(notes.last?.ornamentation?.graceBefore?.pitches == [.d4])
+    }
+
+    @Test
+    func grace_chord_multipliesItsLengthsAndTies() throws {
+        let notes = try abcNotes("""
+            X:1
+            L:1/4
+            K:C
+            {[C2E2]}C {[CE]2}C {[CE]-}C {[CE-]}C|
+            """)
+        let figures = notes.compactMap(\.ornamentation?.graceBefore)
+
+        #expect(figures.map { $0.events.map { $0.length?.duration } } == [[dur(1, 4)], [dur(1, 4)], [dur(1, 8)], [dur(1, 8)]])
+        #expect(figures.map(\.isTiedToMainNote) == [false, false, true, true])
     }
 
     @Test
@@ -155,6 +209,29 @@ extension ABCImporterWalkerOrnamentsTests {
         #expect(notes.map(\.ornamentation?.ornament?.sign) == [.tremolo(.measured(TremoloStrokes(uintValue: 2).unsafelyUnwrapped)),
                                                                .tremolo(.measured(TremoloStrokes(uintValue: 2).unsafelyUnwrapped))])
         #expect(notes.allSatisfy { $0.ornamentation?.ornament?.partner == .repeat })
+    }
+
+    @Test(arguments: [1, 2, 3, 4] as [UInt])
+    func tremolo_twoNote_takesItsStrokesFromItsName(_ marks: UInt) throws {
+        let notes = try abcNotes("X:1\nL:1/4\nK:C\nC!trem\(marks)!E|\n")
+        let strokes = try #require(TremoloStrokes(uintValue: marks))
+
+        #expect(notes.count == 1)
+        #expect(notes.first?.ornamentation?.ornament == .init(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4])))
+    }
+
+    @Test
+    func tremolo_twoNoteAfterARest_joinsNothing() throws {
+        let notes = try abcNotes("""
+            X:1
+            L:1/4
+            K:C
+            z!trem2!E|
+            """)
+
+        #expect(notes.map(\.startPitch) == [.e4])
+        #expect(notes.map(\.attack) == [beat(1, 4)])
+        #expect(notes.first?.ornamentation == nil)
     }
 
     @Test

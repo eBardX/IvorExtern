@@ -6,6 +6,19 @@ internal import IvorTuning
 // MARK: Internal Functions
 
 //
+// A name for an instrument known only by its transposition, after the pitch class its written C
+// sounds as ("Instrument in B♭"); Vanilla's with no transposition, or one that takes C outside
+// the representable octaves.
+//
+internal func instrumentName(transposition: Instrument.Transposition?) -> String {
+    guard let transposition,
+          let sounding = Pitch.c4.transposed(by: transposition.interval)
+    else { return Instrument.vanilla.name }
+
+    return "Instrument in " + sounding.pitchClass.stringValue(omitNatural: true)
+}
+
+//
 // The transposition that moves pitches by `diatonic` steps and `chromatic` semitones, plus
 // `octaves` whole octaves, as MusicXML's `<transpose>` gives them; `nil` when they don't move
 // pitches, or don't make an interval (the steps and semitones going opposite ways, or a

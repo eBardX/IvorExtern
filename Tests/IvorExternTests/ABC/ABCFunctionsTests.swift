@@ -15,6 +15,18 @@ struct ABCFunctionsTests {
 // MARK: -
 
 extension ABCFunctionsTests {
+    @Test(arguments: ["alto", "bass", "percussion", "tenor", "treble", "treble8vb"])
+    func convertToABCClef_exportClefNames_roundTrip(_ name: String) throws {
+        let clef = try #require(convertToABCClef(name))
+
+        #expect(convertToExportClef(clef) == name)
+    }
+
+    @Test
+    func convertToABCClef_unknownName_returnsNil() {
+        #expect(convertToABCClef("soprano") == nil)
+    }
+
     @Test
     func convertToABCDecorationName_dynamic_namedLevels_roundTrip() throws {
         let dynamics: [Dynamic] = [.pppp, .ppp, .pp, .p, .mp, .mf, .f, .ff, .fff, .ffff]
@@ -183,6 +195,11 @@ extension ABCFunctionsTests {
         let name = try #require(ABCDecoration.Name(stringValue: "sfz"))
 
         #expect(convertToDynamic(name) == nil)
+    }
+
+    @Test
+    func convertToExportClef_unnamedClef_returnsNil() throws {
+        #expect(try convertToExportClef(#require(ABCClef(name: .treble, ottava: .alta))) == nil)
     }
 
     @Test

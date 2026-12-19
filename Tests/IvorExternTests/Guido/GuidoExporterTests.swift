@@ -481,6 +481,28 @@ extension GuidoExporterTests {
         #expect(flags[1].slurEnd == "1")
     }
 
+    // A breath follows its note: at once, after a bar line or a slur's end, after
+    // a rest, or after a chord.
+    @Test(arguments: [#"[ c/4 \breathMark d ]"#,
+                      #"[ \meter<"1/4"> c/4 | \breathMark d ]"#,
+                      #"[ \slurBegin:1 c/8 c \slurEnd:1 \breathMark d/4 ]"#,
+                      #"[ \dim(b/8 c) \intens<"p"> \breathMark d/4 ]"#,
+                      #"[ c/4 _ \breathMark d ]"#,
+                      #"[ { c/4, e } \breathMark d ]"#])
+    func roundTrip_breathMark_staysAfterItsNote(_ gmn: String) throws {
+        let back = try writeGuido(readGuido(gmn))
+
+        for text in [gmn, back] {
+            let notes = try guidoNotes(text)
+            let last = try #require(notes.last)
+
+            #expect(!hasFlag(last.extras, .breathMark))
+            #expect(notes.filter { hasFlag($0.extras, .breathMark) }.map(\.attack).max() == notes.dropLast().map(\.attack).max())
+        }
+
+        #expect(back.components(separatedBy: "\\breathMark").count == 2)
+    }
+
     @Test
     func roundTrip_chord_preservesSimultaneousNotes() throws {
         var table = NoteTable<BeatTime, Pitch>()

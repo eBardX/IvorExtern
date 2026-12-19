@@ -95,7 +95,7 @@ extension ExportLayout {
     // strand per voice of this layout, in order. Each voice part follows its strand's
     // instrument table; the part's dynamics go to the first voice of the first strand that
     // follows them, and a strand's own to its first voice; every voice keeps its strand's
-    // balance; the part's pan, pedals and extras go
+    // balance, and its staff's clef if that's a hint; the part's pan, pedals and extras go
     // to the first voice only; its harp pedals and muffles to the last, on the last staff, as
     // MusicXML writes them below it; and every voice keeps the part's marks. The first voice takes
     // the part's name, and a strand's first voice after it the strand's.
@@ -107,9 +107,11 @@ extension ExportLayout {
             let strand = part.strands[voice.strandIndex]
             let ownMap = voice.isFirstOfStrand ? strand.dynamicMap : nil
             let name = index == 0 ? part.name : (voice.isFirstOfStrand ? strand.name : "")
+            let isHinted = voices.contains { $0.staff == voice.staff && stringValue(part.strands[$0.strandIndex].extras, .exportClef) != nil }
+            let clef = Extra(name: Extra.exportClef.name, values: [.string(clefs[voice.staff - 1])])
 
             return Part(name: name,
-                        strands: [Strand(noteTable: voice.noteTable, balance: strand.balance)],
+                        strands: [Strand(noteTable: voice.noteTable, balance: strand.balance, extras: isHinted ? Extras(elements: [clef]) : nil)],
                         dynamicMap: ownMap ?? (index == partDynamicsVoice ? part.dynamicMap : DynamicMap()),
                         instrumentTable: part.instrumentTable(for: strand),
                         panMap: index == 0 ? part.panMap : PanMap(),

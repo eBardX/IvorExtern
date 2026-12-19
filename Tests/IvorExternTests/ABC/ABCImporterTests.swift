@@ -32,7 +32,7 @@ extension ABCImporterTests {
         #expect(keySummary(work.beatKeyTable) == ["0 C major"])
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, .d4, .e4, .g4])
         #expect(try work.instrument(in: part, at: .zero).profile.transposition == (Instrument.Transposition(stringValue: "-M2")))
-        #expect(work.instrument(in: part, at: .zero).name == Instrument.vanilla.name)
+        #expect(work.instrument(in: part, at: .zero).name == "Instrument in B♭")
     }
 
     @Test
@@ -52,6 +52,21 @@ extension ABCImporterTests {
         #expect(work.instrument(in: part, at: .zero).profile.transposition == nil)
         #expect(try work.instrument(in: part, at: BeatTime(1)).profile.transposition == (Instrument.Transposition(stringValue: "-M2")))
         #expect(part.mergedNoteTable.map(\.startPitch).last == .c4)
+    }
+
+    @Test
+    func import_inlineChange_unnamedVoice_isNamedForItsTransposition() throws {
+        let work = try readABC("""
+            X:1
+            T:Tune
+            L:1/4
+            K:C
+            CCCC|[K:D transpose=-2]DDDD|[K:C transpose=0]C|
+            """)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect([0, 1, 2].map { work.instrument(in: part, at: BeatTime($0)).name } == ["Vanilla", "Instrument in B♭", "Vanilla"])
+        #expect(work.instruments.count == 2)
     }
 
     @Test

@@ -57,6 +57,11 @@ extension DynamicShapeTests {
     }
 
     @Test
+    func shapes_rampAfterLeadingEntry_staysRamp() {
+        #expect(dynamicShapeSummary(makeDynamicMap([(0, .p), (0, .p), (4, .p), (8, .f)])) == ["mark 0 p", "ramp 4 p 8 f"])
+    }
+
+    @Test
     func shapes_rampFromAMarkExtra_keepsBoth() {
         var dynamicMap = DynamicMap<BeatTime>()
 
@@ -67,11 +72,6 @@ extension DynamicShapeTests {
                           dynamic: .f)
 
         #expect(dynamicShapeSummary(dynamicMap) == ["mark 4 p sfz", "ramp 4 p 8 f"])
-    }
-
-    @Test
-    func shapes_rampAfterLeadingEntry_staysRamp() {
-        #expect(dynamicShapeSummary(makeDynamicMap([(0, .p), (0, .p), (4, .p), (8, .f)])) == ["mark 0 p", "ramp 4 p 8 f"])
     }
 
     @Test

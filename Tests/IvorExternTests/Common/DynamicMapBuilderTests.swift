@@ -6,6 +6,8 @@ import IvorTiming
 import Testing
 import XestiNumbers
 
+// Building dynamic maps from marks and hairpins, and the same music, with the same marks and
+// hairpins, read from each of the formats that writes hairpins without levels.
 struct DynamicMapBuilderTests {
 }
 
@@ -24,7 +26,7 @@ extension DynamicMapBuilderTests {
                       (.ffff, .ffff)])
     func dynamicMap_bareCrescendo_rampsAtLeast4dB(start: Dynamic,
                                                   end: Dynamic) {
-        #expect(levels([mark(0, start), hairpin(.crescendo, 0, 1)]) == expected([(0, start), (1, end)]))
+        #expect(builtDynamicLevels([markEvent(0, start), hairpinEvent(.crescendo, 0, 1)]) == dynamicLevels([(0, start), (1, end)]))
     }
 
     @Test(arguments: [(Dynamic.pppp, Dynamic.pppp),
@@ -39,15 +41,15 @@ extension DynamicMapBuilderTests {
                       (.ffff, .f)])
     func dynamicMap_bareDiminuendo_rampsAtLeast4dB(start: Dynamic,
                                                    end: Dynamic) {
-        #expect(levels([mark(0, start), hairpin(.diminuendo, 0, 1)]) == expected([(0, start), (1, end)]))
+        #expect(builtDynamicLevels([markEvent(0, start), hairpinEvent(.diminuendo, 0, 1)]) == dynamicLevels([(0, start), (1, end)]))
     }
 
     @Test
     func dynamicMap_bareHairpinFromALevelOffTheScale_stillRamps() throws {
         let level = try #require(Dynamic(numberValue: Number(numerator: 80, denominator: 127)))
 
-        #expect(levels([mark(0, level), hairpin(.crescendo, 0, 1)]) == expected([(0, level), (1, .ff)]))
-        #expect(levels([mark(0, level), hairpin(.diminuendo, 0, 1)]) == expected([(0, level), (1, .mp)]))
+        #expect(builtDynamicLevels([markEvent(0, level), hairpinEvent(.crescendo, 0, 1)]) == dynamicLevels([(0, level), (1, .ff)]))
+        #expect(builtDynamicLevels([markEvent(0, level), hairpinEvent(.diminuendo, 0, 1)]) == dynamicLevels([(0, level), (1, .mp)]))
     }
 
     @Test
@@ -55,21 +57,21 @@ extension DynamicMapBuilderTests {
         let faint = try #require(Dynamic(numberValue: Number(numerator: 1, denominator: 20)))
         let silence = try #require(Dynamic(numberValue: 0))
 
-        #expect(levels([mark(0, faint), hairpin(.diminuendo, 0, 1)]) == expected([(0, faint), (1, faint)]))
-        #expect(levels([mark(0, silence), hairpin(.diminuendo, 0, 1)]) == expected([(0, silence), (1, silence)]))
-        #expect(levels([mark(0, silence), hairpin(.crescendo, 0, 1)]) == expected([(0, silence), (1, .pppp)]))
+        #expect(builtDynamicLevels([markEvent(0, faint), hairpinEvent(.diminuendo, 0, 1)]) == dynamicLevels([(0, faint), (1, faint)]))
+        #expect(builtDynamicLevels([markEvent(0, silence), hairpinEvent(.diminuendo, 0, 1)]) == dynamicLevels([(0, silence), (1, silence)]))
+        #expect(builtDynamicLevels([markEvent(0, silence), hairpinEvent(.crescendo, 0, 1)]) == dynamicLevels([(0, silence), (1, .pppp)]))
     }
 
     @Test
     func dynamicMap_chainedHairpins_buildOnOneAnother() {
-        #expect(levels([mark(0, .p),
-                        hairpin(.crescendo, 0, 1),
-                        hairpin(.crescendo, 1, 2),
-                        hairpin(.diminuendo, 2, 3)]) == expected([(0, .p), (1, .mf), (2, .ff), (3, .mf)]))
-        #expect(levels([mark(0, .mf),
-                        hairpin(.crescendo, 0, 1),
-                        mark(1, .f),
-                        hairpin(.diminuendo, 1, 2)]) == expected([(0, .mf), (1, .f), (2, .mp)]))
+        #expect(builtDynamicLevels([markEvent(0, .p),
+                                    hairpinEvent(.crescendo, 0, 1),
+                                    hairpinEvent(.crescendo, 1, 2),
+                                    hairpinEvent(.diminuendo, 2, 3)]) == dynamicLevels([(0, .p), (1, .mf), (2, .ff), (3, .mf)]))
+        #expect(builtDynamicLevels([markEvent(0, .mf),
+                                    hairpinEvent(.crescendo, 0, 1),
+                                    markEvent(1, .f),
+                                    hairpinEvent(.diminuendo, 1, 2)]) == dynamicLevels([(0, .mf), (1, .f), (2, .mp)]))
     }
 
     @Test
@@ -79,121 +81,214 @@ extension DynamicMapBuilderTests {
 
     @Test
     func dynamicMap_hairpinWithNoMarks_startsAtTheDefault() {
-        #expect(levels([hairpin(.crescendo, 1, 2)]) == expected([(1, .mp), (2, .f)]))
+        #expect(builtDynamicLevels([hairpinEvent(.crescendo, 1, 2)]) == dynamicLevels([(1, .mp), (2, .f)]))
     }
 
     @Test
     func dynamicMap_hairpinWrittenTwice_rampsOnce() {
-        #expect(levels([mark(0, .p),
-                        hairpin(.crescendo, 0, 1),
-                        hairpin(.crescendo, 0, 1)]) == expected([(0, .p), (1, .mf)]))
-    }
-
-    @Test
-    func dynamicMap_markAQuarterNoteAfterTheStop_isTheTarget() {
-        let entries = levels([mark(0, .mf), hairpin(.crescendo, 0, 1), mark(Number(1.25), .f)])
-
-        #expect(entries == expected([(0, .mf), (1, .f), (Number(1.25), .f)]))
+        #expect(builtDynamicLevels([markEvent(0, .p),
+                                    hairpinEvent(.crescendo, 0, 1),
+                                    hairpinEvent(.crescendo, 0, 1)]) == dynamicLevels([(0, .p), (1, .mf)]))
     }
 
     // It belongs to the next hairpin.
     @Test
     func dynamicMap_markAfterTheNextHairpinStarts_isNotTheTarget() {
-        let entries = levels([mark(0, .p),
-                              hairpin(.crescendo, 0, 1),
-                              hairpin(.crescendo, 1, Number(1.25)),
-                              mark(Number(1.25), .ff)])
+        let entries = builtDynamicLevels([markEvent(0, .p),
+                                          hairpinEvent(.crescendo, 0, 1),
+                                          hairpinEvent(.crescendo, 1, Number(1.25)),
+                                          markEvent(Number(1.25), .ff)])
 
-        #expect(entries == expected([(0, .p), (1, .mf), (Number(1.25), .ff)]))
+        #expect(entries == dynamicLevels([(0, .p), (1, .mf), (Number(1.25), .ff)]))
+    }
+
+    @Test
+    func dynamicMap_markAQuarterNoteAfterTheStop_isTheTarget() {
+        let entries = builtDynamicLevels([markEvent(0, .mf), hairpinEvent(.crescendo, 0, 1), markEvent(Number(1.25), .f)])
+
+        #expect(entries == dynamicLevels([(0, .mf), (1, .f), (Number(1.25), .f)]))
     }
 
     @Test
     func dynamicMap_markAtTheStart_countsInEitherOrder() {
-        let after = levels([mark(0, .f), hairpin(.crescendo, 1, 2), mark(1, .p), mark(2, .mp)])
-        let before = levels([mark(0, .f), mark(1, .p), hairpin(.crescendo, 1, 2), mark(2, .mp)])
+        let after = builtDynamicLevels([markEvent(0, .f), hairpinEvent(.crescendo, 1, 2), markEvent(1, .p), markEvent(2, .mp)])
+        let before = builtDynamicLevels([markEvent(0, .f), markEvent(1, .p), hairpinEvent(.crescendo, 1, 2), markEvent(2, .mp)])
 
         #expect(after == before)
-        #expect(after == expected([(0, .f), (1, .f), (1, .p), (2, .mp)]))
+        #expect(after == dynamicLevels([(0, .f), (1, .f), (1, .p), (2, .mp)]))
     }
 
     @Test
     func dynamicMap_markAtTheStop_isTheTargetInEitherOrder() {
-        let after = levels([mark(0, .mf), hairpin(.crescendo, 0, 1), mark(1, .f)])
-        let before = levels([mark(0, .mf), mark(1, .f), hairpin(.crescendo, 0, 1)])
+        let after = builtDynamicLevels([markEvent(0, .mf), hairpinEvent(.crescendo, 0, 1), markEvent(1, .f)])
+        let before = builtDynamicLevels([markEvent(0, .mf), markEvent(1, .f), hairpinEvent(.crescendo, 0, 1)])
 
         #expect(after == before)
-        #expect(after == expected([(0, .mf), (1, .f)]))
+        #expect(after == dynamicLevels([(0, .mf), (1, .f)]))
     }
 
     @Test
     func dynamicMap_markInsideAHairpin_setsWhereTheRestStarts() {
-        let entries = levels([mark(0, .p), hairpin(.crescendo, 0, 2), mark(1, .f)])
+        let entries = builtDynamicLevels([markEvent(0, .p), hairpinEvent(.crescendo, 0, 2), markEvent(1, .f)])
 
-        #expect(entries == expected([(0, .p), (1, .p), (1, .f), (2, .fff)]))
+        #expect(entries == dynamicLevels([(0, .p), (1, .p), (1, .f), (2, .fff)]))
     }
 
     @Test
     func dynamicMap_markInTheOppositeDirection_leavesTheHairpinBare() {
-        let entries = levels([mark(0, .mf), hairpin(.crescendo, 0, 1), mark(1, .p)])
+        let entries = builtDynamicLevels([markEvent(0, .mf), hairpinEvent(.crescendo, 0, 1), markEvent(1, .p)])
 
-        #expect(entries == expected([(0, .mf), (1, .ff), (1, .p)]))
+        #expect(entries == dynamicLevels([(0, .mf), (1, .ff), (1, .p)]))
     }
 
     @Test
     func dynamicMap_markMoreThanAQuarterNoteAfterTheStop_leavesTheHairpinBare() {
-        let entries = levels([mark(0, .mf), hairpin(.crescendo, 0, 1), mark(Number(1.5), .f)])
+        let entries = builtDynamicLevels([markEvent(0, .mf), hairpinEvent(.crescendo, 0, 1), markEvent(Number(1.5), .f)])
 
-        #expect(entries == expected([(0, .mf), (1, .ff), (Number(1.5), .ff), (Number(1.5), .f)]))
+        #expect(entries == dynamicLevels([(0, .mf), (1, .ff), (Number(1.5), .ff), (Number(1.5), .f)]))
     }
 
     @Test
     func dynamicMap_markOnAnotherStaff_isNeitherStartNorTarget() {
-        let entries = levels([DynamicEvent(beatTime: .zero, kind: .mark(.p), staff: 1),
-                              DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: BeatTime(1)), staff: 1),
-                              DynamicEvent(beatTime: BeatTime(1), kind: .mark(.ff), staff: 2)])
+        let entries = builtDynamicLevels([DynamicEvent(beatTime: .zero, kind: .mark(.p), staff: 1),
+                                          DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: BeatTime(1)), staff: 1),
+                                          DynamicEvent(beatTime: BeatTime(1), kind: .mark(.ff), staff: 2)])
 
-        #expect(entries.prefix(2) == expected([(0, .p), (1, .mf)]).prefix(2))
+        #expect(entries.prefix(2) == dynamicLevels([(0, .p), (1, .mf)]).prefix(2))
     }
 
     @Test
     func dynamicMap_textAtTheStop_isNotTheTarget() {
-        let entries = levels([mark(0, .p),
-                              DynamicEvent(beatTime: BeatTime(1), kind: .text("sfz")),
-                              hairpin(.crescendo, 0, 1)])
+        let entries = builtDynamicLevels([markEvent(0, .p),
+                                          DynamicEvent(beatTime: BeatTime(1), kind: .text("sfz")),
+                                          hairpinEvent(.crescendo, 0, 1)])
 
-        #expect(entries == expected([(0, .p), (1, .mf), (1, .mf)]))
+        #expect(entries == dynamicLevels([(0, .p), (1, .mf), (1, .mf)]))
     }
 
     @Test
     func dynamicMap_zeroLengthHairpin_isIgnored() {
-        #expect(levels([mark(0, .p), hairpin(.crescendo, 1, 1)]) == expected([(0, .p)]))
+        #expect(builtDynamicLevels([markEvent(0, .p), hairpinEvent(.crescendo, 1, 1)]) == dynamicLevels([(0, .p)]))
     }
 
-    // MARK: Private Nested Types
-
-    private struct Level: Equatable {
-        fileprivate let time: BeatTime
-        fileprivate let dynamic: Dynamic
+    @Test(arguments: HairpinFormat.allCases)
+    func read_bareHairpin_rampsToTheNextLevelAtLeast4dBAway(_ format: HairpinFormat) throws {
+        #expect(try hairpinLevels(format, [.mark("p"), .open, .note, .note, .close, .note]) == ["0 p", "2 mf"])
+        #expect(try hairpinLevels(format, [.mark("fff"), .open, .note, .note, .close, .note]) == ["0 fff", "2 ffff"])
+        #expect(try hairpinLevels(format, [.mark("ffff"), .open, .note, .note, .close, .note]) == ["0 ffff", "2 ffff"])
     }
 
-    // MARK: Private Instance Methods
+    @Test(arguments: HairpinFormat.allCases)
+    func read_chainedHairpins_buildOnOneAnother(_ format: HairpinFormat) throws {
+        let items: [HairpinItem] = [.mark("p"), .open, .note, .close, .open, .note, .close, .note]
 
-    private func expected(_ levels: [(Number, Dynamic)]) -> [Level] {
-        levels.map { Level(time: BeatTime($0.0), dynamic: $0.1) }
+        #expect(try hairpinLevels(format, items) == ["0 p", "1 mf", "2 ff"])
     }
 
-    private func hairpin(_ direction: DynamicEvent.Direction,
-                         _ start: Number,
-                         _ end: Number) -> DynamicEvent {
-        DynamicEvent(beatTime: BeatTime(start), kind: .hairpin(direction: direction, end: BeatTime(end)))
+    @Test(arguments: HairpinFormat.allCases)
+    func read_markAfterTheStop_isTheTarget(_ format: HairpinFormat) throws {
+        #expect(try hairpinLevels(format, [.mark("mf"), .open, .note, .note, .close, .mark("ff"), .note]) == ["0 mf", "2 ff"])
     }
 
-    private func levels(_ events: [DynamicEvent]) -> [Level] {
-        DynamicMapBuilder.dynamicMap(of: events).map { Level(time: $0.time, dynamic: $0.dynamic) }
+    @Test(arguments: HairpinFormat.allCases)
+    func read_markAQuarterNoteAfterTheStop_isReachedAtTheStop(_ format: HairpinFormat) throws {
+        let items: [HairpinItem] = [.mark("mf"), .open, .note, .close, .note, .mark("f"), .note]
+
+        #expect(try hairpinLevels(format, items) == ["0 mf", "1 f", "2 f"])
     }
 
-    private func mark(_ time: Number,
-                      _ dynamic: Dynamic) -> DynamicEvent {
-        DynamicEvent(beatTime: BeatTime(time), kind: .mark(dynamic))
+    @Test(arguments: HairpinFormat.allCases)
+    func read_markBeforeTheStop_isTheTarget(_ format: HairpinFormat) throws {
+        #expect(try hairpinLevels(format, [.mark("mf"), .open, .note, .note, .mark("f"), .close, .note]) == ["0 mf", "2 f"])
+    }
+
+    @Test(arguments: HairpinFormat.allCases)
+    func read_markFurtherOff_isAStepOfItsOwn(_ format: HairpinFormat) throws {
+        let items: [HairpinItem] = [.mark("mf"), .open, .note, .close, .note, .note, .mark("f"), .note]
+
+        #expect(try hairpinLevels(format, items) == ["0 mf", "1 ff", "3 ff", "3 f"])
+    }
+
+    @Test(arguments: HairpinFormat.allCases)
+    func read_markInTheOppositeDirection_isAStepOfItsOwn(_ format: HairpinFormat) throws {
+        let items: [HairpinItem] = [.mark("mf"), .open, .note, .note, .close, .mark("p"), .note]
+
+        #expect(try hairpinLevels(format, items) == ["0 mf", "2 ff", "2 p"])
+    }
+
+    @Test
+    func read_musicXML_markOnAnotherStaff_isIgnored() throws {
+        let part = try onlyMusicXMLPart(hairpinMusicXML("""
+            <attributes><divisions>1</divisions><staves>2</staves></attributes>
+            <direction><direction-type><dynamics><p/></dynamics></direction-type><staff>1</staff></direction>
+            <direction><direction-type><dynamics><mf/></dynamics></direction-type><staff>2</staff></direction>
+            <direction><direction-type><wedge type="crescendo"/></direction-type><staff>1</staff></direction>
+            \(hairpinNoteXML(voice: 1, staff: 1))
+            <direction><direction-type><wedge type="stop"/></direction-type><staff>1</staff></direction>
+            <direction><direction-type><dynamics><ff/></dynamics></direction-type><staff>2</staff></direction>
+            \(hairpinNoteXML(voice: 1, staff: 1))
+            <backup><duration>2</duration></backup>
+            \(hairpinNoteXML(voice: 2, staff: 2))
+            \(hairpinNoteXML(voice: 2, staff: 2))
+            """))
+
+        #expect(hairpinSummary(part.strands[0].dynamicMap ?? part.dynamicMap) == ["0 p", "1 mf"])
+        #expect(hairpinSummary(part.strands[1].dynamicMap ?? part.dynamicMap) == ["0 mf", "1 mf", "1 ff"])
+    }
+
+    @Test
+    func read_musicXML_soundDynamicsOffTheScale_stillRamps() throws {
+        let part = try onlyMusicXMLPart(hairpinMusicXML("""
+            <attributes><divisions>1</divisions></attributes>
+            <sound dynamics="88.89"/>
+            <direction><direction-type><wedge type="crescendo"/></direction-type></direction>
+            \(hairpinNoteXML(voice: 1, staff: 1))
+            <direction><direction-type><wedge type="stop"/></direction-type></direction>
+            """))
+
+        #expect(part.dynamicMap.count == 2)
+        #expect(part.dynamicMap.last?.dynamic == .ff)
+    }
+
+    // A one-staff part's marks and wedges are on the same staff, whether they say so or not.
+    @Test
+    func read_musicXML_staffNamedOnlyByTheWedge_isTheSameStaff() throws {
+        let part = try onlyMusicXMLPart(hairpinMusicXML("""
+            <attributes><divisions>1</divisions></attributes>
+            <direction><direction-type><dynamics><p/></dynamics></direction-type></direction>
+            <direction><direction-type><wedge type="crescendo"/></direction-type><staff>1</staff></direction>
+            \(hairpinNoteXML(voice: 1, staff: 1))
+            <direction><direction-type><wedge type="stop"/></direction-type><staff>1</staff></direction>
+            <direction><direction-type><dynamics><f/></dynamics></direction-type></direction>
+            \(hairpinNoteXML(voice: 1, staff: 1))
+            """))
+
+        #expect(hairpinSummary(part.dynamicMap) == ["0 p", "1 f"])
+    }
+
+    @Test(arguments: HairpinFormat.allCases)
+    func read_sforzandoAtTheStop_isNotTheTarget(_ format: HairpinFormat) throws {
+        let items: [HairpinItem] = [.mark("p"), .open, .note, .note, .mark("sfz"), .close, .note]
+
+        #expect(try hairpinLevels(format, items) == ["0 p", "2 mf", "2 mf"])
+    }
+
+    @Test(arguments: HairpinFormat.allCases)
+    func roundTrip_chainedRamps_keepTheirLevels(_ format: HairpinFormat) throws {
+        #expect(try hairpinRoundTrip(format, [(0, .p), (Number(0.5), .f), (1, .p)]) == ["0 p", "2 f", "4 p"])
+        #expect(try hairpinRoundTrip(format, [(0, .pp), (Number(0.5), .mf), (1, .ff)]) == ["0 pp", "2 mf", "4 ff"])
+    }
+
+    @Test(arguments: HairpinFormat.allCases)
+    func roundTrip_ramp_keepsItsLevels(_ format: HairpinFormat) throws {
+        #expect(try hairpinRoundTrip(format, [(0, .p), (1, .f)]) == ["0 p", "4 f"])
+        #expect(try hairpinRoundTrip(format, [(0, .p), (Number(0.5), .f)]) == ["0 p", "2 f"])
+        #expect(try hairpinRoundTrip(format, [(0, .ff), (Number(0.75), .pp)]) == ["0 ff", "3 pp"])
+    }
+
+    @Test(arguments: HairpinFormat.allCases)
+    func roundTrip_rampAfterAStep_keepsItsLevels(_ format: HairpinFormat) throws {
+        #expect(try hairpinRoundTrip(format, [(0, .mf), (Number(0.5), .mf), (Number(0.5), .p), (1, .f)]) == ["0 mf", "2 mf", "2 p", "4 f"])
+        #expect(try hairpinRoundTrip(format, [(0, .p), (Number(0.5), .f), (Number(0.5), .p), (1, .f)]) == ["0 p", "2 f", "2 p", "4 f"])
     }
 }

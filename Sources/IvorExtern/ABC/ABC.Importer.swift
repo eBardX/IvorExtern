@@ -441,8 +441,8 @@ extension ABC.Importer {
     // A voice whose `transpose=` makes it a transposing instrument (see
     // `ABC.Importer.Context.activeTransposition`) gets a definition for each transposition
     // in force, from where it takes effect, matched to the catalog with it; one with no
-    // MIDI directive to name it is named after the voice, or after the default instrument
-    // if the voice has no name. One a directive names is matched to the catalog by the
+    // MIDI directive to name it is named after the voice, or after its transposition if the
+    // voice has no name (see `instrumentName(transposition:)`). One a directive names is matched to the catalog by the
     // voice's name too, if the directive's name finds nothing, but keeps the directive's.
     // Instrument and transposition changes merge by time: each entry has the
     // instrument and the transposition in force there.
@@ -534,7 +534,7 @@ extension ABC.Importer {
                 guard !transpositionEvents.isEmpty
                 else { return nil }
 
-                return instruments.instrumentID(name: voiceName.isEmpty ? Instrument.vanilla.name : voiceName,
+                return instruments.instrumentID(name: voiceName.isEmpty ? instrumentName(transposition: transposition) : voiceName,
                                                 hint: hint,
                                                 transposition: transposition)
             }

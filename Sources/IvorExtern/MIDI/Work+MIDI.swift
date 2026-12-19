@@ -11,7 +11,7 @@ extension Work {
     ///
     /// Such a work’s times were measured in SMPTE frames, so exporting it as
     /// a Standard MIDI File writes it back with the same division. The
-    /// division is recorded in an ``IvorModel/Extra/midiTimeCode`` extra in
+    /// division is recorded in a ``XestiTools/Extra/midiTimeCode`` extra in
     /// the work’s ``IvorModel/Work/extras``; a division a Standard MIDI File
     /// can’t encode doesn’t count.
     public var hasMIDITimeCode: Bool {

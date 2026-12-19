@@ -16,6 +16,22 @@ struct TranspositionFunctionsTests {
 // MARK: -
 
 extension TranspositionFunctionsTests {
+    @Test(arguments: [("-M2", "Instrument in B♭"),
+                      ("-M9", "Instrument in B♭"),
+                      ("-m3", "Instrument in A"),
+                      ("+m3", "Instrument in E♭"),
+                      ("-P8", "Instrument in C")])
+    func instrumentName_isItsSoundingC(transposition: String,
+                                       expected: String) throws {
+        #expect(try instrumentName(transposition: Instrument.Transposition(stringValue: transposition)) == expected)
+        #expect(InstrumentCatalog.match(names: [expected], soundID: nil, transposition: nil) == nil)
+    }
+
+    @Test
+    func instrumentName_noTransposition_isVanilla() {
+        #expect(instrumentName(transposition: nil) == Instrument.vanilla.name)
+    }
+
     @Test(arguments: [(-1, -2, 0, "-M2"), (0, 1, 0, "+A1"), (-1, -2, -1, "-M9"), (-3, -5, 0, "-P4"), (0, 0, 0, nil), (1, -1, 0, nil), (0, 5, 0, nil)])
     func makeTransposition_diatonicChromatic(diatonic: Int,
                                              chromatic: Int,

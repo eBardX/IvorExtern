@@ -1600,6 +1600,19 @@ internal func tempo(_ plain: String) -> Tempo {
     Tempo(plain: plain).require()
 }
 
+// Each entry of a work's tempo map as its time in quarter notes, its tempo in
+// quarter notes per minute, and its text, if any: `"2 90 a tempo"`.
+internal func tempoSummary(_ work: Work) throws -> [String] {
+    try #require(work.tempoMap).map { entry in
+        let time = (entry.beatTime - BeatTime.zero).numberValue.doubleValue * 4
+        let rate = entry.tempo.numberValue.doubleValue * 4
+
+        return [time.formatted(.number.grouping(.never)),
+                rate.formatted(.number.grouping(.never)),
+                stringValue(entry.extras, .tempoText)].compactMap(\.self).joined(separator: " ")
+    }
+}
+
 // A `meterSymbol` extra naming `name` (`common` or `cut`).
 internal func meterSymbolExtras(_ name: String) -> Extras {
     Extras(elements: [Extra(name: Extra.meterSymbol.name,
@@ -2604,6 +2617,87 @@ internal func noPartInstruments() -> MusicXML.Exporter.PartInstruments {
 // The `<score-instrument>` ids each strand of a part names, in order of time.
 internal func timelineIDs(_ partInstruments: MusicXML.Exporter.PartInstruments) -> [[String]] {
     partInstruments.strandTimelines.map { $0.map(\.id) }
+}
+
+// The tempo map of `(quarter note, plain tempo)` pairs.
+internal func quarterTempoMap(_ entries: [(Int, String)]) throws -> TempoMap {
+    var tempoMap = TempoMap()
+
+    for (quarters, plain) in entries {
+        try tempoMap.insert(beatTime: beat(quarters, 4), tempo: #require(Tempo(plain: plain)))
+    }
+
+    return tempoMap
+}
+
+// The catalog entry each part's first instrument was copied from.
+internal func openingCatalogIDs(of work: Work) throws -> [String?] {
+    try #require(standardBeatParts(of: work)).map { part in
+        part.instrumentTable.first?.instrumentID.flatMap { work.instruments[$0]?.origin?.catalogID.stringValue }
+    }
+}
+
+// A one-measure score of parts that declare no `<score-instrument>`, each
+// given by the name elements of its `<score-part>`.
+internal func readMusicXMLBareParts(_ names: [String],
+                                    attributes: String = "") throws -> Work {
+    let scoreParts = names.enumerated().map { index, names in
+        "<score-part id=\"P\(index + 1)\">\(names)</score-part>"
+    }
+    let parts = names.indices.map { index in
+        """
+        <part id="P\(index + 1)"><measure number="1"><attributes><divisions>1</divisions>\(attributes)</attributes>\
+        <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note>\
+        </measure></part>
+        """
+    }
+
+    return try readMusicXMLText(Fixtures.musicXMLScore(scoreParts: scoreParts.joined(),
+                                                       parts: parts.joined()))
+}
+
+// Each part's instrument at the start of the music.
+internal func openingInstruments(of work: Work) throws -> [Instrument] {
+    try #require(standardBeatParts(of: work)).map { work.instrument(in: $0, at: .zero) }
+}
+
+// A one-measure score of parts with one instrument each, given by its
+// sound ID, the part's `<clef>` and its half notes.
+internal func readMusicXMLVoices(_ voices: [(soundID: String, clef: String, pitches: [String])],
+                                 program: Int? = nil) throws -> Work {
+    let scoreParts = voices.enumerated().map { index, voice in
+        let id = "P\(index + 1)"
+        let midi = program.map { "<midi-instrument id=\"\(id)-I1\"><midi-program>\($0)</midi-program></midi-instrument>" } ?? ""
+
+        return """
+        <score-part id="\(id)"><part-name>Voice</part-name><score-instrument id="\(id)-I1">\
+        <instrument-name>Voice</instrument-name><instrument-sound>\(voice.soundID)</instrument-sound>\
+        </score-instrument>\(midi)</score-part>
+        """
+    }
+    let parts = voices.enumerated().map { index, voice in
+        let notes = voice.pitches.map {
+            "<note><pitch><step>\($0.prefix(1))</step><octave>\($0.suffix(1))</octave></pitch><duration>2</duration><type>half</type></note>"
+        }
+
+        return """
+        <part id="P\(index + 1)"><measure number="1"><attributes><divisions>1</divisions>\(voice.clef)</attributes>\
+        \(notes.joined())</measure></part>
+        """
+    }
+
+    return try readMusicXMLText(Fixtures.musicXMLScore(scoreParts: scoreParts.joined(),
+                                                       parts: parts.joined()))
+}
+
+// A one-part work of one note, C4, of `duration`, with `ornamentation`.
+internal func ornamentedNoteWork(_ ornamentation: BeatNotes.Ornamentation,
+                                 duration: BeatDuration = dur(1, 4)) throws -> Work {
+    var part = Part<BeatTime, Pitch>(name: "P")
+
+    try part.strandNoteTable.insert(attack: .zero, duration: duration, pitch: .c4, ornamentation: ornamentation)
+
+    return standardBeatWork(parts: [part])
 }
 
 // swiftlint:enable file_length

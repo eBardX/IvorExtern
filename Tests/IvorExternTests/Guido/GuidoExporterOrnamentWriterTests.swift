@@ -78,6 +78,23 @@ extension GuidoExporterOrnamentWriterTests {
     }
 
     @Test
+    func warnings_executionsOfEveryKindAreDropped() throws {
+        let third = try proportion(1, 3)
+        let event = try #require(BeatNotes.GraceFigure.Event(pitches: [.d4]))
+        let timedEvent = try #require(BeatNotes.GraceFigure.Event(pitches: [.d4], execution: .init(fromMain: .share(third))))
+        let timedFigure = try #require(BeatNotes.GraceFigure(events: [event], execution: .init(fromMain: .share(third))))
+        let figureOfTimedEvents = try #require(BeatNotes.GraceFigure(events: [timedEvent]))
+        let ornamentations: [BeatNotes.Ornamentation] = [.init(graceBefore: timedFigure),
+                                                         .init(graceBefore: figureOfTimedEvents),
+                                                         .init(arpeggio: .init(group: 1, execution: .init(anchor: .lastOnBeat))),
+                                                         .init(fermata: Fermata(execution: .init(isPlayed: true)))]
+
+        for ornamentation in ornamentations {
+            #expect(try guidoExportWarnings(ornamentedNoteWork(ornamentation)) == [ExternWarning(kind: .droppedExecution, count: 1, workIndex: 0)])
+        }
+    }
+
+    @Test
     func warnings_figureAfterMovesToTheNextNote_andLosesItsSlash() throws {
         var part = Part<BeatTime, Pitch>(name: "P")
         let event = try #require(BeatNotes.GraceFigure.Event(pitches: [.d4]))
@@ -129,5 +146,60 @@ extension GuidoExporterOrnamentWriterTests {
 
         #expect(try guidoExportWarnings(standardBeatWork(parts: [part])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0),
                                                                              ExternWarning(kind: .splitArpeggio, count: 1, workIndex: 0)])
+    }
+
+    @Test
+    func write_fermataMarkAtANote_wrapsIt() throws {
+        var part = Part<BeatTime, Pitch>(name: "P", noteTable: quarterNotes([.c4, .d4]))
+
+        try part.markTable.insert(time: .zero, mark: .fermata(Fermata(), span: #require(PositiveDuration(dur(1, 4)))))
+
+        #expect(try writeGuido(standardBeatWork(parts: [part])).contains(#"\fermata(c1*1/4)"#))
+    }
+
+    @Test
+    func write_fermataShapes_areLongOrShortOrPlain() throws {
+        let texts = try [FermataShape.veryLong, .long, .normal, .short, .veryShort].map {
+            try writeGuido(ornamentedNoteWork(.init(fermata: Fermata(shape: $0))))
+        }
+
+        #expect(texts.map { $0.contains(#"\fermata<"long">"#) } == [true, true, false, false, false])
+        #expect(texts.map { $0.contains(#"\fermata<"short">"#) } == [false, false, false, true, true])
+        #expect(texts.map { $0.contains(#"\fermata("#) } == [false, false, true, false, false])
+    }
+
+    @Test
+    func write_lowerMordentTwice_isPrallinverted() throws {
+        let twice = try #require(AlternationCount(uintValue: 2))
+        let mordent = try #require(BeatNotes.Ornament(sign: .mordent, partner: .step(.below, written: nil), execution: .init(extent: .count(twice))))
+        let work = try ornamentedNoteWork(.init(ornament: mordent))
+
+        #expect(try writeGuido(work).contains("prallinverted"))
+        #expect(try guidoExportWarnings(work).isEmpty)
+    }
+
+    @Test
+    func write_twoNoteTremoloWithAChord_hasAChordPitch() throws {
+        let strokes = try #require(TremoloStrokes(uintValue: 3))
+        let tremolo = try #require(BeatNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4, .g4])))
+        let work = try ornamentedNoteWork(.init(ornament: tremolo), duration: dur(1, 2))
+        let text = try writeGuido(work)
+
+        #expect(text.contains(#""{e1, g1}""#))
+        #expect(try firstPartOrnamentations(readGuido(text)) == firstPartOrnamentations(work))
+    }
+
+    @Test
+    func write_unmeasuredTremolo_hasThreeStrokesAndNoSpeed() throws {
+        let tremolo = try #require(BeatNotes.Ornament(sign: .tremolo(.unmeasured), partner: .repeat))
+
+        #expect(try writeGuido(ornamentedNoteWork(.init(ornament: tremolo))).contains(#"\tremolo<"///">(c1*1/4)"#))
+    }
+
+    @Test
+    func write_upwardRoll_saysSo() throws {
+        let work = try ornamentedNoteWork(.init(arpeggio: .init(group: 1, direction: .up)))
+
+        #expect(try writeGuido(work).contains(#"\arpeggio<"up">"#))
     }
 }

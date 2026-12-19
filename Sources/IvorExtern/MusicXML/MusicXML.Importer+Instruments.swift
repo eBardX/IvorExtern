@@ -150,12 +150,13 @@ extension MusicXML.Importer {
     // (see `convertToInstrumentName(_:)`) and abbreviation and its
     // `<midi-instrument>`'s program and bank; `volume` gives the volume to
     // keep for it, which goes, with its unpitched note, in the entry's extras
-    // where it takes over. A part with no usable instrument data at all (no
-    // name, no `<midi-instrument>`) gets an empty table: the work's default
-    // plays it. A `<midi-instrument>` that carries only volume data and
-    // nothing that names an instrument still produces an entry, one that
-    // returns to the default, so that the volume has somewhere to attach and
-    // doesn't vanish on import. Its channel isn't instrument data: it goes
+    // where it takes over. With nothing that names an instrument (no name, no
+    // program or unpitched note), the part's own name is tried, then its
+    // abbreviation, and gives a definition only if it matches the catalog: a
+    // part named "Melody" gets an empty table, and the work's default plays
+    // it. A `<midi-instrument>` that carries only volume data still produces
+    // an entry there, one that returns to the default, so that the volume has
+    // somewhere to attach and doesn't vanish on import. Its channel isn't instrument data: it goes
     // in the part's own extras instead (see `_makeExtras`).
     //
     // Each transposition the part's `<transpose>` (or a concert score's
@@ -194,23 +195,40 @@ extension MusicXML.Importer {
             hints.insert((time: .zero, hint: nil), at: 0)
         }
 
+        let partName = normalizeName(scorePart.name.value).nilIfEmpty
+        let partAbbreviation = (scorePart.abbreviation?.value).flatMap { normalizeName($0).nilIfEmpty }
+
         func definitionID(_ id: String?,
                           _ hint: InstrumentCatalog.TranspositionHint?) -> InstrumentID? {
             let scoreInstrument = id.flatMap { id in scorePart.instrument.first { $0.id == id } } ?? scorePart.instrument.first
             let midiInstrument = _midiInstrument(scorePart, id: id)
 
+            let soundID = soundIDs[id].flatMap { $0 }
+            let transposition = hint.flatMap(_exactTransposition)
+
+            guard let name = convertToInstrumentName(scorePart, instrumentID: id)
+            else {
+                return (partName ?? partAbbreviation).flatMap {
+                    instruments.instrumentID(name: $0,
+                                             shortName: partAbbreviation,
+                                             soundID: soundID,
+                                             hint: hint,
+                                             transposition: transposition,
+                                             fallbackName: partAbbreviation,
+                                             requiresMatch: true)
+                }
+            }
+
             // `<midi-program>` is already 1-based, per MusicXML's own convention, and `<midi-bank>`
             // numbers banks from 1, where a definition's bank counts from 0, the value sent.
-            return convertToInstrumentName(scorePart, instrumentID: id).flatMap {
-                instruments.instrumentID(name: $0,
-                                         shortName: scoreInstrument?.abbreviation,
-                                         program: midiInstrument?.midiProgram.map { Int($0.uintValue) },
-                                         bank: midiInstrument?.midiBank.map { Int($0.uintValue) - 1 },
-                                         soundID: soundIDs[id].flatMap { $0 },
-                                         hint: hint,
-                                         transposition: hint.flatMap(_exactTransposition),
-                                         fallbackName: normalizeName(scorePart.name.value).nilIfEmpty)
-            }
+            return instruments.instrumentID(name: name,
+                                            shortName: scoreInstrument?.abbreviation,
+                                            program: midiInstrument?.midiProgram.map { Int($0.uintValue) },
+                                            bank: midiInstrument?.midiBank.map { Int($0.uintValue) - 1 },
+                                            soundID: soundID,
+                                            hint: hint,
+                                            transposition: transposition,
+                                            fallbackName: partName)
         }
 
         func extras(_ id: String?) -> Extras? {

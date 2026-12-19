@@ -44,7 +44,42 @@ internal final class InstrumentCollector {
 
 extension InstrumentCollector {
 
+    // MARK: Internal Instance Properties
+
+    //
+    // The definitions whose sound is only known to be a voice's: they matched no catalog entry,
+    // and their sound ID is the general one. One with a transposition isn't counted.
+    //
+    internal var genericVoiceIDs: Set<InstrumentID> {
+        Set(instruments.filter { _, instrument in
+            instrument.origin == nil
+                && instrument.profile.transposition == nil
+                && instrument.profile.soundID.map { Self.genericVoiceSounds.contains($0.stringValue) } ?? false
+        }.keys)
+    }
+
     // MARK: Internal Instance Methods
+
+    //
+    // The identity of a copy of `entry` that keeps the labels and default program of the
+    // definition `instrumentID` names, for an instrument found to be that entry only after its
+    // notes were read; `nil` if there's no such definition.
+    //
+    internal func instrumentID(copying entry: InstrumentCatalog.Entry,
+                               labeledAs instrumentID: InstrumentID) -> InstrumentID? {
+        guard let labeled = instruments[instrumentID]
+        else { return nil }
+
+        var instrument = Instrument(copying: entry,
+                                    name: labeled.name,
+                                    shortName: labeled.shortName)
+
+        if let defaultProgram = labeled.profile.defaultProgram {
+            instrument.profile.defaultProgram = defaultProgram
+        }
+
+        return _collect(instrument)
+    }
 
     //
     // The identity of the definition for an imported instrument, made the first time an equal
@@ -60,6 +95,12 @@ extension InstrumentCollector {
     // the definition's; a program out of range is left out, and so is a bank without one, or out
     // of range.
     //
+    // A sound ID that a name match's entry doesn't carry is kept on the copy if it's a closer
+    // description of the same kind of sound (see `_refines(_:_:)`).
+    //
+    // With `requiresMatch`, for a name that may not be an instrument's, such as a part's, an
+    // instrument that matches no catalog entry gives `nil` and no definition.
+    //
     internal func instrumentID(name: String,
                                shortName: String? = nil,
                                program: Int? = nil,
@@ -67,7 +108,8 @@ extension InstrumentCollector {
                                soundID: Instrument.SoundID? = nil,
                                hint: InstrumentCatalog.TranspositionHint? = nil,
                                transposition: Instrument.Transposition? = nil,
-                               fallbackName: String? = nil) -> InstrumentID? {
+                               fallbackName: String? = nil,
+                               requiresMatch: Bool = false) -> InstrumentID? {
         let defaultProgram = program.flatMap { program in
             Instrument.DefaultProgram(program: program,
                                       bank: bank.flatMap { Instrument.DefaultProgram.bankRange.contains($0) ? $0 : nil })
@@ -93,8 +135,57 @@ extension InstrumentCollector {
             if let defaultProgram {
                 instrument.profile.defaultProgram = defaultProgram
             }
+
+            if let soundID,
+               let entrySoundID = entry.profile.soundID,
+               Self._refines(soundID, entrySoundID) {
+                instrument.profile.soundID = soundID
+            }
+        } else if requiresMatch {
+            return nil
         }
 
+        return _collect(instrument)
+    }
+
+    //
+    // Drops a definition nothing refers to any more. The default is kept.
+    //
+    internal func remove(_ instrumentID: InstrumentID) {
+        guard instrumentID != defaultInstrumentID,
+              let instrument = instruments.removeValue(forKey: instrumentID)
+        else { return }
+
+        instrumentIDs[instrument] = nil
+    }
+
+    // MARK: Private Type Properties
+
+    private static let genericVoiceSounds: Set<String> = ["voice", "voice.vocals"]
+
+    // MARK: Private Type Methods
+
+    //
+    // Whether a file's sound ID should replace the one of the entry its instrument matched by
+    // name: it shares the first two components, so it's the same kind of instrument
+    // ("pluck.guitar"), and isn't the entry's or a more general form of it.
+    //
+    private static func _refines(_ soundID: Instrument.SoundID,
+                                 _ entrySoundID: Instrument.SoundID) -> Bool {
+        let components = soundID.stringValue.split(separator: ".")
+        let entryComponents = entrySoundID.stringValue.split(separator: ".")
+
+        return components.count >= 2
+            && components.prefix(2) == entryComponents.prefix(2)
+            && !entryComponents.starts(with: components)
+    }
+
+    // MARK: Private Instance Methods
+
+    //
+    // The identity of a definition, made the first time an equal one is seen.
+    //
+    private func _collect(_ instrument: Instrument) -> InstrumentID {
         if let known = instrumentIDs[instrument] {
             return known
         }

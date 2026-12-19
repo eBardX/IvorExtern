@@ -33,6 +33,23 @@ extension ChannelRealizationFunctionsTests {
     }
 
     @Test
+    func addingChannelRealization_everyContent_addsTheRealization() {
+        let extras = channelExtras(3)
+        let contents: [Work.Content] = [.absoluteBeat([Part(name: "A", extras: extras)], TempoMap(), MeterTable(), KeyTable()),
+                                        .absoluteWall([Part(name: "B", extras: extras)], KeyTable()),
+                                        .keyboardBeat([Part(name: "C", extras: extras)], TempoMap(), MeterTable(), KeyTable()),
+                                        .keyboardWall([Part(name: "D", extras: extras)], KeyTable()),
+                                        .standardBeat([Part(name: "E", extras: extras)], TempoMap(), MeterTable(), KeyTable()),
+                                        .standardWall([Part(name: "F", extras: extras)], KeyTable())]
+
+        for content in contents {
+            let work = addingChannelRealization(Work(content: content), name: "Song")
+
+            #expect(work.realizations.map(\.name) == [Work.defaultRealizationName, "Song"])
+        }
+    }
+
+    @Test
     func addingChannelRealization_noChannels_returnsTheWorkUnchanged() {
         let part = Part(name: "Melody", noteTable: quarterNotes([.c4]))
         let work = addingChannelRealization(standardBeatWork(parts: [part]), name: "Song")

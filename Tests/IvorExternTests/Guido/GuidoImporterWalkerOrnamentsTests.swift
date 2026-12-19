@@ -16,6 +16,14 @@ struct GuidoImporterWalkerOrnamentsTests {
 // MARK: -
 
 extension GuidoImporterWalkerOrnamentsTests {
+    @Test(arguments: [("up", ArpeggioDirection.up), ("DOWN", .down), ("sideways", nil)] as [(String, ArpeggioDirection?)])
+    func arpeggio_direction(_ text: String,
+                            _ expected: ArpeggioDirection?) throws {
+        let notes = try guidoNotes(#"[ \arpeggio<direction="\#(text)">({c1/4, e}) ]"#)
+
+        #expect(notes.map { $0.ornamentation?.arpeggio?.direction } == [expected, expected])
+    }
+
     @Test
     func arpeggio_eachRollGetsItsOwnGroupAcrossVoices() throws {
         let work = try readGuido(#"""
@@ -37,6 +45,13 @@ extension GuidoImporterWalkerOrnamentsTests {
 
         #expect(part.mergedNoteTable.first?.ornamentation == nil)
         #expect(part.markTable.map(\.time) == [.zero])
+    }
+
+    @Test
+    func fermata_bodilessAtTheStart_waitsPastABarLineAndOtherTagsDoNot() throws {
+        let notes = try guidoNotes(#"[ \fermata \bar c1/4 d ]"#)
+
+        #expect(notes.map { $0.ornamentation?.fermata } == [Fermata(), nil])
     }
 
     @Test
@@ -84,6 +99,27 @@ extension GuidoImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func grace_bodyVariable_isExpanded() throws {
+        let notes = try guidoNotes(#"$turn = "d1/16 e"; [ \grace($turn) c1/4 ]"#)
+
+        #expect(notes.first?.ornamentation?.graceBefore?.events.map(\.pitches) == [[.d4], [.e4]])
+    }
+
+    @Test
+    func grace_circularVariableReference_throws() {
+        #expect(throws: (any Error).self) {
+            try guidoNotes(#"$x = "d1/16 $x"; [ \grace($x) c1/4 ]"#)
+        }
+    }
+
+    @Test
+    func grace_emptyNotesAndRests_addNoEvents() throws {
+        let notes = try guidoNotes(#"[ \grace(empty1/16 _ d) c1/4 ]"#)
+
+        #expect(notes.first?.ornamentation?.graceBefore?.events.map(\.pitches) == [[.d4]])
+    }
+
+    @Test
     func grace_nested_isFlattenedAndItsIndexIgnored() throws {
         let notes = try guidoNotes(#"[ \grace<i=2>(d1/16 \grace(e)) c1/4 ]"#)
 
@@ -122,6 +158,14 @@ extension GuidoImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func tremolo_chordPitch_hasEachOfItsPitchesAsAPartner() throws {
+        let notes = try guidoNotes(#"[ \tremolo<pitch="{e, g}", speed=16>(c1/4) ]"#)
+
+        #expect(notes.first?.duration == dur(1, 2))
+        #expect(notes.first?.ornamentation?.ornament?.partner == .pitches([.e4, .g4]))
+    }
+
+    @Test
     func tremolo_pitch_isATwoNoteTremoloOfTwiceTheWrittenLength() throws {
         let notes = try guidoNotes(#"[ \tremolo<pitch="g", speed=16>(c1/4) e/4 ]"#)
         let strokes = try #require(TremoloStrokes(uintValue: 2))
@@ -130,6 +174,13 @@ extension GuidoImporterWalkerOrnamentsTests {
         #expect(notes.map(\.duration) == [dur(1, 2), dur(1, 4)])
         #expect(notes.first?.ornamentation?.ornament?.sign == .tremolo(.measured(strokes)))
         #expect(notes.first?.ornamentation?.ornament?.partner == .pitches([.g4]))
+    }
+
+    @Test
+    func tremolo_span_coversNotesUntilItsEnd() throws {
+        let notes = try guidoNotes(#"[ \tremoloBegin<speed=16> c1/4 d \tremoloEnd e ]"#)
+
+        #expect(notes.map { $0.ornamentation?.ornament?.partner } == [.repeat, .repeat, nil])
     }
 
     @Test(arguments: [(#"\tremolo<style="//">(c1/8)"#, UInt(3)),
@@ -142,6 +193,14 @@ extension GuidoImporterWalkerOrnamentsTests {
         let strokes = try #require(TremoloStrokes(uintValue: expected))
 
         #expect(notes.first?.ornamentation?.ornament?.sign == .tremolo(.measured(strokes)))
+        #expect(notes.first?.ornamentation?.ornament?.partner == .repeat)
+    }
+
+    @Test(arguments: ["_", "((", ""])
+    func tremolo_unreadablePitch_isASingleTremolo(_ pitch: String) throws {
+        let notes = try guidoNotes(#"[ \tremolo<pitch="\#(pitch)", speed=16>(c1/4) ]"#)
+
+        #expect(notes.map(\.duration) == [dur(1, 4)])
         #expect(notes.first?.ornamentation?.ornament?.partner == .repeat)
     }
 
@@ -164,11 +223,40 @@ extension GuidoImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func trill_detune_pastADoubleSharpDropsTheWrittenPartner() throws {
+        let notes = try guidoNotes(#"[ \trill<note="b", detune=3.0>(a1/4) ]"#)
+
+        #expect(notes.first?.ornamentation?.ornament?.partner == .step(.above, written: nil))
+    }
+
+    @Test
     func trill_dur_isItsRate() throws {
         let notes = try guidoNotes(#"[ \trill<dur=16>(c1/4) ]"#)
         let sixteenth = try #require(PositiveDuration(dur(1, 16)))
 
         #expect(notes.first?.ornamentation?.ornament?.execution == .init(rate: .noteValue(sixteenth)))
+    }
+
+    @Test
+    func trill_dur_ofZeroIsNoRate() throws {
+        let notes = try guidoNotes(#"[ \trill<dur=0>(c1/4) ]"#)
+
+        #expect(notes.first?.ornamentation?.ornament?.sign == .trill)
+        #expect(notes.first?.ornamentation?.ornament?.execution == nil)
+    }
+
+    @Test
+    func trill_endOfAnotherKind_leavesTheSpanOpen() throws {
+        let notes = try guidoNotes(#"[ \trillBegin c1/4 \tremoloEnd d \trillEnd e ]"#)
+
+        #expect(notes.map { $0.ornamentation?.ornament?.sign } == [.trill, .trill, nil])
+    }
+
+    @Test
+    func trill_endWithNothingOpen_isIgnored() throws {
+        let notes = try guidoNotes(#"[ c1/4 \trillEnd \tremoloEnd d ]"#)
+
+        #expect(notes.map(\.ornamentation) == [nil, nil])
     }
 
     @Test
@@ -192,5 +280,12 @@ extension GuidoImporterWalkerOrnamentsTests {
 
         #expect(notes.map(\.duration) == [dur(1, 2), dur(1, 4)])
         #expect(notes.map { $0.ornamentation?.ornament?.sign } == [.trill, nil])
+    }
+
+    @Test
+    func turn_isNotRead() throws {
+        let notes = try guidoNotes(#"[ \turn(c1/4) d ]"#)
+
+        #expect(notes.map { $0.ornamentation?.ornament } == [nil, nil])
     }
 }

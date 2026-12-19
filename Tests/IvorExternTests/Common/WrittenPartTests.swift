@@ -6,6 +6,7 @@ import IvorModel
 import IvorTiming
 import IvorTuning
 import Testing
+import XestiTools
 
 struct WrittenPartTests {
 }
@@ -13,6 +14,37 @@ struct WrittenPartTests {
 // MARK: -
 
 extension WrittenPartTests {
+    @Test(arguments: [("tenor", "treble8vb", false),
+                      ("tenor", "bass", false),
+                      ("tenor", "tenor", false),
+                      ("tenor", "treble", true),
+                      ("tenor", nil, true),
+                      ("guitar", "treble8vb", false),
+                      ("guitar", "treble", true),
+                      ("double-bass", "bass", true),
+                      ("clarinet-in-b-flat", "treble8vb", true)])
+    func init_clefHint_mayAlreadySayTheOctave(catalogID: String,
+                                              clef: String?,
+                                              transposes: Bool) throws {
+        let entry = try #require(InstrumentCatalog.entries.first { $0.catalogID.stringValue == catalogID })
+        var work = try transposingWork([(0, entry)], keys: [(0, 0)], pitches: [.c4])
+        let partID = try #require(work.partIDs.first)
+
+        try work.modifyPart(partID, as: Part<BeatTime, Pitch>.self) { part in
+            part.modifyStrand(part.strands[0].strandID) { strand in
+                strand.extras = clef.map { Extras(elements: [Extra(name: Extra.exportClef.name, values: [.string($0)])]) }
+            }
+        }
+
+        work.isLocked = true
+
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let written = try WrittenPart(part, in: work)
+
+        #expect(written.map.isIdentity == !transposes)
+        #expect((written.part.mergedNoteTable.map(\.startPitch) == [.c4]) == !transposes)
+    }
+
     @Test
     func init_nonTransposing_keepsThePart() throws {
         let work = try transposingWork([(0, .violin)], keys: [(0, 0)], pitches: [.c4, "F#4"])

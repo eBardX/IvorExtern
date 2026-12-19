@@ -105,7 +105,7 @@ extension MusicXML.Importer {
         let strandsFromVoices = options.isOn(.strandsFromVoices, defaults: optionDefaults)
         var strandWarnings: [ExternWarning.Kind: Int] = [:]
         let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { normalizeName($0.part.part.name.value) }))
-        let parts = results.map {
+        var parts = results.map {
             _convert($0,
                      groupName: groupNames[$0.part.part.id],
                      strandsFromVoices: strandsFromVoices,
@@ -116,6 +116,9 @@ extension MusicXML.Importer {
         for (kind, count) in strandWarnings {
             warnings.add(kind, count: count, workIndex: 0)
         }
+
+        chooseVoices(in: &parts,
+                     instruments: instruments)
 
         var work = Work(name: determineWorkName(score),
                         content: .standardBeat(fillEmptyPartNames(parts),

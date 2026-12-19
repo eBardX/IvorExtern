@@ -39,6 +39,15 @@ extension MusicXMLImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func caesura_onARest_isAMarkAtItsEnd() throws {
+        let rest = "<note><rest/><duration>4</duration><voice>1</voice><notations><articulations><caesura/></articulations></notations></note>"
+        let part = try musicXMLImportedPart([mxlNote("C", 4, 4), rest, mxlNote("D", 4, 4)])
+
+        #expect(part.markTable.map(\.time) == [beat(1, 2)])
+        #expect(part.markTable.map(\.mark) == [.caesura(nil)])
+    }
+
+    @Test
     func chordToneAfterAGraceNote_joinsTheChordBeforeIt() throws {
         let part = try musicXMLImportedPart([mxlNote("C", 4, 4),
                                              mxlGrace("D", 4),
@@ -57,6 +66,18 @@ extension MusicXMLImporterWalkerOrnamentsTests {
         #expect(part.mergedNoteTable.allSatisfy { $0.ornamentation == nil })
         #expect(part.markTable.map(\.time) == [beat(1, 2)])
         #expect(try part.markTable.map(\.mark) == [.fermata(Fermata(shape: .short), span: #require(PositiveDuration(dur(1, 2))))])
+    }
+
+    @Test(arguments: [("left", beat(0, 4)), ("middle", beat(1, 4))])
+    func fermata_onALeftOrMiddleBarLine_marksTheEventEndingThere(location: String,
+                                                                 time: BeatTime) throws {
+        let barline = #"<barline location="\#(location)"><fermata/></barline>"#
+        let measures = location == "left" ? [[mxlNote("C", 4, 4)], [barline, mxlNote("D", 4, 4)]]
+            : [[mxlNote("B", 3, 4), mxlNote("C", 4, 4), barline, mxlNote("D", 4, 4)]]
+        let part = try musicXMLImportedPart(measures: measures)
+
+        #expect(part.markTable.map(\.time) == [time])
+        #expect(part.mergedNoteTable.allSatisfy { $0.ornamentation == nil })
     }
 
     @Test
@@ -81,6 +102,17 @@ extension MusicXMLImporterWalkerOrnamentsTests {
         let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: #"<fermata type="inverted">\#(text)</fermata>"#)])
 
         #expect(part.mergedNoteTable.first?.ornamentation?.fermata == Fermata(shape: shape))
+    }
+
+    @Test
+    func grace_afterATiedNote_staysWithIt() throws {
+        let slur = #"<slur type="start" number="2"/>"#
+        let part = try musicXMLImportedPart(measures: [[mxlNote("C", 4, 16, tie: "start", notations: slur),
+                                                        mxlGrace("D", notations: #"<slur type="stop" number="2"/>"#)],
+                                                       [mxlNote("E", 4, 16)]])
+
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.graceAfter?.pitches } == [[.d4], nil])
+        #expect(part.mergedNoteTable.map(\.extras) == [nil, nil])
     }
 
     @Test
@@ -153,6 +185,17 @@ extension MusicXMLImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func grace_stoppingAWavyLine_followsTheTrill() throws {
+        let start = #"<ornaments><trill-mark/><wavy-line type="start"/></ornaments>"#
+        let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: start),
+                                             mxlGrace("D", notations: #"<ornaments><wavy-line type="stop"/></ornaments>"#),
+                                             mxlNote("E", 4, 4)])
+
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.graceAfter?.pitches } == [[.d4], nil])
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.ornament?.sign } == [.trill, nil])
+    }
+
+    @Test
     func grace_tiedIntoItsMainNote() throws {
         let part = try musicXMLImportedPart([mxlGrace("C", tie: "start"),
                                              mxlNote("C", 4, 4, tie: "stop")])
@@ -218,6 +261,18 @@ extension MusicXMLImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func tremolo_startWithNoStop_isAPlainNote() throws {
+        let start = #"<ornaments><tremolo type="start">3</tremolo></ornaments>"#
+        let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: start),
+                                             "<note><rest/><duration>4</duration><voice>1</voice></note>",
+                                             mxlNote("E", 4, 4)])
+
+        #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, .e4])
+        #expect(part.mergedNoteTable.map(\.duration) == [dur(1, 4), dur(1, 4)])
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.ornament } == [nil, nil])
+    }
+
+    @Test
     func tremolo_twoNotes_joinIntoOneNoteWithItsPartner() throws {
         let timeModification = "<time-modification><actual-notes>2</actual-notes><normal-notes>1</normal-notes></time-modification>"
         let part = try musicXMLImportedPart([mxlNote("C",
@@ -250,6 +305,28 @@ extension MusicXMLImporterWalkerOrnamentsTests {
         #expect(part.mergedNoteTable.first?.ornamentation?.ornament?.partner == .step(.above, written: .dSharp4))
     }
 
+    @Test(arguments: [("A", "flat-flat", Pitch.bDoubleFlat4),
+                      ("C", "natural", .d4),
+                      ("B", "sharp", .cSharp5),
+                      ("E", "double-sharp", .fDoubleSharp4)])
+    func trill_accidentalMarks_alterTheNeighborAbove(step: String,
+                                                     accidental: String,
+                                                     partner: Pitch) throws {
+        let notations = "<ornaments><trill-mark/><accidental-mark>\(accidental)</accidental-mark></ornaments>"
+        let part = try musicXMLImportedPart([mxlNote(step, 4, 4, notations: notations)])
+
+        #expect(part.mergedNoteTable.first?.ornamentation?.ornament?.partner == .step(.above, written: partner))
+    }
+
+    @Test
+    func trill_microtonalAccidentalMark_isDroppedWithAWarning() throws {
+        let notations = "<ornaments><trill-mark/><accidental-mark>quarter-sharp</accidental-mark></ornaments>"
+        let items = [mxlNote("C", 4, 4, notations: notations)]
+
+        #expect(try musicXMLImportedPart(items).mergedNoteTable.first?.ornamentation?.ornament?.partner == .step(.above, written: nil))
+        #expect(try musicXMLImportWarnings(items) == [ExternWarning(kind: .droppedExecution, count: 1, workIndex: 0)])
+    }
+
     @Test
     func trill_trillSound_becomesItsExecution() throws {
         let mainHalf = #"<ornaments><trill-mark start-note="main" trill-step="half" beats="5"/></ornaments>"#
@@ -277,6 +354,13 @@ extension MusicXMLImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func trill_wholeStep_isItsPartnerRule() throws {
+        let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: #"<ornaments><trill-mark trill-step="whole"/></ornaments>"#)])
+
+        #expect(part.mergedNoteTable.first?.ornamentation?.ornament?.execution == .init(partnerRule: .wholeStep))
+    }
+
+    @Test
     func wavyLine_putsTheTrillOnEveryNoteUntilItsStop() throws {
         let start = #"<ornaments><trill-mark/><accidental-mark>flat</accidental-mark><wavy-line type="start"/></ornaments>"#
         let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: start),
@@ -286,5 +370,15 @@ extension MusicXMLImporterWalkerOrnamentsTests {
 
         #expect(part.mergedNoteTable.map { $0.ornamentation?.ornament?.sign } == [.trill, .trill, .trill, nil])
         #expect(part.mergedNoteTable.first?.ornamentation?.ornament?.partner == .step(.above, written: .dFlat4))
+    }
+
+    @Test
+    func wavyLine_withNoTrillMark_isATrill() throws {
+        let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: #"<ornaments><wavy-line type="start"/></ornaments>"#),
+                                             mxlNote("D", 4, 4, notations: #"<ornaments><wavy-line type="continue"/></ornaments>"#),
+                                             mxlNote("E", 4, 4, notations: #"<ornaments><wavy-line type="stop"/></ornaments>"#),
+                                             mxlNote("F", 4, 4)])
+
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.ornament?.sign } == [.trill, .trill, .trill, nil])
     }
 }

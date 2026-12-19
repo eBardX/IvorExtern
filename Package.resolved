@@ -1,5 +1,5 @@
 {
-  "originHash" : "f8ecfbbafe816cbaf6679a3bdc41b9c3f7a134afe4e27abdba37036921c67905",
+  "originHash" : "009e302094b44751c2840c8374674dbb50abff55a9926fd379d2535b31f8c63c",
   "pins" : [
     {
       "identity" : "bigint",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorABC.git",
       "state" : {
-        "revision" : "0dcbbd428437f7193240f23c064d8e14373d05c3",
-        "version" : "0.2.0"
+        "revision" : "62855147995d04f7ce501c0b0a6b8a46e0a4a949",
+        "version" : "0.2.1"
       }
     },
     {
@@ -78,8 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorMXL.git",
       "state" : {
-        "revision" : "b995ddfd37edc72af1fa13c87d305daaa6d519cc",
-        "version" : "0.4.2"
+        "revision" : "9b306d4f1e3a63f4732e895138169a892a67c8a2",
+        "version" : "0.5.0"
       }
     },
     {
@@ -195,8 +195,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/XestiXML.git",
       "state" : {
-        "revision" : "926bf94eefd0bb0499bb8c5ff08828b56711073b",
-        "version" : "5.0.1"
+        "revision" : "73ab5ce52b6ab9268aa869988cf12a21abb9c783",
+        "version" : "5.0.2"
       }
     },
     {

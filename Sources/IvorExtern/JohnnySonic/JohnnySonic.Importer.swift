@@ -156,10 +156,10 @@ extension JohnnySonic.Importer {
                   let efreq = convertToFrequency(tuning.frequency(forPitch: note.endPitch))
             else { continue }
 
-            let attackTime = convertToBeatTime(note.startBeat)
+            let attack = convertToBeatTime(note.startBeat)
             let bdur = convertToBeatDuration(note.duration)
 
-            noteTable.insert(attack: attackTime,
+            noteTable.insert(attack: attack,
                              duration: bdur,
                              startPitch: sfreq,
                              endPitch: efreq,
@@ -171,21 +171,21 @@ extension JohnnySonic.Importer {
             // first; an unchanged value collapses into one entry.
             if let dynamic = convertToDynamic(note.volume) {
                 if !dynamicMap.isEmpty {
-                    dynamicMap.insert(time: attackTime,
-                                      dynamic: dynamicMap[attackTime])
+                    dynamicMap.insert(time: attack,
+                                      dynamic: dynamicMap[attack])
                 }
 
-                dynamicMap.insert(time: attackTime,
+                dynamicMap.insert(time: attack,
                                   dynamic: dynamic)
             }
 
             if let pan = convertToPan(note.location) {
                 if !panMap.isEmpty {
-                    panMap.insert(time: attackTime,
-                                  pan: panMap[attackTime])
+                    panMap.insert(time: attack,
+                                  pan: panMap[attack])
                 }
 
-                panMap.insert(time: attackTime,
+                panMap.insert(time: attack,
                               pan: pan)
             }
         }
@@ -222,10 +222,10 @@ extension JohnnySonic.Importer {
                   let ennum = convertToNoteNumber(note.endPitch)
             else { throw JohnnySonic.Error.inconsistentPitchNotation }
 
-            let attackTime = convertToBeatTime(note.startBeat)
+            let attack = convertToBeatTime(note.startBeat)
             let bdur = convertToBeatDuration(note.duration)
 
-            noteTable.insert(attack: attackTime,
+            noteTable.insert(attack: attack,
                              duration: bdur,
                              startPitch: snnum,
                              endPitch: ennum,
@@ -237,21 +237,21 @@ extension JohnnySonic.Importer {
             // first; an unchanged value collapses into one entry.
             if let dynamic = convertToDynamic(note.volume) {
                 if !dynamicMap.isEmpty {
-                    dynamicMap.insert(time: attackTime,
-                                      dynamic: dynamicMap[attackTime])
+                    dynamicMap.insert(time: attack,
+                                      dynamic: dynamicMap[attack])
                 }
 
-                dynamicMap.insert(time: attackTime,
+                dynamicMap.insert(time: attack,
                                   dynamic: dynamic)
             }
 
             if let pan = convertToPan(note.location) {
                 if !panMap.isEmpty {
-                    panMap.insert(time: attackTime,
-                                  pan: panMap[attackTime])
+                    panMap.insert(time: attack,
+                                  pan: panMap[attack])
                 }
 
-                panMap.insert(time: attackTime,
+                panMap.insert(time: attack,
                               pan: pan)
             }
         }

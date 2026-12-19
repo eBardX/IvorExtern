@@ -88,17 +88,11 @@ extension ABC.Exporter {
                               through: work.beatTimeRange?.upperBound ?? .zero)
         let voiceGroups = parts.map { ExportLayout(part: $0, in: work).voiceParts(of: $0) }
         let concertVoices = voiceGroups.flatMap(\.self)
-        var voices: [WrittenVoice] = []
-
-        for (index, voice) in concertVoices.enumerated() {
-            do {
-                try voices.append(WrittenVoice(WrittenPart(voice, in: work), concertKeyTable: keyTable))
-            } catch {
-                throw ABC.Error.unrepresentablePitch("\(error.pitch) in voice \(index + 1) at beat \(error.time)")
-            }
-        }
-
         let layout = voiceLayout(parts: parts, in: work)
+        let voices = try writtenVoices(concertVoices,
+                                       clefs: layout.clefs,
+                                       in: work,
+                                       concertKeyTable: keyTable)
         let header = _makeHeader(work: work,
                                  voices: voices,
                                  voiceLayout: layout,
