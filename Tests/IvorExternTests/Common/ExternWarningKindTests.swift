@@ -25,6 +25,7 @@ extension ExternWarningKindTests {
         #expect(ExternWarning.Kind.droppedOrnament.rawValue == "droppedOrnament")
         #expect(ExternWarning.Kind.droppedSlash.rawValue == "droppedSlash")
         #expect(ExternWarning.Kind.movedFigureAfterNote.rawValue == "movedFigureAfterNote")
+        #expect(ExternWarning.Kind.roundedNoteLength.rawValue == "roundedNoteLength")
         #expect(ExternWarning.Kind.splitArpeggio.rawValue == "splitArpeggio")
     }
 

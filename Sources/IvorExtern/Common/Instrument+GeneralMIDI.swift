@@ -11,7 +11,7 @@ extension Instrument {
     /// The General MIDI Level 1 instrument this definition’s name matches, or `nil` if it
     /// matches none.
     ///
-    /// The name is matched as ``IvorGeneralMIDI/GM1Instrument/init(name:)`` matches it.
+    /// The name is matched as ``/IvorGeneralMIDI/GM1Instrument/init(name:)`` matches it.
     public var generalMIDIInstrument: GM1Instrument? {
         GM1Instrument(name: name)
     }

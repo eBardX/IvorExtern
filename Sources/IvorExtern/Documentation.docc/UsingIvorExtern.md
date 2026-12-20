@@ -102,7 +102,11 @@ Importers keep the layout as strand and note extras (`exportStaff`,
 clefs and voices. A part without them is laid out from its instrument: a
 keyboard or harp (by General MIDI program) gets a staff per strand under a
 brace, anything else one staff with a voice per strand, and each staff a
-treble or bass clef from its notes.
+treble or bass clef from its notes. Where independent lines overlap within a
+strand, each is written as a voice of its own, up to four on a staff, and the
+later voices’ rests are hidden in MusicXML and ABC. A passage stays in one voice,
+as tied chords, if it needs more voices than that, or if a slur would cross from
+one voice to another.
 
 Dynamics written for one staff become that strand’s own dynamic map, and maps
 that come out the same as the part’s are dropped; dynamics written on the first
@@ -214,6 +218,23 @@ File give the ticks per quarter note for a beat-time work, and the frame rate
 and ticks per frame for a wall-time one. A format ignores any option it doesn’t
 use, and ``ExportFileFormat/supportedOptions`` lists the ones it does.
 
+### Note values and tuplets
+
+MusicXML, ABC and Guido write each note and rest as note values (see IvorTiming’s
+`NoteValue`), so that a score reads well in a notation app. One that no single
+value can write, or that would hide a beat, becomes several tied notes, or
+several rests: five eighths on the first beat of a 4/4 bar are a half note tied
+to an eighth. The beats are the meter’s, so 2+2+3/8 shows its three, and a free
+meter has none. A simple syncopation (eighth, quarter, eighth) isn’t split.
+
+Notes that share a tuplet are found together and written as one: with a bracket
+in MusicXML, as `(3:2:3` in ABC, and as fractions in Guido. Nested tuplets aren’t
+recognized, and each of their notes keeps a ratio of its own.
+
+A length that no note value fits, such as 1/17, is written in MusicXML with its
+`<duration>` but no `<type>`, in Guido as its fraction, and in ABC as the nearest
+length ABC can write (see <doc:#Warnings>).
+
 ### Warnings
 
 Reading and writing both report what a format couldn’t carry over exactly, as
@@ -222,7 +243,9 @@ Reading and writing both report what a format couldn’t carry over exactly, as
 has no figure after a note, for example, so writing one moves it before the next
 note and reports ``ExternWarning/Kind/movedFigureAfterNote``; and it has no
 caesura, so writing one drops it and reports
-``ExternWarning/Kind/droppedCaesura``. A warning never stops a read or write.
+``ExternWarning/Kind/droppedCaesura``. A note length that ABC can’t write, such as
+1/17, is rounded to the nearest one it can, and reported as
+``ExternWarning/Kind/roundedNoteLength``. A warning never stops a read or write.
 
 ### Ornaments in ABC
 

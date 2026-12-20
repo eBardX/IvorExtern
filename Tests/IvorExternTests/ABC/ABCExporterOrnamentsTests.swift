@@ -160,13 +160,17 @@ extension ABCExporterOrnamentsTests {
     }
 
     @Test
-    func write_twoNoteTremoloOfATripletLength_writesAPlainNote() throws {
+    func write_twoNoteTremoloOfATripletLength_writesBothHalvesInATuplet() throws {
         let strokes = try #require(TremoloStrokes(uintValue: 2))
         let tremolo = try #require(BeatNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4])))
         let text = try writeABC(ornamentedNoteWork(.init(ornament: tremolo), duration: dur(1, 6)))
+        let notes = try #require(standardBeatParts(of: readABC(text))?.first).mergedNoteTable
 
-        #expect(!text.contains("!trem"))
-        #expect(try standardBeatParts(of: readABC(text))?.first?.mergedNoteTable.map(\.startPitch) == [.c4])
+        #expect(text.contains("(3:2:3"))
+        #expect(text.contains("!trem1!"))
+        #expect(notes.map(\.startPitch) == [.c4])
+        #expect(notes.map(\.duration) == [dur(1, 6)])
+        #expect(notes.first?.ornamentation?.ornament == tremolo)
     }
 
     @Test

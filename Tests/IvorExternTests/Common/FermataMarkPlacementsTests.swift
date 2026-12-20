@@ -34,6 +34,23 @@ extension FermataMarkPlacementsTests {
     }
 
     @Test
+    func init_keepsCaesuras_dropsOnlyTheirExecutions() {
+        var markTable = MarkTable<BeatTime>()
+
+        markTable.insert(time: beat(1, 4), mark: .caesura(nil))
+        markTable.insert(time: beat(1, 2), mark: .caesura(CaesuraExecution()))
+
+        var reported: [ExternWarning.Kind] = []
+        let placements = FermataMarkPlacements(markTable,
+                                               sliceStarts: [],
+                                               barTimes: [],
+                                               keepsCaesuras: true) { reported.append($0) }
+
+        #expect(placements.caesuras == [beat(1, 4), beat(1, 2)])
+        #expect(reported == [.droppedExecution])
+    }
+
+    @Test
     func init_placesEachMarkBeforeItsBarLineOrAtItsStart() throws {
         var markTable = MarkTable<BeatTime>()
         let short = Fermata<BeatTime>(shape: .short)

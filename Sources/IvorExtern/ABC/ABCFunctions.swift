@@ -383,22 +383,6 @@ internal func convertToExportClef(_ clef: ABCClef) -> String? {
     }
 }
 
-// How many flags or beams a written note of `duration` has: none for a quarter
-// or longer, one for an eighth, two for a sixteenth, and so on (a dotted value
-// counts as its undotted base). A measured tremolo's strokes are its marks plus
-// these.
-internal func convertToFlagCount(_ duration: BeatDuration) -> UInt {
-    var length = duration.numberValue
-    var flags: UInt = 0
-
-    while length < Number(numerator: 1, denominator: 4), flags < 8 {
-        length *= 2
-        flags += 1
-    }
-
-    return flags
-}
-
 // An ABC letter's letter.
 internal func convertToPitchLetter(_ letter: ABCPitch.Letter) -> Pitch.Letter {
     switch letter {

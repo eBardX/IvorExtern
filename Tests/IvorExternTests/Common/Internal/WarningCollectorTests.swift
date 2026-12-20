@@ -24,4 +24,16 @@ extension WarningCollectorTests {
                                        ExternWarning(kind: .splitArpeggio, count: 1, workIndex: 1)])
         #expect(WarningCollector().warnings.isEmpty)
     }
+
+    @Test
+    func warnings_withoutAWork_comeFirst() {
+        let collector = WarningCollector()
+
+        collector.add(.droppedCaesura, workIndex: 0)
+        collector.add(.splitArpeggio, workIndex: nil)
+        collector.add(.droppedOrnament, workIndex: nil)
+
+        #expect(collector.warnings.map(\.workIndex) == [nil, nil, 0])
+        #expect(collector.warnings.map(\.kind) == [.droppedOrnament, .splitArpeggio, .droppedCaesura])
+    }
 }

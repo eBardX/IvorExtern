@@ -12,13 +12,15 @@ import XestiNumbers
 import XestiTools
 
 //
-// A one-part work in 4/4 whose part plays `pitches` as quarter notes, played by each catalog
-// entry from its bar, in the keys (fifths) from theirs.
+// A one-part work in `plainMeter` whose part plays `pitches` as quarter notes, played by each
+// catalog entry from its bar, in the keys (fifths) from theirs. The bars count as 4/4 whatever the
+// meter, so in 8/4 bar 1 is the middle of the first.
 //
 internal func transposingWork(_ instruments: [(Int, InstrumentCatalog.Entry)],
                               keys: [(Int, Int)],
                               pitches: [Pitch],
-                              partName: String = "Winds") throws -> Work {
+                              partName: String = "Winds",
+                              plainMeter: String = "4/4") throws -> Work {
     var noteTable = NoteTable<BeatTime, Pitch>()
 
     for (index, pitch) in pitches.enumerated() {
@@ -51,7 +53,7 @@ internal func transposingWork(_ instruments: [(Int, InstrumentCatalog.Entry)],
 
     var meterTable = MeterTable()
 
-    try meterTable.insert(beatTime: .zero, meter: Meter(plain: "4/4").require())
+    try meterTable.insert(beatTime: .zero, meter: Meter(plain: plainMeter).require())
 
     return Work(name: "Transposing",
                 content: .standardBeat([Part(name: partName,

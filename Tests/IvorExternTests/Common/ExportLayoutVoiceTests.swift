@@ -5,6 +5,7 @@ import IvorModel
 import IvorTiming
 import IvorTuning
 import Testing
+import XestiTools
 
 struct ExportLayoutVoiceTests {
 }
@@ -17,6 +18,7 @@ extension ExportLayoutVoiceTests {
         let voice = ExportLayout.Voice(isFirstOfStrand: true,
                                        noteTable: quarterNotes([.c4, .d4]),
                                        number: 3,
+                                       restGaps: ExportRestGaps(),
                                        staff: 2,
                                        strandIndex: 1)
 
@@ -25,5 +27,18 @@ extension ExportLayoutVoiceTests {
         #expect(voice.number == 3)
         #expect(voice.staff == 2)
         #expect(voice.strandIndex == 1)
+    }
+
+    @Test
+    func markTable_leavesOutMarksInHiddenRests() throws {
+        var part = try Part(name: "P", noteTable: exportVoiceNotes("C5 0 32, C4 0 8"))
+
+        for time in [beat(0), beat(1)] {
+            part.markTable.insert(time: time, mark: .fermata(Fermata(), span: PositiveDuration(dur(1, 4)).require()))
+        }
+
+        let voices = ExportLayout(part: part, in: testWork()).voices
+
+        #expect(voices.map { $0.markTable(of: part).map(\.time) } == [[beat(0), beat(1)], [beat(0)]])
     }
 }

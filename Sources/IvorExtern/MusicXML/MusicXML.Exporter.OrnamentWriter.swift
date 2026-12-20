@@ -30,6 +30,7 @@ extension MusicXML.Exporter {
         // MARK: Internal Initializers
 
         internal init(part: Part<BeatTime, Pitch>,
+                      markTable: MarkTable<BeatTime>,
                       partIndex: Int,
                       sharedRolls: [RollKey: Int],
                       sliceStarts: Set<BeatTime>,
@@ -53,7 +54,7 @@ extension MusicXML.Exporter {
             }
 
             self.bindingSlur = MXLNumberLevel(uintValue: min(16, (slurNumbers.max() ?? 0) + 1))
-            self.fermataMarks = FermataMarkPlacements(part.markTable,
+            self.fermataMarks = FermataMarkPlacements(markTable,
                                                       sliceStarts: sliceStarts,
                                                       barTimes: barTimes,
                                                       keepsCaesuras: true) { if reportsMarks { warnings.add($0, workIndex: workIndex) } }
@@ -130,7 +131,7 @@ extension MusicXML.Exporter.OrnamentWriter {
     // figure after it.
     internal func notationItems(for tone: ExportTone,
                                 in slice: ExportSlice,
-                                duration: BeatDuration,
+                                flagCount: UInt,
                                 includesOrnament: Bool) -> [MXLNotations.Item] {
         var items: [MXLNotations.Item] = []
         let isAttacked = !slice.isTiedIn(tone)
@@ -139,7 +140,7 @@ extension MusicXML.Exporter.OrnamentWriter {
 
         if isAttacked {
             if includesOrnament, let ornament {
-                items += _ornamentItems(ornament, tone: tone, duration: duration)
+                items += _ornamentItems(ornament, tone: tone, flagCount: flagCount)
             }
 
             items += _arpeggioItems(tone, in: slice)
@@ -176,7 +177,7 @@ extension MusicXML.Exporter.OrnamentWriter {
 
     // A rest's notations: a fermata mark starting at it, and a caesura at
     // its end.
-    internal func restNotations(_ slice: ExportSlice) -> [MXLNotations] {
+    internal func restNotationItems(_ slice: ExportSlice) -> [MXLNotations.Item] {
         var items: [MXLNotations.Item] = []
 
         if let fermata = fermataMarks.atStart[slice.start] {
@@ -187,18 +188,21 @@ extension MusicXML.Exporter.OrnamentWriter {
             items.append(.articulations(MXLArticulations(items: [.caesura(MXLCaesura(value: .normal))])))
         }
 
-        return items.isEmpty ? [] : [MXLNotations(items: items)]
+        return items
     }
 
-    // A slice holding nothing but one note with a two-note tremolo, written
+    // A piece holding nothing but one note with a two-note tremolo, written
     // as MusicXML writes it: two notes of half its length with a 2:1
     // `<time-modification>`, the note and its partner (a chord, if it has
     // several), the first starting the tremolo and the second stopping it;
     // `nil` for anything else, or halves the divisions can't hold. The first
-    // half carries the note's marks, the second its slur end.
-    internal func twoNoteTremoloItems(_ slice: ExportSlice,
+    // half carries the note's marks, the second its slur end. In a tuplet,
+    // its ratio multiplies the tremolo's.
+    internal func twoNoteTremoloItems(_ piece: ExportPiece,
                                       duration: BeatDuration,
                                       divisions: Int) throws(MusicXML.Error) -> [MXLMusicItem]? {
+        let slice = piece.slice
+
         guard slice.tones.count == 1,
               let tone = slice.tones.first,
               tone.attack == slice.start,
@@ -215,28 +219,36 @@ extension MusicXML.Exporter.OrnamentWriter {
             _report(.droppedExecution)
         }
 
-        let notationItems = convertToMusicXMLNotationItems(tone.extras?.elements ?? [])
+        let flagCount = piece.noteValue.map(convertToFlagCount) ?? convertToFlagCount(duration)
+        let tuplet = piece.tuplet
+        let notationItems = (tuplet?.isFirst == true ? [.tuplet(MXLTuplet(kind: .start))] : [])
+            + convertToMusicXMLNotationItems(tone.extras?.elements ?? [])
             + convertToMusicXMLSlurStartItems(tone.extras?.elements ?? [])
-            + notationItems(for: tone, in: slice, duration: duration, includesOrnament: false)
+            + notationItems(for: tone, in: slice, flagCount: flagCount, includesOrnament: false)
         let marks: UInt = switch kind {
         case let .measured(strokes):
-            UInt(min(8, max(0, Int(strokes.uintValue) - Int(convertToFlagCount(duration)))))
+            UInt(min(8, max(0, Int(strokes.uintValue) - Int(flagCount))))
 
         case .unmeasured:
             3
         }
 
-        let type = convertToMusicXMLNoteKind(duration).map { MXLNote.Kind(value: $0.kind) }
+        let type = piece.noteValue.map(convertToMusicXMLKind)
+            ?? convertToMusicXMLNoteKind(duration).map { MXLNote.Kind(value: $0.kind) }
         let dots = Array(repeating: MXLEmptyPlacement(printStyle: MXLPrintStyle()),
-                         count: convertToMusicXMLNoteKind(duration)?.dots ?? 0)
-        let timeModification = MXLTimeModification(actualNotes: 2, normalNotes: 1)
+                         count: piece.noteValue?.dots ?? convertToMusicXMLNoteKind(duration)?.dots ?? 0)
+        let ratio = convertToMusicXMLTimeModification(piece.noteValue)
+        let timeModification = MXLTimeModification(actualNotes: 2 * (ratio?.actualNotes ?? 1),
+                                                   normalNotes: ratio?.normalNotes ?? 1)
 
         func tremolo(_ tremoloKind: MXLTremolo.Kind) -> MXLNotations.Item {
             .ornaments(MXLOrnaments(entries: [.init(content: .tremolo(MXLTremolo(value: MXLTremoloMarks(uintValue: marks).require(),
                                                                                  kind: tremoloKind)))]))
         }
 
-        let stopItems = [tremolo(.stop)] + convertToMusicXMLSlurEndItems(tone.extras?.elements ?? [])
+        let stopItems = (tuplet?.isLast == true ? [.tuplet(MXLTuplet(kind: .stop))] : [])
+            + [tremolo(.stop)]
+            + convertToMusicXMLSlurEndItems(tone.extras?.elements ?? [])
         var items: [MXLMusicItem] = []
 
         try items.append(.note(MXLNote(content: .regularNote(fullNote: MXLFullNote(isChord: false,
@@ -377,7 +389,7 @@ extension MusicXML.Exporter.OrnamentWriter {
     // partner further away are dropped.
     private func _ornamentItems(_ ornament: NoteTable<BeatTime, Pitch>.Ornament,
                                 tone: ExportTone,
-                                duration: BeatDuration) -> [MXLNotations.Item] {
+                                flagCount: UInt) -> [MXLNotations.Item] {
         let content: MXLOrnaments.Content
         var accidentalMarks: [MXLAccidentalMark] = []
 
@@ -389,7 +401,7 @@ extension MusicXML.Exporter.OrnamentWriter {
 
             switch kind {
             case let .measured(strokes):
-                let marks = UInt(min(8, max(0, Int(strokes.uintValue) - Int(convertToFlagCount(duration)))))
+                let marks = UInt(min(8, max(0, Int(strokes.uintValue) - Int(flagCount))))
 
                 content = .tremolo(MXLTremolo(value: MXLTremoloMarks(uintValue: marks).require(), kind: .single))
 

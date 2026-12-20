@@ -46,6 +46,21 @@ extension MusicXMLImporterWalkerTranspositionTests {
     }
 
     @Test
+    func soundingPitch_double_above_movesUpAnOctave() throws {
+        var context = MusicXML.Importer.Context()
+        let octave = try #require(MXLOctave(uintValue: 4))
+
+        context.transposes[nil] = mxlTranspose(chromatic: -2, diatonic: -1, double: MXLDouble(isAbove: true))
+
+        let sounding = try MusicXML.Importer.Walker().soundingPitch(MXLPitch(step: .d, octave: octave),
+                                                                    for: mxlRestNote(),
+                                                                    in: context,
+                                                                    label: "note")
+
+        #expect(sounding == "C5")
+    }
+
+    @Test
     func soundingPitch_double_movesDownAnOctave() throws {
         var context = MusicXML.Importer.Context()
         let octave = try #require(MXLOctave(uintValue: 4))
@@ -58,6 +73,21 @@ extension MusicXMLImporterWalkerTranspositionTests {
                                                                     label: "note")
 
         #expect(sounding == "C3")
+    }
+
+    @Test
+    func soundingPitch_double_outOfRange_throws() throws {
+        var context = MusicXML.Importer.Context()
+        let octave = try #require(MXLOctave(uintValue: 9))
+
+        context.transposes[nil] = mxlTranspose(chromatic: -2, diatonic: -1, double: MXLDouble(isAbove: true))
+
+        #expect(throws: MusicXML.Error.self) {
+            try MusicXML.Importer.Walker().soundingPitch(MXLPitch(step: .g, octave: octave),
+                                                         for: mxlRestNote(),
+                                                         in: context,
+                                                         label: "note")
+        }
     }
 
     @Test

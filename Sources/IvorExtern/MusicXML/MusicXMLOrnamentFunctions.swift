@@ -135,6 +135,12 @@ internal func convertToMusicXMLAccidentalValue(_ accidental: Pitch.Accidental) -
     }
 }
 
+// A `<dot>` for each dot of `noteValue`.
+internal func convertToMusicXMLDots(_ noteValue: NoteValue?) -> [MXLEmptyPlacement] {
+    Array(repeating: MXLEmptyPlacement(printStyle: MXLPrintStyle()),
+          count: noteValue?.dots ?? 0)
+}
+
 // The reverse of `convertToFermataShape(_:)`.
 internal func convertToMusicXMLFermataShape(_ shape: FermataShape) -> MXLFermata.Shape {
     switch shape {
@@ -155,6 +161,13 @@ internal func convertToMusicXMLFermataShape(_ shape: FermataShape) -> MXLFermata
     }
 }
 
+// The `<type>` of a note written as `noteValue`.
+internal func convertToMusicXMLKind(_ noteValue: NoteValue) -> MXLNote.Kind {
+    let kinds: [MXLNoteKindValue] = [.breve, .whole, .half, .quarter, .eighth, .n16th, .n32nd, .n64th, .n128th]
+
+    return MXLNote.Kind(value: kinds[NoteValue.exponents.upperBound - noteValue.exponent])
+}
+
 // The note type and dots (up to two) that write `duration`, if any do.
 internal func convertToMusicXMLNoteKind(_ duration: BeatDuration) -> (kind: MXLNoteKindValue, dots: Int)? {
     for kind in noteKinds {
@@ -164,6 +177,15 @@ internal func convertToMusicXMLNoteKind(_ duration: BeatDuration) -> (kind: MXLN
     }
 
     return nil
+}
+
+// The `<time-modification>` of a note written as `noteValue`, if it's one of
+// a tuplet.
+internal func convertToMusicXMLTimeModification(_ noteValue: NoteValue?) -> MXLTimeModification? {
+    noteValue?.tuplet.map {
+        MXLTimeModification(actualNotes: $0,
+                            normalNotes: NoteValue.tupletDenominator($0))
+    }
 }
 
 // MARK: Private Constants

@@ -79,11 +79,13 @@ extension ABC.Exporter {
         return (clefs, layouts.contains { $0.voices.count > 1 } ? groups.joined(separator: " ") : nil)
     }
 
-    // Each of `voices` as it's written, `clefs` giving the clef each one writes.
+    // Each of `voices` as it's written, `clefs` giving the clef each one writes
+    // and `restGaps` which of its rests it hides.
     // A reader takes a `treble-8` clef's notes to sound an octave lower, so a
     // voice with one is written an octave up.
     internal static func writtenVoices(_ voices: [Part<BeatTime, Pitch>],
                                        clefs: [ABCClef?],
+                                       restGaps: [ExportRestGaps],
                                        in work: Work,
                                        concertKeyTable: KeyTable<BeatTime>) throws(ABC.Error) -> [WrittenVoice] {
         var result: [WrittenVoice] = []
@@ -94,7 +96,7 @@ extension ABC.Exporter {
                                               in: work,
                                               raisesOctave: clefs[index]?.ottava == .bassa)
 
-                result.append(WrittenVoice(written, concertKeyTable: concertKeyTable))
+                result.append(WrittenVoice(written, concertKeyTable: concertKeyTable, restGaps: restGaps[index]))
             } catch {
                 throw ABC.Error.unrepresentablePitch("\(error.pitch) in voice \(index + 1) at beat \(error.time)")
             }

@@ -16,10 +16,10 @@ extension MusicXMLImporterWalkerNotesTests {
     func flushPendingTies_insertsEveryOpenTie() {
         var context = MusicXML.Importer.Context()
 
-        context.pendingTies["1"] = ["C4": MusicXML.Importer.PendingTie(attack: beat(0),
-                                                                       duration: dur(1, 2),
-                                                                       extras: nil,
-                                                                       ornamentation: nil)]
+        context.pendingTies["1"] = ["C4": [MusicXML.Importer.PendingTie(attack: beat(0),
+                                                                        duration: dur(1, 2),
+                                                                        extras: nil,
+                                                                        ornamentation: nil)]]
 
         MusicXML.Importer.Walker.flushPendingTies(&context)
 
@@ -82,6 +82,20 @@ extension MusicXMLImporterWalkerNotesTests {
 
         #expect(notes.count == 1)
         #expect(notes.first?.duration == dur(1, 2))
+    }
+
+    @Test
+    func insertTone_tiedUnison_keepsBothNotes() throws {
+        let notes = try walkedFirstVoiceNotes("""
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="start"/></note>
+            <note><chord/><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="start"/></note>
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="stop"/><tie type="start"/></note>
+            <note><chord/><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="stop"/></note>
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="stop"/></note>
+            """)
+
+        #expect(notes.map(\.attack) == [beat(0), beat(0)])
+        #expect(notes.map(\.duration).sorted() == [dur(1, 2), dur(3, 4)])
     }
 
     @Test

@@ -75,6 +75,14 @@ extension MusicXMLImporterVoicesTests {
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, .g4])
     }
 
+    @Test
+    func voiceEntry_countsEveryLetter() throws {
+        let entry = try MusicXML.Importer.voiceEntry(for: ["A3", "B4", "A5"].map { try Pitch(stringValue: $0) },
+                                                     readsOctaveDown: false)
+
+        #expect(entry?.catalogID.stringValue == "mezzo-soprano")
+    }
+
     @Test(arguments: [(["C4", "C5", "C6"], false, "soprano"),
                       (["A3", "A4", "A5"], false, "mezzo-soprano"),
                       (["F3", "F4", "F5"], false, "alto"),

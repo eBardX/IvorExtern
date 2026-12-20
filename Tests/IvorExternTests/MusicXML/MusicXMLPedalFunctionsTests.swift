@@ -56,6 +56,15 @@ extension MusicXMLPedalFunctionsTests {
     }
 
     @Test
+    func makeMusicXMLPedalDirections_partialSostenuto_writesItsOwnSound() {
+        let half = Pedal.Level(Number(numerator: 1, denominator: 2))
+        let directions = makeMusicXMLPedalDirections([.sostenuto: beatSustainTable([(0, half), (1, .up)])])
+
+        #expect(directions.first?.1.sound?.sostenutoPedal == .number(50))
+        #expect(directions.allSatisfy { $0.1.sound?.damperPedal == nil })
+    }
+
+    @Test
     func makeMusicXMLPedalDirections_softRepedal_writesUpThenDown() {
         let directions = makeMusicXMLPedalDirections([.soft: beatSustainTable([(0, .down), (1, .up), (1, .down)])])
 

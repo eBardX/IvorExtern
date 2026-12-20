@@ -80,6 +80,15 @@ extension DynamicMapBuilderTests {
     }
 
     @Test
+    func dynamicMap_hairpinOnAStaffAtAnotherLevel_stepsToItFirst() {
+        let entries = builtDynamicLevels([DynamicEvent(beatTime: .zero, kind: .mark(.p), staff: 1),
+                                          DynamicEvent(beatTime: BeatTime(1), kind: .mark(.f), staff: 2),
+                                          DynamicEvent(beatTime: BeatTime(2), kind: .hairpin(direction: .crescendo, end: BeatTime(3)), staff: 1)])
+
+        #expect(entries == dynamicLevels([(0, .p), (1, .p), (1, .f), (2, .f), (2, .p), (3, .mf)]))
+    }
+
+    @Test
     func dynamicMap_hairpinWithNoMarks_startsAtTheDefault() {
         #expect(builtDynamicLevels([hairpinEvent(.crescendo, 1, 2)]) == dynamicLevels([(1, .mp), (2, .f)]))
     }

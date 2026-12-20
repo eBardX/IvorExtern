@@ -18,12 +18,14 @@ extension MusicXML.Importer.Walker {
     // Every tie still open when the part ends ends where it was written.
     internal static func flushPendingTies(_ context: inout MusicXML.Importer.Context) {
         for (voiceID, pending) in context.pendingTies {
-            for (pitch, entry) in pending {
-                context.noteTables[voiceID, default: NoteTable()].insertImported(attack: entry.attack,
-                                                                                 duration: entry.duration,
-                                                                                 pitch: pitch,
-                                                                                 extras: entry.extras,
-                                                                                 ornamentation: entry.ornamentation)
+            for (pitch, entries) in pending {
+                for entry in entries {
+                    context.noteTables[voiceID, default: NoteTable()].insertImported(attack: entry.attack,
+                                                                                     duration: entry.duration,
+                                                                                     pitch: pitch,
+                                                                                     extras: entry.extras,
+                                                                                     ornamentation: entry.ornamentation)
+                }
             }
         }
 
@@ -163,7 +165,7 @@ extension MusicXML.Importer.Walker {
         _ = context.noteTable(forVoice: voiceID)  // registers the voice even when deferred
 
         if hasStop,
-           let pending = context.pendingTies[voiceID]?.removeValue(forKey: pitch) {
+           let pending = _takePendingTie(pitch, at: attack, voiceID: voiceID, &context) {
             if ornamentation?.graceBefore == nil {
                 let joined = MusicXML.Importer.PendingTie(attack: pending.attack,
                                                           duration: pending.duration + duration,
@@ -294,7 +296,7 @@ extension MusicXML.Importer.Walker {
                                voiceID: String?,
                                _ context: inout MusicXML.Importer.Context) -> MusicXML.Importer.ToneRef {
         if isTied {
-            context.pendingTies[voiceID, default: [:]][pitch] = tie
+            context.pendingTies[voiceID, default: [:]][pitch, default: []].append(tie)
 
             return .pending(pitch)
         }
@@ -316,5 +318,20 @@ extension MusicXML.Importer.Walker {
         let flags = note.kind.map { convertToFlagCount(kind: $0.value) } ?? convertToFlagCount(written)
 
         return TremoloStrokes(uintValue: min(8, max(1, tremolo.value.uintValue + flags)))
+    }
+
+    // Takes the open tie of `pitch` that a tone at `attack` continues: the
+    // first that ends there, or else the latest.
+    private static func _takePendingTie(_ pitch: Pitch,
+                                        at attack: BeatTime,
+                                        voiceID: String?,
+                                        _ context: inout MusicXML.Importer.Context) -> MusicXML.Importer.PendingTie? {
+        guard let entries = context.pendingTies[voiceID]?[pitch],
+              !entries.isEmpty
+        else { return nil }
+
+        let index = entries.firstIndex { $0.attack + $0.duration == attack } ?? entries.count - 1
+
+        return context.pendingTies[voiceID]?[pitch]?.remove(at: index)
     }
 }

@@ -116,6 +116,13 @@ extension MIDIFunctionsTests {
         #expect(text == SMFText("Track Name"))
     }
 
+    @Test
+    func convertToMIDIText_withNoTransliteration_writesAQuestionMark() throws {
+        let text = try #require(convertToMIDIText("A\u{E000}B"))     // a private-use character
+
+        #expect(text.stringValue == "A?B")
+    }
+
     @Test(arguments: ["free", "4/3", "7/12"])
     func convertToMIDITimeSignature_noStandIn_returnsNil(_ plain: String) {
         #expect(convertToMIDITimeSignature(meter(plain), nil) == nil)

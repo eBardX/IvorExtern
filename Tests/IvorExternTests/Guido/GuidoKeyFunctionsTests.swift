@@ -39,6 +39,14 @@ extension GuidoKeyFunctionsTests {
         #expect(keys == [.name("c"), .name("D"), .number(4), .number(-1), .name("free=b&f#"), .number(0)])
     }
 
+    @Test(arguments: [(#"\key<"free=c f#">"#, "0 F#"),          // a natural
+                      (#"\key<"free=fis# b&">"#, "0 Bb")])      // a name guidolib skips
+    func import_freeKey_naturalsAndSkippedNamesAlterNothing(_ tag: String, _ summary: String) throws {
+        let work = try readGuido("[ \(tag) c1/4 d e f ]")
+
+        #expect(keySummary(work.beatKeyTable) == [summary])
+    }
+
     @Test(arguments: [(#"\key<"D">"#, "0 D major"),
                       (#"\key<"b">"#, "0 B minor"),
                       (#"\key<"B&">"#, "0 Bb major"),

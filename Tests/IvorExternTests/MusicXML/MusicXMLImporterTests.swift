@@ -758,6 +758,30 @@ extension MusicXMLImporterTests {
     }
 
     @Test
+    func read_nestedBraces_joinAsOnePart() throws {
+        let musicXML = Fixtures.musicXMLScore(partList: """
+            <part-group type="start" number="1"><group-symbol>brace</group-symbol></part-group>
+            <score-part id="P1"><part-name>Upper</part-name></score-part>
+            <part-group type="start" number="2"><group-symbol>brace</group-symbol></part-group>
+            <score-part id="P2"><part-name>Lower</part-name></score-part>
+            <part-group type="stop" number="2"/>
+            <part-group type="stop" number="1"/>
+            """,
+                                              scoreParts: "",
+                                              parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>E</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            <part id="P2"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            """)
+
+        let joined = try musicXMLParts(musicXML, options: ImportOptions(joinBracedParts: true))
+
+        #expect(joined.map(\.name) == ["Upper"])
+        #expect(joined.first?.strands.map { $0.noteTable.map(\.startPitch) } == [[.e5], [.c3]])
+    }
+
+    @Test
     func read_noPedals_hasNoPedals() throws {
         #expect(try musicXMLImportedPedals([]).isEmpty)
     }

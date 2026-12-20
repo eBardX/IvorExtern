@@ -39,7 +39,7 @@ private import XestiNumbers
 /// partway through; one that stays on the channel sends one, after a bank
 /// select if the patch has a bank, or if the channel’s previous patch had
 /// one, which is then reset to bank 0 (see
-/// ``IvorMIDI/MIDIPatch/selectionMessages(on:after:)``).
+/// ``/IvorMIDI/MIDIPatch/selectionMessages(on:after:)``).
 ///
 /// Each note sounds at the velocity of its strand’s dynamic level at its
 /// attack (the strand’s own dynamic map, or else the part’s), so a
@@ -92,7 +92,7 @@ private import XestiNumbers
 /// A performance plays the notes as they stand, and renders nothing itself:
 /// grace notes, trills, mordents, tremolos and rolls, fermata holds and
 /// caesura pauses sound only in a rendered work (see
-/// ``IvorModel/Work/rendered(options:)``). So a caller renders the work
+/// ``/IvorModel/Work/rendered(options:)``). So a caller renders the work
 /// first — while it’s still in beat time, where tempo-relative defaults can
 /// use its tempo map — then converts the rendered work to keyboard pitch and
 /// wall time, and makes the performance from that. A rendered grace note is

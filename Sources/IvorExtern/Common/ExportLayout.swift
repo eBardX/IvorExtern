@@ -23,9 +23,10 @@ private import IvorMIDI
 // - **Clefs:** the `exportClef` of the first strand on a staff that has one; otherwise treble
 //   when most of the staff's notes are at or above middle C, and bass otherwise.
 // - **Voices:** a strand's notes, split by their `exportVoice`. A strand whose notes have none
-//   is one voice (its overlapping notes are tied into chords, as ever), and a note without one
-//   in a strand whose other notes have one goes in the strand's first voice. An empty strand
-//   is one voice too, of rests, so that it keeps its staff.
+//   is split where its lines overlap (see `ExportVoiceSplitter`), as long as its staff has no
+//   more than four voices, and a note without one in a strand whose other notes have one goes in
+//   the strand's first voice. An empty strand is one voice too, of rests, so that it keeps its
+//   staff.
 //
 // Voices are numbered from 1 through the part, staff by staff, then strand by strand.
 //
@@ -41,11 +42,18 @@ internal struct ExportLayout {
         var voices: [Voice] = []
 
         for staff in 1...staffCount {
-            for (strandIndex, strand) in part.strands.enumerated() where staffOfStrand[strandIndex] == staff {
-                for (index, noteTable) in Self._voiceTables(of: strand.noteTable).enumerated() {
+            let strandIndices = part.strands.indices.filter { staffOfStrand[$0] == staff }
+            let tables = Self._voiceTables(of: strandIndices.map { part.strands[$0].noteTable })
+
+            for (strandIndex, strandTables) in zip(strandIndices, tables) {
+                for (index, noteTable) in strandTables.enumerated() {
+                    let restGaps = index == 0 ? ExportRestGaps() : ExportRestGaps(noteTable: noteTable,
+                                                                                  firstNoteTable: strandTables[0])
+
                     voices.append(Voice(isFirstOfStrand: index == 0,
                                         noteTable: noteTable,
                                         number: voices.count + 1,
+                                        restGaps: restGaps,
                                         staff: staff,
                                         strandIndex: strandIndex))
                 }
@@ -97,7 +105,7 @@ extension ExportLayout {
     // follows them, and a strand's own to its first voice; every voice keeps its strand's
     // balance, and its staff's clef if that's a hint; the part's pan, pedals and extras go
     // to the first voice only; its harp pedals and muffles to the last, on the last staff, as
-    // MusicXML writes them below it; and every voice keeps the part's marks. The first voice takes
+    // MusicXML writes them below it; and every voice keeps the part's marks, but for those in its hidden rests. The first voice takes
     // the part's name, and a strand's first voice after it the strand's.
     //
     internal func voiceParts(of part: Part<BeatTime, Pitch>) -> [Part<BeatTime, Pitch>] {
@@ -118,7 +126,7 @@ extension ExportLayout {
                         pedals: index == 0 ? part.pedals : [:],
                         harpPedals: index == voices.count - 1 ? part.harpPedals : HarpPedalTable(),
                         harpMuffles: index == voices.count - 1 ? part.harpMuffles : HarpMuffleTable(),
-                        markTable: part.markTable,
+                        markTable: voice.markTable(of: part),
                         interpretationRules: part.interpretationRules,
                         extras: index == 0 ? part.extras : nil)
         }
@@ -128,12 +136,39 @@ extension ExportLayout {
 
     private static let keyboardPrograms: Set<Int> = Set(1...9).union(17...24).union([47])
 
+    // The most voices a staff is split into: two with stems up and two with stems down.
+    private static let maximumVoicesPerStaff = 4
+
     // MARK: Private Type Methods
 
     private static func _clef(for pitches: [Pitch]) -> String {
         let high = pitches.filter { $0 >= .c4 }.count
 
         return pitches.isEmpty || high * 2 >= pitches.count ? "treble" : "bass"
+    }
+
+    //
+    // A strand's notes split by their `exportVoice`, in voice order, or all of them as one voice
+    // when none has one. A strand of no notes is one empty voice.
+    //
+    private static func _hintedVoiceTables(of noteTable: NoteTable<BeatTime, Pitch>) -> [NoteTable<BeatTime, Pitch>] {
+        let numbers = noteTable.map { intValue($0.extras, .exportVoice) }
+        let distinct = Set(numbers.compactMap(\.self)).sorted()
+
+        guard distinct.count > 1
+        else { return [noteTable] }
+
+        let first = distinct[0]
+
+        return distinct.map { number in
+            var table = noteTable
+
+            for (note, noteNumber) in zip(noteTable, numbers) where (noteNumber ?? first) != number {
+                table.remove(noteID: note.noteID)
+            }
+
+            return table
+        }
     }
 
     //
@@ -180,27 +215,32 @@ extension ExportLayout {
     }
 
     //
-    // A strand's notes split by their `exportVoice`, in voice order, or all of them as one voice
-    // when none has one. A strand of no notes is one empty voice.
+    // The voices of each strand on one staff: its hinted ones, or, if it has no hints, its
+    // overlapping lines, as far as the staff has room for them.
     //
-    private static func _voiceTables(of noteTable: NoteTable<BeatTime, Pitch>) -> [NoteTable<BeatTime, Pitch>] {
-        let numbers = noteTable.map { intValue($0.extras, .exportVoice) }
-        let distinct = Set(numbers.compactMap(\.self)).sorted()
+    private static func _voiceTables(of noteTables: [NoteTable<BeatTime, Pitch>]) -> [[NoteTable<BeatTime, Pitch>]] {
+        var tables = noteTables.map(_hintedVoiceTables)
 
-        guard distinct.count > 1
-        else { return [noteTable] }
+        for (index, noteTable) in noteTables.enumerated() where noteTable.allSatisfy({ intValue($0.extras, .exportVoice) == nil }) {
+            let otherCount = tables.reduce(0) { $0 + $1.count } - 1
+            let voices = ExportVoiceSplitter.voices(of: noteTable,
+                                                    limit: max(1, maximumVoicesPerStaff - otherCount))
 
-        let first = distinct[0]
+            guard voices.count > 1
+            else { continue }
 
-        return distinct.map { number in
-            var table = noteTable
+            tables[index] = voices.map { voice in
+                var table = noteTable
 
-            for (note, noteNumber) in zip(noteTable, numbers) where (noteNumber ?? first) != number {
-                table.remove(noteID: note.noteID)
+                for note in noteTable where !voice.contains(note.noteID) {
+                    table.remove(noteID: note.noteID)
+                }
+
+                return table
             }
-
-            return table
         }
+
+        return tables
     }
 }
 

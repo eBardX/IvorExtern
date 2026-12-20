@@ -2285,6 +2285,7 @@ internal func walkedFirstVoiceNotes(_ items: String,
 internal func musicXMLOrnamentWriter(_ part: Part<BeatTime, Pitch>,
                                      sliceStarts: Set<BeatTime> = []) -> MusicXML.Exporter.OrnamentWriter {
     MusicXML.Exporter.OrnamentWriter(part: part,
+                                     markTable: part.markTable,
                                      partIndex: 0,
                                      sharedRolls: [:],
                                      sliceStarts: sliceStarts,

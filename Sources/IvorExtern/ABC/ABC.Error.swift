@@ -19,7 +19,6 @@ extension ABC {
         case unrecognizedPitchAccidental(ABC.Pitch.Accidental)
         case unrecognizedPitchLetter(ABC.Pitch.Letter)
         case unrecognizedPitchOctave(ABC.Pitch.Octave)
-        case unrepresentableDuration(String)
         case unrepresentablePitch(String)
         case unresolvableMacro(String)
         case unsupportedFileFormat(String)
@@ -79,9 +78,6 @@ extension ABC.Error: EnhancedError {
 
         case let .unrecognizedPitchOctave(octave):
             "Unrecognized ABC pitch octave: ‘\(octave)’"
-
-        case let .unrepresentableDuration(description):
-            "Unrepresentable duration: ‘\(description)’"
 
         case let .unrepresentablePitch(description):
             "Unrepresentable pitch: ‘\(description)’"

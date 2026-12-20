@@ -53,6 +53,10 @@ extension ExternWarning {
         /// figure after a note.
         case movedFigureAfterNote
 
+        /// A note or rest whose length the format can’t write, written at about the nearest length it
+        /// can: later notes and rests make up the difference, so it doesn’t add up.
+        case roundedNoteLength
+
         /// A rolled chord across a part’s strands, written as a roll in each voice: the format rolls
         /// a chord within one voice only.
         case splitArpeggio

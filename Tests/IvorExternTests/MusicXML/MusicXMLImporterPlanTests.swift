@@ -231,6 +231,17 @@ extension MusicXMLImporterPlanTests {
     }
 
     @Test
+    func init_numberedEndingStopWithNoStart_closingARepeat_isThatEnding() throws {
+        let strayStop = #"<barline location="right"><ending number="1" type="stop"/><repeat direction="backward"/></barline>"#
+        let order = try plannedOrder([forward,
+                                      strayStop,
+                                      lastEnding(2),
+                                      ""])
+
+        #expect(order == [0, 1, 0, 2, 3])
+    }
+
+    @Test
     func init_repeatAfterEndings_startsItsOwnPasses() throws {
         let order = try plannedOrder([forward,
                                       firstEnding(1),

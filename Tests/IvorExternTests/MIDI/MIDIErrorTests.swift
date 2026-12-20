@@ -91,6 +91,13 @@ extension MIDIErrorTests {
     }
 
     @Test
+    func invalidTimeCode_message() {
+        let error = MIDI.Error.invalidTimeCode(.fps25, 0)
+
+        #expect(error.message.hasPrefix("Invalid SMF time code: 0 ticks per frame at "))
+    }
+
+    @Test
     func invalidWallDuration_message() {
         let error = MIDI.Error.invalidWallDuration(.zero)
 

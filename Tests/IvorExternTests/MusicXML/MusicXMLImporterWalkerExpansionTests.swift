@@ -223,6 +223,15 @@ extension MusicXMLImporterWalkerExpansionTests {
         #expect(notes == ["C@0", "C@4", "C@8", "D@12", "D@16", "E@20"])
     }
 
+    @Test(arguments: [#"<beat-repeat type="start" slashes="1"/>"#,
+                      #"<slash type="start"/>"#])
+    func plan_otherMeasureStyles_changeNothing(style: String) throws {
+        let notes = try playedNotes([fourFour + musicXMLNote("C"),
+                                     "<attributes><measure-style>\(style)</measure-style></attributes>" + musicXMLNote("D")])
+
+        #expect(notes == ["C@0", "D@4"])
+    }
+
     @Test
     func plan_twoMeasureRepeat_replaysItsPatternInOrder() throws {
         let notes = try playedNotes([fourFour + musicXMLNote("C"),

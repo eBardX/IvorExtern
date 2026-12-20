@@ -141,6 +141,17 @@ extension JohnnySonicFunctionsTests {
     }
 
     @Test
+    func determineWorkInfo_plainCommentAfterAnEntry_isARemarkOfItsOwn() {
+        let score = JohnnySonic.Score(commands: [.comment("Dedication: To my teacher"),
+                                                 .comment("  with thanks"),
+                                                 .comment("19-TET")])
+        let info = determineWorkInfo(score)
+
+        #expect(info.dedication == "To my teacher\nwith thanks")
+        #expect(info.remarks == [Remark(text: "19-TET")].compactMap(\.self))
+    }
+
+    @Test
     func determineWorkInfo_plainComments_areRemarksExceptBanners() {
         let score = JohnnySonic.Score(commands: [.comment("+------------+"),
                                                  .comment("| Work: Song |"),

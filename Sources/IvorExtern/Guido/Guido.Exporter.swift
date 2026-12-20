@@ -301,8 +301,8 @@ extension Guido.Exporter {
     }
 
     // Lays one part's notes onto the work's bars (see
-    // `exportBars(_:through:)`): each piece between boundaries (see
-    // `ExportSlice`) is one note, chord or rest, and every bar sums to its
+    // `exportBars(_:through:)`): each of `slices` is one piece (see
+    // `ExportSpeller`), a note, chord or rest, and every bar sums to its
     // actual length, so a pickup or a short bar is written short. A note or
     // chord whose every tone continues into the next piece (across a
     // barline, say) is tied by a bare `\tieEnd` marker after it. When only
@@ -315,8 +315,9 @@ extension Guido.Exporter {
     // the tie-armed flag on every tag other than `\tieEnd`, `\bar`, `\meter`
     // and `\key`, so a directive or mark can never appear between two segments
     // of the same tied note without breaking the tie. A segment boundary
-    // with nothing but a barline (and perhaps a meter) is where a tie
-    // continues; any other boundary has no tied note across it.
+    // with nothing but a barline (and perhaps a meter), or nothing at
+    // all, is where a tie continues; any other boundary has no tied note
+    // across it.
     private static func _makeChunks(slices: [ExportSlice],
                                     directives: [(BeatTime, GMNTag)],
                                     tempos: [(BeatTime, GMNTag)],
@@ -434,7 +435,7 @@ extension Guido.Exporter {
                                     barTimes: barTimes.union([endTime]),
                                     warnings: warnings,
                                     workIndex: workIndex)
-        let chunks = try _makeChunks(slices: slices,
+        let chunks = try _makeChunks(slices: ExportSpeller.pieces(of: slices, in: bars).map(\.slice),
                                      directives: directives,
                                      tempos: tempos,
                                      annotations: annotations,

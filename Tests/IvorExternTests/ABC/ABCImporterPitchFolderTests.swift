@@ -56,6 +56,33 @@ extension ABCImporterPitchFolderTests {
         #expect(result == clef)
     }
 
+    @Test(arguments: [(ABCPitch.Letter.b, ABCPitch.Accidental.doubleSharp, 11, ABCPitch.Letter.c, ABCPitch.Accidental.natural, 6),
+                      (.f, .doubleFlat, 10, .c, .sharp, 5),
+                      (.b, .doubleSharp, 2, .d, .sharp, 5),
+                      (.f, .doubleFlat, 1, .e, .natural, 4),
+                      (.b, .doubleSharp, 4, .f, .natural, 5),
+                      (.f, .doubleFlat, 3, .f, .sharp, 4),
+                      (.b, .doubleSharp, 6, .g, .natural, 5),
+                      (.b, .doubleSharp, 7, .g, .sharp, 5),
+                      (.b, .doubleSharp, 9, .a, .sharp, 5),
+                      (.f, .doubleFlat, 8, .b, .natural, 4)])
+    func foldedPitch_beyondDoubleAccidental_isRespelled(letter: ABCPitch.Letter,
+                                                        accidental: ABCPitch.Accidental,
+                                                        transpose: Int,
+                                                        expectedLetter: ABCPitch.Letter,
+                                                        expectedAccidental: ABCPitch.Accidental,
+                                                        expectedOctave: UInt) throws {
+        let clef = try #require(ABCClef(transpose: transpose))
+        let octave = try #require(ABCPitch.Octave(uintValue: 4))
+        let pitch = ABCPitch(letter: letter, accidental: accidental, octave: octave)
+
+        let folded = try pitchFolder.foldedPitch(pitch, clef)
+
+        #expect(folded.letter == expectedLetter)
+        #expect(folded.accidental == expectedAccidental)
+        #expect(folded.octave.uintValue == expectedOctave)
+    }
+
     @Test
     func foldedPitch_beyondDoubleAccidentalFallsBackToSharps() throws {
         let clef = try #require(ABCClef(transpose: 1))
@@ -113,6 +140,22 @@ extension ABCImporterPitchFolderTests {
         #expect(folded.letter == .e)
         #expect(folded.accidental == .flat)
         #expect(folded.octave.uintValue == 3)
+    }
+
+    @Test(arguments: [(ABCClef.Ottava?.none, 0, Int.max),     // the octaves, in semitones
+                      (nil, Int.max, 1),                      // the octaves and the transposition
+                      (.alta, Int.max, 0),                    // the ottava
+                      (nil, Int.max, 0)])                     // the pitch
+    func foldedPitch_shiftThatOverflows_throws(ottava: ABCClef.Ottava?,
+                                               transpose: Int,
+                                               octaves: Int) throws {
+        let clef = try #require(ABCClef(ottava: ottava, transpose: transpose, octave: octaves))
+        let octave = try #require(ABCPitch.Octave(uintValue: 4))
+        let pitch = ABCPitch(letter: .c, accidental: .natural, octave: octave)
+
+        #expect(throws: ABC.Error.self) {
+            try pitchFolder.foldedPitch(pitch, clef)
+        }
     }
 
     @Test

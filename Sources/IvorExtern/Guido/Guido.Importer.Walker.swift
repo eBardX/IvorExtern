@@ -470,13 +470,25 @@ extension Guido.Importer.Walker {
 
             try _walk(pedal.body, &context, &inProgressVariableNames)
 
+        case let .slur(slur) where slur.span == .begin:
+            context.pendingNoteExtras.append(Self._slurExtra(.slurStart, ident: slur.ident))
+
+        case let .slur(slur) where slur.span == .end:
+            // The note this closes is still `pendingNote` (mirrors ABC's own
+            // slur-end handling) — appended directly rather than staged for
+            // the next note.
+            if var pending = context.pendingNote {
+                pending.extras.append(Self._slurExtra(.slurEnd, ident: slur.ident))
+                context.pendingNote = pending
+            }
+
         // The whole-tag `\slur<...>{...}` bracket form — as opposed to the
-        // open-span `Begin`/`End` pair the two cases below handle — needs
+        // open-span `Begin`/`End` pair the two cases above handle — needs
         // no id: `body` alone unambiguously delimits the span, so the
         // first note walked from it is marked as the start and whichever
         // note is left pending once the whole body has been walked (the
         // last one) is marked as the end, the same "mutate the current
-        // pending note" pattern the `.end`-span case below uses. Only
+        // pending note" pattern the `.end`-span case above uses. Only
         // wired on import — `Guido.Exporter` always writes the open-span
         // ident form instead, so this direction is read-only, matching
         // how `dynamicMark`'s own MusicXML `otherDynamics`-vs-fixed-case
@@ -488,18 +500,6 @@ extension Guido.Importer.Walker {
 
             if var pending = context.pendingNote {
                 pending.extras.append(.slurEnd)
-                context.pendingNote = pending
-            }
-
-        case let .slur(slur) where slur.span == .begin:
-            context.pendingNoteExtras.append(Self._slurExtra(.slurStart, ident: slur.ident))
-
-        case let .slur(slur) where slur.span == .end:
-            // The note this closes is still `pendingNote` (mirrors ABC's own
-            // slur-end handling) — appended directly rather than staged for
-            // the next note.
-            if var pending = context.pendingNote {
-                pending.extras.append(Self._slurExtra(.slurEnd, ident: slur.ident))
                 context.pendingNote = pending
             }
 

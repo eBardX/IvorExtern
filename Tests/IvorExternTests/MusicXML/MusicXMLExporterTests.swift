@@ -37,8 +37,11 @@ extension MusicXMLExporterTests {
     func convert_chordGrouping_differingDurationsSplitAndTie() throws {
         var table = NoteTable<BeatTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "E4")
+        // Both written in one voice.
+        let extras = Extras(elements: [Extra(name: Extra.exportVoice.name, values: [.int(1)])])
+
+        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4", extras: extras)
+        table.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "E4", extras: extras)
 
         let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
         let score = try MusicXML.Exporter().convert(work)
@@ -872,6 +875,19 @@ extension MusicXMLExporterTests {
         #expect(musicXMLTransposes(in: score) == ["-1 -2 0"])
         #expect(musicXMLKeyFifths(in: score) == [2, 4])
         #expect(musicXMLWrittenPitches(in: score).last == "E4")
+    }
+
+    @Test
+    func export_midBarTranspositionChange_getsAttributesOfItsOwn() throws {
+        let work = try transposingWork([(0, .clarinetInBFlat), (1, .clarinetInA)],
+                                       keys: [(0, 0)],
+                                       pitches: Array(repeating: .c4, count: 8),
+                                       plainMeter: "8/4")
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(score.parts.first?.measures.count == 1)
+        #expect(musicXMLTransposes(in: score) == ["-1 -2 0", "-2 -3 0"])
+        #expect(musicXMLWrittenPitches(in: score) == Array(repeating: "D4", count: 4) + Array(repeating: "Eb4", count: 4))
     }
 
     @Test

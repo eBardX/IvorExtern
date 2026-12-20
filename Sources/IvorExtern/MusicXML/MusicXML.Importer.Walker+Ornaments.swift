@@ -51,7 +51,7 @@ extension MusicXML.Importer.Walker {
                                                                                            fermata: old?.fermata))
 
         case let .pending(pitch):
-            guard var pending = context.pendingTies[voiceID]?[pitch]
+            guard var pending = context.pendingTies[voiceID]?[pitch]?.popLast()
             else { return false }
 
             let old = pending.ornamentation
@@ -61,7 +61,7 @@ extension MusicXML.Importer.Walker {
                                           ornament: old?.ornament,
                                           arpeggio: old?.arpeggio,
                                           fermata: old?.fermata)
-            context.pendingTies[voiceID]?[pitch] = pending
+            context.pendingTies[voiceID]?[pitch]?.append(pending)
         }
 
         return true
@@ -129,7 +129,8 @@ extension MusicXML.Importer.Walker {
     }
 
     // A `<barline>`'s fermata is a mark over the last event before it
-    // in each voice that reaches it.
+    // in each voice that reaches it, but for those ending on a rest that
+    // isn't printed, unless they all do.
     internal static func placeAtBarline(_ barline: MXLBarline,
                                         _ context: inout MusicXML.Importer.Context) {
         guard let fermata = barline.fermata.first
@@ -149,7 +150,10 @@ extension MusicXML.Importer.Walker {
         let time = convertToBeatTime(context.measureStart + offset)
         let shape = convertToFermataShape(fermata.value)
 
-        for (voiceID, last) in context.lastEvents where last.attack + last.duration == time {
+        let reaching = context.lastEvents.filter { $0.value.attack + $0.value.duration == time }
+        let visible = reaching.filter { context.hiddenRests[$0.key] != $0.value.attack }
+
+        for (voiceID, last) in visible.isEmpty ? reaching : visible {
             guard let span = PositiveDuration(last.duration)
             else { continue }
 
@@ -191,6 +195,7 @@ extension MusicXML.Importer.Walker {
             }
         }
 
+        context.hiddenRests[voiceID] = note.printout.printsObject == false ? attack : nil
         context.lastEvents[voiceID] = (attack, duration)
     }
 
@@ -368,9 +373,11 @@ extension MusicXML.Importer.Walker {
             context.noteTables[voiceID]?.updateExtras(noteID: noteID, extras: unbound(note.extras))
 
         case let .pending(pitch):
-            let extras = unbound(context.pendingTies[voiceID]?[pitch]?.extras)
+            guard var pending = context.pendingTies[voiceID]?[pitch]?.popLast()
+            else { return }
 
-            context.pendingTies[voiceID]?[pitch]?.extras = extras
+            pending.extras = unbound(pending.extras)
+            context.pendingTies[voiceID]?[pitch]?.append(pending)
         }
     }
 

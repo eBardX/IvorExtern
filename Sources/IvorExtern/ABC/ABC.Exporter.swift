@@ -54,7 +54,7 @@ extension ABC.Exporter {
 
     private static func _boundaries(tones: [ExportTone],
                                     barTimes: Set<BeatTime>,
-                                    keyTimes: [BeatTime],
+                                    otherTimes: [BeatTime],
                                     endTime: BeatTime) -> [BeatTime] {
         var boundaries: Set<BeatTime> = [.zero, endTime]
 
@@ -62,8 +62,8 @@ extension ABC.Exporter {
             boundaries.insert(barTime)
         }
 
-        for keyTime in keyTimes where keyTime < endTime {
-            boundaries.insert(keyTime)
+        for time in otherTimes where time < endTime {
+            boundaries.insert(time)
         }
 
         for tone in tones {
@@ -86,11 +86,13 @@ extension ABC.Exporter {
 
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)
-        let voiceGroups = parts.map { ExportLayout(part: $0, in: work).voiceParts(of: $0) }
+        let layouts = parts.map { ExportLayout(part: $0, in: work) }
+        let voiceGroups = zip(layouts, parts).map { $0.voiceParts(of: $1) }
         let concertVoices = voiceGroups.flatMap(\.self)
         let layout = voiceLayout(parts: parts, in: work)
         let voices = try writtenVoices(concertVoices,
                                        clefs: layout.clefs,
+                                       restGaps: layouts.flatMap(\.voices).map(\.restGaps),
                                        in: work,
                                        concertKeyTable: keyTable)
         let header = _makeHeader(work: work,
@@ -365,14 +367,14 @@ extension ABC.Exporter {
     }
 
     // Lays one part's notes onto the work's bars (see
-    // `exportBars(_:through:)`): each piece between boundaries (see
-    // `ExportSlice`) is one note, chord or rest, each independently
-    // tuplet-scaled; a note crossing a barline, or held across another
-    // note's attack or release, splits into tied pieces. Every bar sums to
+    // `exportBars(_:through:)`): each piece (see `ExportSpeller`) is one
+    // note, chord or rest; a note crossing a barline, or held across
+    // another note's attack or release or a dynamic mark, splits into tied
+    // pieces. Every bar sums to
     // its actual length, so a pickup or a short bar is written short. A bar whose meter is written (other than the
     // first, whose meter is the header's `M:`) starts with an inline `[M:…]`
-    // field. See `lengthAndTuplet(for:)` for how a non-power-of-2 duration
-    // becomes a tuplet-marked segment instead. Only the sustain pedal is
+    // field. See `writtenPieces(_:directiveTimes:report:)` for each
+    // piece's length and tuplet marker. Only the sustain pedal is
     // written, as abcm2ps's `!ped!`/`!ped-up!` on the first note at or after
     // each change (see `pedalDecorations(_:)`). Harp pedals and muffles,
     // which ABC has no sign for, are written as text below the staff, one
@@ -390,19 +392,17 @@ extension ABC.Exporter {
         let transposes = voice.laterTransposes
         let tones = ExportTone.tones(of: part.mergedNoteTable)
         let annotations = _dynamicAnnotations(part.dynamicMap)
-        let directives = instrumentDirectives(part,
-                                              work: work)
+        let directives = instrumentDirectives(part, work: work)
         let pedalDecorations = pedalDecorations(part.pedals[.sustain])
         let harpAnnotations = harpAnnotations(part, keyTable: keyTable)
         let endTime = bars.last?.end ?? .zero
         let barTimes = Set(bars.dropFirst().map(\.start))
         let meterChanges = _meterChanges(bars)
-        let sortedBoundaries = _boundaries(tones: tones,
-                                           barTimes: barTimes,
-                                           keyTimes: keyTable.map(\.time) + transposes.keys,
-                                           endTime: endTime)
         let slices = ExportSlice.slices(of: tones,
-                                        at: sortedBoundaries)
+                                        at: _boundaries(tones: tones,
+                                                        barTimes: barTimes,
+                                                        otherTimes: keyTable.map(\.time) + transposes.keys + annotations.keys,
+                                                        endTime: endTime))
         let fermataMarks = FermataMarkPlacements(part.markTable,
                                                  sliceStarts: Set(slices.map(\.start)),
                                                  barTimes: barTimes.union([endTime]),
@@ -425,9 +425,13 @@ extension ABC.Exporter {
             pending = []
         }
 
-        for slice in slices {
+        let writtenPieces = writtenPieces(ExportSpeller.pieces(of: slices, in: bars),
+                                          directiveTimes: directives.map(\.0),
+                                          report: report)
+
+        for writtenPiece in writtenPieces {
+            let slice = writtenPiece.slice
             let start = slice.start
-            let end = slice.end
 
             pending += meterChanges[start].map { [.inlineField(.meter($0))] } ?? []
 
@@ -449,8 +453,6 @@ extension ABC.Exporter {
 
             pending += harpAnnotationSymbols(harpAnnotations, through: start, index: &harpIndex)
 
-            let segmentDuration = BeatDuration(end.numberValue - start.numberValue)
-
             if !slice.tones.isEmpty {
                 let attackedTones = slice.attackedTones
                 let releasedTones = slice.releasedTones
@@ -467,7 +469,7 @@ extension ABC.Exporter {
                                                 accidentals: &accidentals,
                                                 report: report)
                     pending += ornamentSymbols(attackedTones,
-                                               duration: segmentDuration,
+                                               duration: writtenPiece.duration,
                                                hasFermataMark: fermataMarks.atStart[start] != nil,
                                                sharedRolls: sharedRolls,
                                                partIndex: partIndex,
@@ -476,8 +478,7 @@ extension ABC.Exporter {
                     carriedFigure = nil
                 }
 
-                pending += try _noteSymbols(slice: slice,
-                                            duration: segmentDuration,
+                pending += try _noteSymbols(writtenPiece,
                                             accidentals: &accidentals)
 
                 pending += _trailingSlurEndSymbol(releasedTones.map(\.extras))
@@ -490,15 +491,16 @@ extension ABC.Exporter {
                     report(.movedFigureAfterNote)
                 }
             } else {
-                pending += try _makeRestSymbols(duration: segmentDuration,
-                                                hasFermata: fermataMarks.atStart[start] != nil)
+                pending += _makeRestSymbols(writtenPiece,
+                                            hasFermata: fermataMarks.atStart[start] != nil,
+                                            isHidden: voice.restGaps.hidesRest(at: start))
             }
 
-            if fermataMarks.beforeBar[end] != nil {
+            if fermataMarks.beforeBar[slice.end] != nil {
                 pending.append(abcDecoration("fermata"))
             }
 
-            if barTimes.contains(end) {
+            if barTimes.contains(slice.end) {
                 pending.append(.barLine(ABCBarLine(kind: .standard).require()))
                 accidentals.startBar()
             }
@@ -510,66 +512,42 @@ extension ABC.Exporter {
         return entries
     }
 
-    // A rest never carries a tie, so a tuplet-scaled rest segment simply
-    // emits its (optional) tuplet marker followed by the rest itself.
-    private static func _makeRestSymbols(duration: BeatDuration,
-                                         hasFermata: Bool = false) throws(ABC.Error) -> [ABCSymbol] {
-        let (length, tuplet) = try lengthAndTuplet(for: duration)
-        var symbols: [ABCSymbol] = hasFermata ? [abcDecoration("fermata")] : []
+    // A rest never carries a tie, so it's just its tuplet marker, if it starts
+    // a tuplet, and itself: an `x` if it's hidden. One with no length is left
+    // out.
+    private static func _makeRestSymbols(_ writtenPiece: WrittenPiece,
+                                         hasFermata: Bool,
+                                         isHidden: Bool) -> [ABCSymbol] {
+        guard let length = writtenPiece.length
+        else { return [] }
 
-        if let tuplet {
-            symbols.append(.tuplet(tuplet))
-        }
-
-        symbols.append(.rest(.regular(false, length)))
-
-        return symbols
+        return (hasFermata ? [abcDecoration("fermata")] : [])
+            + (writtenPiece.tuplet.map { [.tuplet($0)] } ?? [])
+            + [.rest(.regular(isHidden, length))]
     }
 
     // Each tone that continues past `slice` gets a tie of its own (`[C-E]`
     // ties only the C, §4.11); a chord whose every tone continues is also
     // tied as a whole (`[C-E-]-`). Each pitch is written relative to the key
     // signature and the bar's accidentals so far (see `AccidentalState`).
-    private static func _makeSymbols(slice: ExportSlice,
-                                     duration: BeatDuration,
-                                     accidentals: inout AccidentalState) throws(ABC.Error) -> [ABCSymbol] {
-        let (length, tuplet) = try lengthAndTuplet(for: duration)
-        var symbols: [ABCSymbol] = []
+    private static func _makeSymbol(_ slice: ExportSlice,
+                                    length: ABCLength,
+                                    accidentals: inout AccidentalState) throws(ABC.Error) -> ABCSymbol {
+        let noteLength = slice.tones.count == 1 ? length : ABCLength(numerator: 1).require()
+        var notes: [ABCNote] = []
 
-        if let tuplet {
-            symbols.append(.tuplet(tuplet))
+        for tone in slice.tones {
+            try notes.append(ABCNote(pitch: accidentals.abcPitch(for: tone.pitch),
+                                     length: noteLength,
+                                     tie: slice.continues(tone) ? .regular : nil))
         }
 
-        func tie(_ tone: ExportTone) -> ABCTie? {
-            slice.continues(tone) ? .regular : nil
-        }
+        guard notes.count > 1
+        else { return .note(notes[0]) }
 
-        if slice.tones.count == 1 {
-            let tone = slice.tones[0]
-
-            try symbols.append(.note(ABCNote(pitch: accidentals.abcPitch(for: tone.pitch),
-                                             length: length,
-                                             tie: tie(tone))))
-        } else {
-            let unitLength = ABCLength(numerator: 1,
-                                       denominator: 1).require()
-            var notes: [ABCNote] = []
-
-            for tone in slice.tones {
-                try notes.append(ABCNote(pitch: accidentals.abcPitch(for: tone.pitch),
-                                         length: unitLength,
-                                         tie: tie(tone)))
-            }
-
-            guard let chord = ABCChord(notes: notes,
-                                       length: length,
-                                       tie: slice.isWhollyTied ? .regular : nil)
-            else { throw ABC.Error.unrepresentableDuration("\(duration)") }
-
-            symbols.append(.chord(chord))
-        }
-
-        return symbols
+        return .chord(ABCChord(notes: notes,
+                               length: length,
+                               tie: slice.isWhollyTied ? .regular : nil).require())
     }
 
     // The time signature of each bar after the first whose meter is written
@@ -595,20 +573,27 @@ extension ABC.Exporter {
         parts.count > 1 || parts.first.map { !$0.name.isEmpty } ?? false
     }
 
-    // A note or chord, or a two-note tremolo written back as its two halves (see
-    // `twoNoteTremoloSymbols(_:duration:accidentals:)`).
-    private static func _noteSymbols(slice: ExportSlice,
-                                     duration: BeatDuration,
+    // A note or chord, or a two-note tremolo written back as its two halves
+    // (see `twoNoteTremoloSymbols(_:length:duration:accidentals:)`), after its
+    // tuplet marker, if it starts a tuplet.
+    private static func _noteSymbols(_ writtenPiece: WrittenPiece,
                                      accidentals: inout AccidentalState) throws(ABC.Error) -> [ABCSymbol] {
-        if let halves = try twoNoteTremoloSymbols(slice,
-                                                  duration: duration,
-                                                  accidentals: &accidentals) {
-            return halves
+        guard let length = writtenPiece.length
+        else { return [] }
+
+        let slice = writtenPiece.slice
+        let marker: [ABCSymbol] = writtenPiece.tuplet.map { [.tuplet($0)] } ?? []
+
+        if slice.isTwoNoteTremolo {
+            return try marker + twoNoteTremoloSymbols(slice,
+                                                      length: length,
+                                                      duration: writtenPiece.duration,
+                                                      accidentals: &accidentals)
         }
 
-        return try _makeSymbols(slice: slice,
-                                duration: duration,
-                                accidentals: &accidentals)
+        return try marker + [_makeSymbol(slice,
+                                         length: length,
+                                         accidentals: &accidentals)]
     }
 
     private static func _remarkField(_ remark: Remark,

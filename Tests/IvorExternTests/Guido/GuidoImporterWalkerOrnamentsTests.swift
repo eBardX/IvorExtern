@@ -253,6 +253,13 @@ extension GuidoImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func trill_endWithAnIdent_closesTheSpanWithThatIdent() throws {
+        let notes = try guidoNotes(#"[ \trillBegin:1 c1/4 \trillEnd:2 d \trillEnd:1 e ]"#)
+
+        #expect(notes.map { $0.ornamentation?.ornament?.sign } == [.trill, .trill, nil])
+    }
+
+    @Test
     func trill_endWithNothingOpen_isIgnored() throws {
         let notes = try guidoNotes(#"[ c1/4 \trillEnd \tremoloEnd d ]"#)
 

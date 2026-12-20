@@ -44,8 +44,11 @@ extension GuidoExporterTests {
     func convert_chordGrouping_differingDurationsSplitAndTie() throws {
         var table = NoteTable<BeatTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "E4")
+        // Both written in one voice.
+        let extras = Extras(elements: [Extra(name: Extra.exportVoice.name, values: [.int(1)])])
+
+        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4", extras: extras)
+        table.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "E4", extras: extras)
 
         let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
         let score = try Guido.Exporter().convert(work)

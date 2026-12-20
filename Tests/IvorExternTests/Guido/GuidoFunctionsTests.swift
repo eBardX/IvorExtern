@@ -193,6 +193,14 @@ extension GuidoFunctionsTests {
         #expect(gTempo.metronome == .rate(unit: unit, beats: 67))
     }
 
+    @Test(arguments: [(PitchClass(letter: .a, accidental: .natural), "A"),
+                      (PitchClass(letter: .b, accidental: .flat), "B&"),
+                      (PitchClass(letter: .f, accidental: .sharp), "F#")])
+    func convertToGuidoTransp_isGuidolibsKeyName(pitchClass: PitchClass,
+                                                 expected: String) {
+        #expect(convertToGuidoTransp(pitchClass) == expected)
+    }
+
     @Test
     func convertToInstrumentName_midiOnly_looksUpGeneralMIDIName() {
         let instrument = GMNInstrument(name: "", midi: 71)

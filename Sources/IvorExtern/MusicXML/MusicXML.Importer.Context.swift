@@ -24,7 +24,8 @@ internal import XestiTools
 // (see `MusicXML.Importer._convert(_:groupName:strandsFromVoices:warnings:)`).
 // A tied note is not inserted
 // immediately: its entry in `pendingTies` accumulates duration until a
-// matching (by sounding pitch) tie-stop note closes it, or the voice ends,
+// matching (by sounding pitch) tie-stop note closes it, or the voice ends
+// (a pitch can have several open, since a chord can hold a unison),
 // mirroring the walker shape used by every other format's importer.
 //
 // `noteDynamicEvents`, keyed the same way, collects each note's own
@@ -78,6 +79,7 @@ internal import XestiTools
 // `lastChords` the duration and tones of its last regular note or chord,
 // which a figure after a note follows; `lastEvents` the span of its last
 // note, chord or rest, which a fermata on a bar line spans;
+// `hiddenRests` the start of its last rest that isn't printed;
 // `pendingTremolos` the first note of an open two-note tremolo; `wavyLines`
 // the trill of each open wavy line, by number; and `markTables` its
 // fermatas on rests and bar lines and its caesuras. `arpeggioGroups` gives
@@ -101,6 +103,7 @@ extension MusicXML.Importer {
         internal var graceRuns: [String?: GraceRun] = [:]
         internal var harpMuffleEvents: [(beatTime: BeatTime, muffle: HarpMuffle)] = []
         internal var harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)] = []
+        internal var hiddenRests: [String?: BeatTime] = [:]
         internal var instrumentChangeEvents: [(beatTime: BeatTime, id: String)] = []
         internal var isConcertScore = false
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
@@ -117,7 +120,7 @@ extension MusicXML.Importer {
         internal var openPedals: [UInt: Pedal] = [:]
         internal var panEvents: [(beatTime: BeatTime, pan: Pan)] = []
         internal var pedalEvents: [(beatTime: BeatTime, pedal: Pedal, level: Pedal.Level)] = []
-        internal var pendingTies: [String?: [IvorTuning.Pitch: PendingTie]] = [:]
+        internal var pendingTies: [String?: [IvorTuning.Pitch: [PendingTie]]] = [:]
         internal var pendingTremolos: [String?: PendingTremolo] = [:]
         internal var pendingWedges: [MXLNumberLevel?: MusicXML.Importer.PendingWedge] = [:]
         internal var staffCount = 1

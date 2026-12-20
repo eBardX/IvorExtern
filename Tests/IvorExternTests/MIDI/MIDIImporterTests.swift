@@ -129,6 +129,19 @@ extension MIDIImporterTests {
     }
 
     @Test
+    func convert_karaokeTitle_withNoTrackName_isTheTitle() throws {
+        let key = MIDIData1Value(60)
+        let track = SMFTrack(events: [.meta(.zero, .lyric(SMFText("{#Title=Dawn Song}"))),
+                                      .midi(.zero, .noteOn(MIDIChannel(1), key, MIDIData1Value(100))),
+                                      .midi(SMFEventTime(480), .noteOff(MIDIChannel(1), key, MIDIData1Value(64))),
+                                      .meta(SMFEventTime(480), .endOfTrack)])
+        let work = try MIDI.Importer().convert(midiSequence([track]))
+
+        #expect(work.info.title == "Dawn Song")
+        #expect(work.info.subtitles.isEmpty)
+    }
+
+    @Test
     func convert_key_formatOne_usesFirstTrackWithKeys() throws {
         let conductor = SMFTrack(events: [.meta(SMFEventTime(960), .keySignature(.dMajor)),
                                           .meta(SMFEventTime(960), .endOfTrack)])

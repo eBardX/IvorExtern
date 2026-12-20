@@ -66,6 +66,13 @@ extension ABCScoreLayoutTests {
     }
 
     @Test
+    func parts_groupsInsideABrace_areItsStaves() throws {
+        let layout = try #require(ABC.ScoreLayout("{[A | B] {C} (D E)}"))
+
+        #expect(layout.parts(joinsBraces: true) == [[["A"], ["B"], ["C"], ["D", "E"]]])
+    }
+
+    @Test
     func parts_parentheses_shareAStaff() throws {
         let layout = try #require(ABC.ScoreLayout("(S A) T"))
 

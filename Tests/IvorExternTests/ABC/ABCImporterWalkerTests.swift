@@ -81,6 +81,18 @@ extension ABCImporterWalkerTests {
     }
 
     @Test
+    func walk_dotShorthand_isStaccato() throws {
+        let extras = try abcNoteExtras("""
+            X:1
+            L:1/4
+            K:C
+            .C D|
+            """)
+
+        #expect(extras.map { hasFlag($0, .staccato) } == [true, false])
+    }
+
+    @Test
     func walk_dynamicsDecoration_recordsStepDynamicEvent() throws {
         let abc = """
             X:1
@@ -211,6 +223,19 @@ extension ABCImporterWalkerTests {
         }
 
         #expect(pitches == ["D4", "E4"])
+    }
+
+    @Test
+    func walk_multiMeasureRest_lastsThatManyMeasures() throws {
+        let notes = try abcNotes("""
+            X:1
+            M:3/4
+            L:1/4
+            K:C
+            Z2|C3|
+            """)
+
+        #expect(notes.map(\.attack) == [beat(3, 2)])
     }
 
     @Test

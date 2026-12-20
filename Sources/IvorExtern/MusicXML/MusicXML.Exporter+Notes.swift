@@ -13,32 +13,43 @@ extension MusicXML.Exporter {
 
     // MARK: Internal Type Methods
 
-    // The note/chord or rest item(s) covering one boundary interval.
+    // The note/chord or rest item(s) writing one piece, as its note value,
+    // if it has one. A rest filling its bar is marked as one instead, and one
+    // that's in `restGaps` is written but not printed.
     // A note or chord comes with the grace notes of a figure before it and of
     // one after it, in document order.
-    internal static func makeSegmentItems(slice: ExportSlice,
+    internal static func makeSegmentItems(piece: ExportPiece,
                                           divisions: Int,
+                                          restGaps: ExportRestGaps = ExportRestGaps(),
                                           writer: OrnamentWriter) throws(MusicXML.Error) -> [MXLMusicItem] {
+        let slice = piece.slice
         let segmentDuration = BeatDuration(slice.end.numberValue - slice.start.numberValue)
         let mxlDuration = convertToMusicXMLDivisions(segmentDuration, divisions).require()
 
         guard !slice.tones.isEmpty
         else {
-            return [.note(MXLNote(content: .regularNote(fullNote: MXLFullNote(isChord: false, content: .rest(MXLRest())),
+            let items = _tupletItems(piece.tuplet) + writer.restNotationItems(slice)
+
+            return [.note(MXLNote(content: .regularNote(fullNote: MXLFullNote(isChord: false,
+                                                                              content: .rest(MXLRest(measure: piece.isBarRest ? true : nil))),
                                                         duration: mxlDuration,
                                                         tie: []),
-                                  notations: writer.restNotations(slice)))]
+                                  kind: piece.noteValue.map(convertToMusicXMLKind),
+                                  dot: convertToMusicXMLDots(piece.noteValue),
+                                  timeModification: convertToMusicXMLTimeModification(piece.noteValue),
+                                  notations: items.isEmpty ? [] : [MXLNotations(items: items)],
+                                  printout: MXLPrintout(printsObject: restGaps.hidesRest(at: slice.start) ? false : nil)))]
         }
 
         let attackedTones = slice.attackedTones
         var items = try writer.graceBeforeItems(attackedTones)
 
-        if let tremoloItems = try writer.twoNoteTremoloItems(slice,
+        if let tremoloItems = try writer.twoNoteTremoloItems(piece,
                                                              duration: segmentDuration,
                                                              divisions: divisions) {
             items += tremoloItems
         } else {
-            items += try _makeNoteItems(slice: slice,
+            items += try _makeNoteItems(piece: piece,
                                         duration: mxlDuration,
                                         segmentDuration: segmentDuration,
                                         writer: writer)
@@ -51,7 +62,7 @@ extension MusicXML.Exporter {
 
     // MARK: Private Type Methods
 
-    // One `<note>` per tone of `slice` — the first carrying `isChord:
+    // One `<note>` per tone of `piece` — the first carrying `isChord:
     // false`, every later one `isChord: true`, per the MusicXML convention
     // that a chord's duration is repeated on each of its notes even though
     // only the first one advances the musical position within the measure.
@@ -71,10 +82,12 @@ extension MusicXML.Exporter {
     // A tone's own `releaseVelocity` is the exception: it's per-note data,
     // not a marker, so it's written as that tone's `end-dynamics`, where it
     // is released.
-    private static func _makeNoteItems(slice: ExportSlice,
+    private static func _makeNoteItems(piece: ExportPiece,
                                        duration: MXLPositiveDivisions,
                                        segmentDuration: BeatDuration,
                                        writer: OrnamentWriter) throws(MusicXML.Error) -> [MXLMusicItem] {
+        let slice = piece.slice
+        let flagCount = piece.noteValue.map(convertToFlagCount) ?? convertToFlagCount(segmentDuration)
         var items: [MXLMusicItem] = []
         let attackElements = slice.attackedTones.compactMap { $0.extras?.elements }.flatMap { $0 }
         let releaseElements = slice.releasedTones.compactMap { $0.extras?.elements }.flatMap { $0 }
@@ -85,7 +98,7 @@ extension MusicXML.Exporter {
             let isReleased = !slice.continues(tone)
 
             var ties: [MXLTie] = []
-            var notationItems: [MXLNotations.Item] = []
+            var notationItems: [MXLNotations.Item] = index == 0 ? _tupletItems(piece.tuplet) : []
 
             if !isAttacked || writer.isTiedFromFigure(tone, in: slice.attackedTones) {
                 ties.append(MXLTie(kind: .stop))
@@ -106,11 +119,14 @@ extension MusicXML.Exporter {
                 notationItems += convertToMusicXMLSlurEndItems(releaseElements)
             }
 
-            notationItems += writer.notationItems(for: tone, in: slice, duration: segmentDuration, includesOrnament: true)
+            notationItems += writer.notationItems(for: tone, in: slice, flagCount: flagCount, includesOrnament: true)
 
             let note = MXLNote(content: .regularNote(fullNote: MXLFullNote(isChord: index > 0, content: .pitch(mxlPitch)),
                                                      duration: duration,
                                                      tie: ties),
+                               kind: piece.noteValue.map(convertToMusicXMLKind),
+                               dot: convertToMusicXMLDots(piece.noteValue),
+                               timeModification: convertToMusicXMLTimeModification(piece.noteValue),
                                notations: notationItems.isEmpty ? [] : [MXLNotations(items: notationItems)],
                                endDynamics: isReleased ? convertToMusicXMLEndDynamics(tone.extras) : nil)
 
@@ -118,5 +134,14 @@ extension MusicXML.Exporter {
         }
 
         return items
+    }
+
+    // The bracket a piece starts or stops, on its first tone only.
+    private static func _tupletItems(_ tuplet: ExportPiece.Tuplet?) -> [MXLNotations.Item] {
+        guard let tuplet
+        else { return [] }
+
+        return (tuplet.isFirst ? [.tuplet(MXLTuplet(kind: .start))] : [])
+            + (tuplet.isLast ? [.tuplet(MXLTuplet(kind: .stop))] : [])
     }
 }

@@ -2,6 +2,8 @@
 
 internal import IvorTiming
 
+private import IvorModel
+
 // One piece of a part between two consecutive boundaries (bar lines, key
 // changes, and every note's attack and release), with every tone sounding
 // throughout it. A notation exporter writes each piece as one note, one
@@ -59,6 +61,21 @@ extension ExportSlice {
     // it from the one before.
     internal var attackedTones: [ExportTone] {
         tones.filter { $0.attack == start }
+    }
+
+    // Whether this is a whole note, alone, with a two-note tremolo, which is
+    // written as two halves of the note.
+    internal var isTwoNoteTremolo: Bool {
+        guard tones.count == 1,
+              let tone = tones.first,
+              !isTiedIn(tone),
+              !continues(tone),
+              let ornament = tone.ornamentation?.ornament,
+              case .tremolo? = ornament.sign,
+              case let .pitches(partners) = ornament.partner
+        else { return false }
+
+        return !partners.isEmpty
     }
 
     // Whether every tone continues into the next slice, so the whole note or

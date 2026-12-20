@@ -46,8 +46,11 @@ extension ABCExporterTests {
     func convert_chordGrouping_differingDurationsSplitAndTie() throws {
         var table = NoteTable<BeatTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "E4")
+        // Both written in one voice.
+        let extras = Extras(elements: [Extra(name: Extra.exportVoice.name, values: [.int(1)])])
+
+        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4", extras: extras)
+        table.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "E4", extras: extras)
 
         let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
         let tune = try ABC.Exporter().convert(work)
@@ -517,7 +520,7 @@ extension ABCExporterTests {
     }
 
     @Test
-    func convert_tripletDuration_emitsTupletSymbol() throws {
+    func convert_triplet_emitsOneTupletSymbol() throws {
         var table = NoteTable<BeatTime, Pitch>()
 
         let third = Number(numerator: 1, denominator: 3)
@@ -535,23 +538,7 @@ extension ABCExporterTests {
             return tuplet
         }
 
-        #expect(tuplets.count == 3)
-        #expect(tuplets.allSatisfy { $0.noteCount == 3 })
-    }
-
-    @Test
-    func convert_unrepresentableDuration_throws() {
-        var table = NoteTable<BeatTime, Pitch>()
-
-        // An 11th-note has no legal ABC spelling: its reduced denominator's
-        // odd factor (11) exceeds the tuplet noteCount cap of 9.
-        table.insert(attack: BeatTime(0), duration: BeatDuration(Number(numerator: 1, denominator: 11)), pitch: "C4")
-
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
-
-        #expect(throws: ABC.Error.self) {
-            try ABC.Exporter().convert(work)
-        }
+        #expect(tuplets == [ABCTuplet(noteCount: 3, beatCount: 2, affectedCount: 3)])
     }
 
     @Test

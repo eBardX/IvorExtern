@@ -75,6 +75,13 @@ extension MusicXMLKeyFunctionsTests {
     }
 
     @Test
+    func import_nonTraditionalKey_naturalAltersNothing() throws {
+        let work = try readMusicXMLMeteredMeasures([(nontraditionalKeyXML([("B", "-1"), ("F", "0")]), musicXMLNote("C"))])
+
+        #expect(keySummary(work.beatKeyTable) == ["0 Bb"])
+    }
+
+    @Test
     func import_repeatedSectionReadsKeysAlongPlayOrder() throws {
         // | 2♯ C :| 1♭ C |, played as 2♯, 2♯ (restated: dropped), then 1♭ in the third bar.
         let work = try readMusicXMLMeteredMeasures([(traditionalKeyXML(2),

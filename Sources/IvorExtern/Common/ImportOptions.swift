@@ -62,7 +62,7 @@ public struct ImportOptions {
     public var joinTracksSharingChannel: Bool?
 
     /// The way to simplify each imported pedal table, with
-    /// ``IvorModel/PedalTable/simplify(_:)``, or `nil` to keep the tables as read.
+    /// ``/IvorModel/PedalTable/simplify(_:)``, or `nil` to keep the tables as read.
     ///
     /// The default is `nil`.
     public var pedalSimplification: Pedal.SimplifyMode?

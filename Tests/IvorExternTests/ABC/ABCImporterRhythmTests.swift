@@ -79,6 +79,15 @@ extension ABCImporterRhythmTests {
         #expect(result.denominator == 2)
     }
 
+    @Test(arguments: [ABCBrokenRhythm.tripleDotted, .reverseTripleDotted])
+    func brokenRhythmFactor_tripleDotted_returnsFactorForThreeCharacters(marker: ABCBrokenRhythm) {
+        let left = rhythm.brokenRhythmFactor(marker, isLeft: true)
+        let right = rhythm.brokenRhythmFactor(marker, isLeft: false)
+        let factors = [left, right].map { Number(numerator: $0.numerator, denominator: $0.denominator) }
+
+        #expect(factors.sorted() == [Number(numerator: 1, denominator: 8), Number(numerator: 15, denominator: 8)])
+    }
+
     @Test
     func consumedScale_combinesTupletAndBrokenRhythm() {
         var context = ABC.Importer.Context()
@@ -159,6 +168,11 @@ extension ABCImporterRhythmTests {
 
         #expect(result.numerator == 1)
         #expect(result.denominator == 16)
+    }
+
+    @Test(arguments: [ABCTimeSignature.common, .empty])
+    func measureDuration_commonOrEmpty_returnsFourFour(meter: ABCTimeSignature) {
+        #expect(rhythm.measureDuration(meter) == ABC.Duration(numberValue: 1))
     }
 
     @Test
@@ -339,6 +353,13 @@ extension ABCImporterRhythmTests {
         let resolved = rhythm.resolvedTuplet(tuplet, meter: compoundMeter)
 
         #expect(resolved.beatCount == 3)
+    }
+
+    @Test
+    func resolvedTuplet_defaultBeatCount_forOtherNoteCount_isTwoInSimpleMeter() throws {
+        let tuplet = try #require(ABCTuplet(noteCount: 5))
+
+        #expect(rhythm.resolvedTuplet(tuplet, meter: .common).beatCount == 2)
     }
 
     @Test

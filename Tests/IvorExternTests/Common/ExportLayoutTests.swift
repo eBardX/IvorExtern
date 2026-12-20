@@ -151,6 +151,23 @@ extension ExportLayoutTests {
         #expect(voiceParts.map { $0.dynamicMap.map(\.dynamic) } == [[.p], [.f]])
     }
 
+    // A strand of four lines, after `strandsBefore` strands of one voice each on its staff.
+    @Test(arguments: [(0, "C5 | G4 | E4 | C3"),
+                      (1, "C3 E4 G4 C5"),
+                      (4, "C3 E4 G4 C5")])
+    func voices_overlappingLines_shareTheStaffsFour(strandsBefore: Int,
+                                                    expected: String) throws {
+        let others = try (0..<strandsBefore).map { _ in
+            try Strand(noteTable: exportVoiceNotes("C5 0 4"), extras: staffExtras(1))
+        }
+        let strand = try Strand(noteTable: exportVoiceNotes("C3 0 16, E4 1 15, G4 2 14, C5 3 13"), extras: staffExtras(1))
+        let part = Part(name: "", strands: others + [strand])
+        let voices = ExportLayout(part: part, in: testWork()).voices.filter { $0.strandIndex == strandsBefore }
+
+        #expect(voices.map { $0.noteTable.map(\.startPitch).sorted().map { $0.stringValue(ascii: true) }.joined(separator: " ") }
+            .joined(separator: " | ") == expected)
+    }
+
     @Test
     func writesVoices_severalStaves() {
         #expect(ExportLayout(part: unhintedPart(instrument: "Acoustic Grand Piano"), in: testWork()).writesVoices)

@@ -23,16 +23,29 @@ extension MusicXML {
 
         // MARK: Private Type Aliases
 
-        // Makes a part's ornament writer for one voice from its slices'
-        // starts, its bar times, and whether it reports the marks it drops
+        // Makes a part's ornament writer for one voice from its marks, its
+        // slices' starts, its bar times, and whether it reports the marks it drops
         // (only the first voice does, since every voice writes the part's).
-        private typealias WriterFactory = (Set<BeatTime>, Set<BeatTime>, Bool) -> OrnamentWriter
+        private typealias WriterFactory = (MarkTable<BeatTime>, Set<BeatTime>, Set<BeatTime>, Bool) -> OrnamentWriter
 
         // MARK: Private Nested Types
 
         private enum DynamicAnnotation {
             case mark(time: BeatTime, dynamic: Dynamic, mark: String?)
             case ramp(start: BeatTime, startDynamic: Dynamic, end: BeatTime, endDynamic: Dynamic, kind: MXLWedge.Kind)
+        }
+
+        // One part of the work, ready to be written once the divisions are
+        // known.
+        private struct PartFrame {
+
+            // MARK: Fileprivate Instance Properties
+
+            fileprivate let instruments: PartInstruments
+            fileprivate let keys: MusicXMLKeyPlacement
+            fileprivate let layout: ExportLayout
+            fileprivate let part: IvorModel.Part<BeatTime, IvorTuning.Pitch>
+            fileprivate let voices: [VoiceFrame]
         }
 
         private struct Ramp {
@@ -43,6 +56,22 @@ extension MusicXML {
             fileprivate let endDynamic: Dynamic
             fileprivate let kind: MXLWedge.Kind
             fileprivate let startDynamic: Dynamic
+        }
+
+        // One voice of a part: what's written in it, in time order, and the
+        // pieces its notes and rests are cut into.
+        private struct VoiceFrame {
+
+            // MARK: Fileprivate Instance Properties
+
+            fileprivate let annotations: [DynamicAnnotation]
+            fileprivate let directions: [(BeatTime, MXLDirection)]
+            fileprivate let hasOwnDynamics: Bool
+            fileprivate let markTable: MarkTable<BeatTime>
+            fileprivate let pieces: [ExportPiece]
+            fileprivate let restGaps: ExportRestGaps
+            fileprivate let sliceStarts: Set<BeatTime>
+            fileprivate let tempos: [(BeatTime, Tempo)]
         }
     }
 }
@@ -66,17 +95,6 @@ extension MusicXML.Exporter {
             throw MusicXML.Error.convertFailure(nil)
         }
     }
-
-    // MARK: Private Type Properties
-
-    // `MXLPositiveDivisions` is a positive integer, so every onset and
-    // duration in the work has to land on one exactly. This is the ceiling on
-    // how fine that grid is allowed to get, matched to what
-    // `MXLValidator`/most real-world readers expect (720 divisions per
-    // quarter note is already finer than any conventional written rhythm
-    // needs); past it, durations round to the nearest division instead of
-    // enlarging the grid further.
-    private static let maxDivisions = 30_240
 
     // MARK: Private Type Methods
 
@@ -219,17 +237,14 @@ extension MusicXML.Exporter {
         let bars = exportBars(meterTable,
                               through: _exportEnd(parts: parts,
                                                   notesEnd: work.beatTimeRange?.upperBound ?? .zero))
-        let divisions = _divisions(parts: parts, tempoMap: tempoMap, bars: bars)
-        let frame = WorkFrame(bars: bars,
-                              divisions: divisions,
-                              keyTimes: keyTable.map(\.time),
-                              tempoMap: tempoMap)
+        let keyTimes = keyTable.map(\.time)
 
         let hiddenPedals = repeatedPedals(parts.map(\.pedals))
         // A roll never spans parts, and MusicXML writes one across a part's
         // voices whole, so none is split.
         let sharedRolls: [RollKey: Int] = [:]
         var scoreParts: [MusicXML.ScorePart] = []
+        var partFrames: [PartFrame] = []
         var xmlParts: [MusicXML.Score.Part] = []
 
         for (index, concertPart) in parts.enumerated() {
@@ -253,20 +268,38 @@ extension MusicXML.Exporter {
             let (scorePart, partInstruments) = makeScorePart(id: id, part: part, work: work)
 
             scoreParts.append(scorePart)
-            try xmlParts.append(MusicXML.Score.Part(id: id,
-                                                    measures: _makePartMeasures(part: part,
-                                                                                layout: layout,
-                                                                                partInstruments: partInstruments,
-                                                                                index: index,
-                                                                                hiddenPedals: hiddenPedals[index],
-                                                                                frame: frame,
-                                                                                keys: keys) {
-                                                        OrnamentWriter(part: part,
+            partFrames.append(PartFrame(instruments: partInstruments,
+                                        keys: keys,
+                                        layout: layout,
+                                        part: part,
+                                        voices: _makeVoiceFrames(part: part,
+                                                                 layout: layout,
+                                                                 partInstruments: partInstruments,
+                                                                 hiddenPedals: hiddenPedals[index],
+                                                                 bars: bars,
+                                                                 keyTimes: keyTimes,
+                                                                 keys: keys,
+                                                                 tempoMap: index == 0 ? tempoMap : nil)))
+        }
+
+        let frame = WorkFrame(bars: bars,
+                              divisions: makeDivisions(parts: parts,
+                                                       pieces: partFrames.flatMap(\.voices).flatMap(\.pieces),
+                                                       tempoMap: tempoMap,
+                                                       bars: bars),
+                              keyTimes: keyTimes,
+                              tempoMap: tempoMap)
+
+        for (index, partFrame) in partFrames.enumerated() {
+            try xmlParts.append(MusicXML.Score.Part(id: "P\(index + 1)",
+                                                    measures: _makePartMeasures(partFrame, frame: frame) {
+                                                        OrnamentWriter(part: partFrame.part,
+                                                                       markTable: $0,
                                                                        partIndex: index,
                                                                        sharedRolls: sharedRolls,
-                                                                       sliceStarts: $0,
-                                                                       barTimes: $1,
-                                                                       reportsMarks: $2,
+                                                                       sliceStarts: $1,
+                                                                       barTimes: $2,
+                                                                       reportsMarks: $3,
                                                                        warnings: warnings,
                                                                        workIndex: workIndex)
                                                     }))
@@ -292,57 +325,6 @@ extension MusicXML.Exporter {
                                                                dedication: info.dedication),
                               partList: MXLPartList(items: scoreParts.map { .scorePart($0) }),
                               parts: xmlParts)
-    }
-
-    // Computes the finest resolution (divisions per quarter note) needed to
-    // land every attack, duration, tempo-change time, and barline in the
-    // work exactly on an integer division, as the least common multiple of
-    // their rational denominators — capped at `maxDivisions`, past which
-    // `convertToMusicXMLDivisions(_:_:)` rounds instead.
-    private static func _divisions(parts: [Part<BeatTime, Pitch>],
-                                   tempoMap: TempoMap,
-                                   bars: [ExportBar]) -> Int {
-        var result = Number(1)
-
-        // Each value is in whole notes, so four times it is in quarter
-        // notes.
-        func fold(_ value: Number) {
-            guard value.isRational
-            else { return }
-
-            result = lcm(result, (value * 4).denominator)
-        }
-
-        for part in parts {
-            for note in part.mergedNoteTable {
-                fold(note.attack.numberValue)
-                fold(note.duration.numberValue)
-
-                // A two-note tremolo is written as two halves.
-                if case .pitches? = note.ornamentation?.ornament?.partner {
-                    fold(note.duration.numberValue / 2)
-                }
-            }
-
-            for entry in part.harpPedals {
-                fold(entry.time.numberValue)
-            }
-
-            for entry in part.harpMuffles {
-                fold(entry.time.numberValue)
-            }
-        }
-
-        for entry in tempoMap {
-            fold(entry.beatTime.numberValue)
-        }
-
-        for bar in bars {
-            fold(bar.start.numberValue)
-            fold(bar.length.numberValue)
-        }
-
-        return max(1, min(result.intValue, maxDivisions))
     }
 
     // A dynamic map's shapes as annotations: a mark as a `<dynamics>` mark,
@@ -384,8 +366,7 @@ extension MusicXML.Exporter {
         remarks.first { $0.label == label }.map { singleLine($0.text) }
     }
 
-    // One chunk per boundary interval, each either a tied note/chord fragment
-    // or a rest, with any tempo/pan/pedal/dynamics `<direction>` scheduled at its
+    // One chunk per piece, each either a tied note/chord fragment or a rest, with any tempo/pan/pedal/dynamics `<direction>` scheduled at its
     // own start folded in ahead of it. Anything scheduled at the very end, such
     // as a final pedal release or a hairpin's stop, has no interval of its own,
     // so it goes in a last chunk of its own, after the final note of the last
@@ -396,13 +377,13 @@ extension MusicXML.Exporter {
     // direction-level dynamics, so mixing the two channels would silently
     // drop every direction-level mark once any one note carried its own
     // velocity.
-    private static func _makeChunks(slices: [ExportSlice],
-                                    tempos: [(BeatTime, Tempo)],
-                                    directions: [(BeatTime, MXLDirection)],
-                                    annotations: [DynamicAnnotation],
+    private static func _makeChunks(_ voiceFrame: VoiceFrame,
                                     midBarKeys: [BeatTime: MXLMusicItem],
                                     divisions: Int,
                                     writer: OrnamentWriter) throws(MusicXML.Error) -> [(start: BeatTime, items: [MXLMusicItem])] {
+        let annotations = voiceFrame.annotations
+        let directions = voiceFrame.directions
+        let tempos = voiceFrame.tempos
         var chunks: [(start: BeatTime, items: [MXLMusicItem])] = []
         var tempoIndex = 0
         var directionIndex = 0
@@ -414,8 +395,8 @@ extension MusicXML.Exporter {
             }
         }
 
-        for slice in slices {
-            let start = slice.start
+        for piece in voiceFrame.pieces {
+            let start = piece.slice.start
             var items = midBarKeys[start].map { [$0] } ?? []
 
             items += _makeDirectionItems(at: start,
@@ -426,12 +407,15 @@ extension MusicXML.Exporter {
                                          annotations: annotations,
                                          ramps: ramps)
 
-            items += try makeSegmentItems(slice: slice, divisions: divisions, writer: writer)
+            items += try makeSegmentItems(piece: piece,
+                                          divisions: divisions,
+                                          restGaps: voiceFrame.restGaps,
+                                          writer: writer)
 
             chunks.append((start, items))
         }
 
-        if let end = slices.last?.end {
+        if let end = voiceFrame.pieces.last?.slice.end {
             let items = _makeDirectionItems(at: end,
                                             tempos: tempos,
                                             tempoIndex: &tempoIndex,
@@ -504,76 +488,30 @@ extension MusicXML.Exporter {
         MXLDirection(kind: [MXLDirection.Kind(content: .dynamics([MXLDynamics(items: [item])]))])
     }
 
-    // Lays one part's notes onto the work's bars (see
-    // `exportBars(_:through:)`), voice by voice (see `ExportLayout`): one
-    // note, chord or rest per piece between boundaries (see `ExportSlice`),
-    // with a note crossing a measure boundary, or held across another
-    // note's attack or release, split into tied pieces. Where the layout
-    // has several voices or staves, each note says which.
-    //
-    // Tempo is score-wide, not per-part, but `MusicXML.Importer` flattens
-    // every part's tempo events into one `TempoMap`
-    // (`results.flatMap(\.tempoEvents)`), so only the first part's first
-    // voice carries it; pan and pedals, which belong to the part, go in its
-    // first voice too, though the pedals in `hiddenPedals` are written
-    // without marks (see `makeMusicXMLPedalDirections(_:hidden:)`), and so
-    // do harp pedals and muffles, placed on the last staff. The
-    // part's dynamics go in the first voice of the first strand that follows
-    // them, with no `<staff>`, and a strand's own in its own first voice, on
-    // its staff. A strand's instrument changes go in its first voice, and
-    // each note names the instrument in force at its time (see
-    // `PartInstruments`).
-    private static func _makePartMeasures(part: Part<BeatTime, Pitch>,
-                                          layout: ExportLayout,
-                                          partInstruments: PartInstruments,
-                                          index: Int,
-                                          hiddenPedals: Set<Pedal>,
+    // Writes one part's voices into the work's bars, each note saying which
+    // voice and staff it's in where the layout has several, and which
+    // instrument plays it (see `PartInstruments`).
+    private static func _makePartMeasures(_ partFrame: PartFrame,
                                           frame: WorkFrame,
-                                          keys: MusicXMLKeyPlacement,
                                           makeWriter: WriterFactory) throws(MusicXML.Error) -> [MusicXML.Score.Part.Measure] {
-        let (bars, divisions) = (frame.bars, frame.divisions)
-        let barTimes = bars.dropFirst().map(\.start)
-        let endTime = bars.last?.end ?? .zero
-        let partDynamicsVoice = layout.voices.firstIndex { part.strands[$0.strandIndex].dynamicMap == nil && $0.isFirstOfStrand }
+        let bars = frame.bars
+        let layout = partFrame.layout
+        let barTimes = Set(bars.dropFirst().map(\.start)).union([bars.last?.end ?? .zero])
         var voiceBars: [[[MXLMusicItem]]] = []
         var firstWriter: OrnamentWriter?
 
-        for (voiceIndex, voice) in layout.voices.enumerated() {
+        for (voiceIndex, (voice, voiceFrame)) in zip(layout.voices, partFrame.voices).enumerated() {
             let isFirst = voiceIndex == 0
-            let strand = part.strands[voice.strandIndex]
-            let ownMap = voice.isFirstOfStrand ? strand.dynamicMap : nil
-            let dynamicMap = ownMap ?? (voiceIndex == partDynamicsVoice ? part.dynamicMap : nil)
-            let tones = ExportTone.tones(of: voice.noteTable)
-            let annotations = dynamicMap.map(_dynamicAnnotations) ?? []
-            let directions = voiceDirections(part,
-                                             voice: voice,
-                                             isFirst: isFirst,
-                                             partInstruments: partInstruments,
-                                             hiddenPedals: hiddenPedals,
-                                             keyTimes: frame.keyTimes,
-                                             layout: layout)
-            let tempos = index == 0 && isFirst ? _tempoDirectives(frame.tempoMap) : []
-            let midBarKeys = isFirst ? keys.midBarKeys : [:]
-            let sortedBoundaries = _boundaries(tones: tones,
-                                               tempos: tempos,
-                                               directions: directions,
-                                               annotations: annotations,
-                                               barTimes: barTimes + keys.midBarKeys.keys,
-                                               endTime: endTime)
-            let slices = ExportSlice.slices(of: tones,
-                                            at: sortedBoundaries)
-            let writer = makeWriter(Set(slices.map(\.start)), Set(barTimes).union([endTime]), isFirst)
-            let chunks = try _makeChunks(slices: slices,
-                                         tempos: tempos,
-                                         directions: directions,
-                                         annotations: annotations,
-                                         midBarKeys: midBarKeys,
-                                         divisions: divisions,
+            let writer = makeWriter(voiceFrame.markTable, voiceFrame.sliceStarts, barTimes, isFirst)
+            let chunks = try _makeChunks(voiceFrame,
+                                         midBarKeys: isFirst ? partFrame.keys.midBarKeys : [:],
+                                         divisions: frame.divisions,
                                          writer: writer)
+            let staff = layout.staffCount > 1 ? MXLStaff(uintValue: UInt(voice.staff)) : nil
             let placedChunks = chunks.map { chunk in
-                let placement = Placement(directionStaff: layout.staffCount > 1 && ownMap != nil ? MXLStaff(uintValue: UInt(voice.staff)) : nil,
-                                          instrument: partInstruments.instrument(forStrand: voice.strandIndex, at: chunk.start),
-                                          staff: layout.staffCount > 1 ? MXLStaff(uintValue: UInt(voice.staff)) : nil,
+                let placement = Placement(directionStaff: voiceFrame.hasOwnDynamics ? staff : nil,
+                                          instrument: partFrame.instruments.instrument(forStrand: voice.strandIndex, at: chunk.start),
+                                          staff: staff,
                                           voice: layout.writesVoices ? MXLVoice(voice: String(voice.number)) : nil)
 
                 return (start: chunk.start, items: chunk.items.map(placement.place))
@@ -589,10 +527,71 @@ extension MusicXML.Exporter {
         return _assembleMeasures(voiceBars: voiceBars,
                                  layout: layout,
                                  bars: bars,
-                                 divisions: divisions,
-                                 barKeys: keys.barKeys,
-                                 barTransposes: keys.barTransposes,
+                                 divisions: frame.divisions,
+                                 barKeys: partFrame.keys.barKeys,
+                                 barTransposes: partFrame.keys.barTransposes,
                                  writer: firstWriter)
+    }
+
+    // Lays one part's notes onto the work's bars (see
+    // `exportBars(_:through:)`), voice by voice (see `ExportLayout`): one
+    // note, chord or rest per piece (see `ExportSpeller`), with a note
+    // crossing a measure boundary, or held across another note's attack or
+    // release, split into tied pieces.
+    //
+    // Tempo is score-wide, not per-part, but `MusicXML.Importer` flattens
+    // every part's tempo events into one `TempoMap`
+    // (`results.flatMap(\.tempoEvents)`), so only the first part's first
+    // voice carries it; pan and pedals, which belong to the part, go in its
+    // first voice too, though the pedals in `hiddenPedals` are written
+    // without marks (see `makeMusicXMLPedalDirections(_:hidden:)`), and so
+    // do harp pedals and muffles, placed on the last staff. The
+    // part's dynamics go in the first voice of the first strand that follows
+    // them, with no `<staff>`, and a strand's own in its own first voice, on
+    // its staff. A strand's instrument changes go in its first voice.
+    private static func _makeVoiceFrames(part: Part<BeatTime, Pitch>,
+                                         layout: ExportLayout,
+                                         partInstruments: PartInstruments,
+                                         hiddenPedals: Set<Pedal>,
+                                         bars: [ExportBar],
+                                         keyTimes: [BeatTime],
+                                         keys: MusicXMLKeyPlacement,
+                                         tempoMap: TempoMap?) -> [VoiceFrame] {
+        let barTimes = bars.dropFirst().map(\.start)
+        let endTime = bars.last?.end ?? .zero
+        let partDynamicsVoice = layout.voices.firstIndex { part.strands[$0.strandIndex].dynamicMap == nil && $0.isFirstOfStrand }
+
+        return layout.voices.enumerated().map { voiceIndex, voice in
+            let isFirst = voiceIndex == 0
+            let ownMap = voice.isFirstOfStrand ? part.strands[voice.strandIndex].dynamicMap : nil
+            let dynamicMap = ownMap ?? (voiceIndex == partDynamicsVoice ? part.dynamicMap : nil)
+            let tones = ExportTone.tones(of: voice.noteTable)
+            let annotations = dynamicMap.map(_dynamicAnnotations) ?? []
+            let directions = voiceDirections(part,
+                                             voice: voice,
+                                             isFirst: isFirst,
+                                             partInstruments: partInstruments,
+                                             hiddenPedals: hiddenPedals,
+                                             keyTimes: keyTimes,
+                                             layout: layout)
+            let tempos = isFirst ? tempoMap.map(_tempoDirectives) ?? [] : []
+            let slices = ExportSlice.slices(of: tones,
+                                            at: _boundaries(tones: tones,
+                                                            tempos: tempos,
+                                                            directions: directions,
+                                                            annotations: annotations,
+                                                            barTimes: barTimes + keys.midBarKeys.keys,
+                                                            endTime: endTime))
+
+            return VoiceFrame(annotations: annotations,
+                              directions: directions,
+                              hasOwnDynamics: ownMap != nil,
+                              markTable: voice.markTable(of: part),
+                              pieces: ExportSpeller.pieces(of: slices, in: bars),
+                              restGaps: voice.restGaps,
+                              sliceStarts: Set(slices.map(\.start)),
+                              tempos: tempos)
+        }
     }
 
     private static func _makeWedgeDirection(kind: MXLWedge.Kind,

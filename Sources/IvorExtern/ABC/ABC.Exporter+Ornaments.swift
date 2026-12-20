@@ -69,69 +69,6 @@ extension ABC.Exporter {
         return [.graceNotes(graceNotes)]
     }
 
-    // A non-power-of-2 denominator has no plain ABC spelling (`ABCLength`
-    // requires one), so the odd factor left after removing every factor of
-    // 2 becomes the tuplet's `noteCount`, always paired with an explicit
-    // `beatCount` of 2 chosen by this exporter — since both the tuplet
-    // marker and the written length it precedes are emitted together here,
-    // there's no need to match ABC's own note-count-keyed default beat
-    // count table (§4.13); only internal consistency with the written
-    // length below matters. `affectedCount` is always 1: every event gets
-    // its own tuplet marker rather than trying to merge a run of equal
-    // durations into one grouped marker, so a chord and a following single
-    // note each scale independently even when they'd share a marker in
-    // idiomatic hand-written ABC.
-    internal static func lengthAndTuplet(for duration: BeatDuration) throws(ABC.Error) -> (length: ABCLength, tuplet: ABCTuplet?) {
-        // In units of the `L:1/4` this exporter always writes.
-        let numberValue = duration.numberValue * 4
-
-        guard numberValue.isRational
-        else { throw ABC.Error.unrepresentableDuration("\(duration)") }
-
-        let numerator = numberValue.numerator.uintValue
-        let denominator = numberValue.denominator.uintValue
-
-        guard numerator > 0
-        else { throw ABC.Error.unrepresentableDuration("\(duration)") }
-
-        var oddPart = denominator
-
-        while oddPart.isMultiple(of: 2) {
-            oddPart /= 2
-        }
-
-        if oddPart == 1 {
-            guard let length = ABCLength(numerator: numerator,
-                                         denominator: denominator)
-            else { throw ABC.Error.unrepresentableDuration("\(duration)") }
-
-            return (length, nil)
-        }
-
-        guard (2...9).contains(oddPart),
-              let tuplet = ABCTuplet(noteCount: oddPart,
-                                     beatCount: 2,
-                                     affectedCount: 1)
-        else { throw ABC.Error.unrepresentableDuration("\(duration)") }
-
-        // `ABCLength.init?` requires the *raw* denominator it's given to
-        // already be a power of 2 — it validates before reducing, so a
-        // denominator that would only become one after gcd reduction still
-        // fails. Written length = duration × noteCount / beatCount =
-        // (numerator / (oddPart × pow2Part)) × (oddPart / 2); the `oddPart`
-        // introduced by the tuplet scale exactly cancels the one just
-        // divided out of `denominator`, leaving `numerator` unchanged over
-        // a denominator of `pow2Part × 2` — already a power of 2 by
-        // construction, with no reduction required.
-        let pow2Part = denominator / oddPart
-
-        guard let length = ABCLength(numerator: numerator,
-                                     denominator: pow2Part * 2)
-        else { throw ABC.Error.unrepresentableDuration("\(duration)") }
-
-        return (length, tuplet)
-    }
-
     //
     // The decorations for the attacked tones' trill or mordent (named by its partner's side), a
     // single tremolo's marks (its strokes less the written note's flags), the roll and the
@@ -207,31 +144,23 @@ extension ABC.Exporter {
     }
 
     //
-    // A note alone in its slice with a two-note tremolo, written back as the two halves its
-    // import joined, with `!tremN!` between them (N its strokes less each half's flags); `nil`
-    // for anything else, or a half ABC can't write without a tuplet.
+    // A two-note tremolo (see `ExportSlice.isTwoNoteTremolo`), written back as the two halves its
+    // import joined, each `length` long and sounding for `duration`, with `!tremN!` between them
+    // (N its strokes less each half's flags).
     //
     internal static func twoNoteTremoloSymbols(_ slice: ExportSlice,
+                                               length: ABCLength,
                                                duration: BeatDuration,
-                                               accidentals: inout AccidentalState) throws(ABC.Error) -> [ABCSymbol]? {
-        guard slice.tones.count == 1,
-              let tone = slice.tones.first,
-              tone.attack == slice.start,
-              !slice.continues(tone),
+                                               accidentals: inout AccidentalState) throws(ABC.Error) -> [ABCSymbol] {
+        guard let tone = slice.tones.first,
               case let .tremolo(kind)? = tone.ornamentation?.ornament?.sign,
               case let .pitches(partners)? = tone.ornamentation?.ornament?.partner,
-              let partner = partners.first,
-              let half = duration.divided(by: 2)
-        else { return nil }
-
-        let (length, tuplet) = try lengthAndTuplet(for: half)
-
-        guard tuplet == nil
-        else { return nil }
+              let partner = partners.first
+        else { return [] }
 
         let marks = switch kind {
         case let .measured(strokes):
-            min(4, max(1, Int(strokes.uintValue) - Int(convertToFlagCount(half))))
+            min(4, max(1, Int(strokes.uintValue) - Int(convertToFlagCount(duration))))
 
         case .unmeasured:
             3

@@ -4,6 +4,8 @@ internal import IvorModel
 internal import IvorTiming
 internal import IvorTuning
 
+private import XestiTools
+
 // The tones an importer has read that are tied to whatever follows, not yet
 // in the note table, for formats that tie each tone on its own: ABC's
 // `[C-E] [CG]` and Guido's `{ \tieBegin:1 c, e } { c \tieEnd:1, g }` tie
@@ -23,8 +25,9 @@ extension HeldTies {
     // MARK: Internal Instance Methods
 
     // Commits the tones of one note or chord, in order. Each continues the
-    // held tie of its pitch, if there is one, taking its attack and extras,
-    // and the ornamentation a tied note keeps (see
+    // held tie of its pitch, if there is one, taking its attack and extras
+    // (and keeping its own extras that mark the end of a note), and the
+    // ornamentation a tied note keeps (see
     // `NoteTable.Ornamentation.merged(first:last:)`).
     // A tone tied to whatever follows is held in turn; any other goes into
     // `noteTable`. Every tie the note or chord doesn't continue ends.
@@ -40,7 +43,7 @@ extension HeldTies {
 
                 tone = Tone(attack: earlier.attack,
                             duration: earlier.duration + newTone.duration,
-                            extras: earlier.extras,
+                            extras: Self._joinedExtras(earlier.extras, newTone.extras),
                             isTied: newTone.isTied,
                             ornamentation: .merged(first: earlier.ornamentation,
                                                    last: newTone.ornamentation),
@@ -66,6 +69,16 @@ extension HeldTies {
         }
 
         tones = []
+    }
+
+    // MARK: Private Type Methods
+
+    private static func _joinedExtras(_ first: Extras?,
+                                      _ last: Extras?) -> Extras? {
+        let endNames = [Extra.breathMark.name, Extra.slurEnd.name]
+        let ends = last?.elements.filter { endNames.contains($0.name) } ?? []
+
+        return ends.isEmpty ? first : Extras(elements: (first?.elements ?? []) + ends)
     }
 }
 

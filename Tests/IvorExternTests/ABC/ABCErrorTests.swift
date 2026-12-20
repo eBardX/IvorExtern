@@ -101,13 +101,6 @@ extension ABCErrorTests {
     }
 
     @Test
-    func unrepresentableDuration_message() {
-        let error = ABC.Error.unrepresentableDuration("1/11")
-
-        #expect(error.message == "Unrepresentable duration: \u{2018}1/11\u{2019}")
-    }
-
-    @Test
     func unrepresentablePitch_message() {
         let error = ABC.Error.unrepresentablePitch("C-2")
 

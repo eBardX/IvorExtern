@@ -78,6 +78,51 @@ extension MusicXMLInfoFunctionsTests {
     }
 
     @Test
+    func determineWorkInfo_creditWords_areJoinedAndImagesSkipped() throws {
+        let score = try parseMusicXMLScore("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <score-partwise version="4.0">
+              <credit page="1">
+                <credit-type>title</credit-type>
+                <credit-image source="logo.png" type="image/png"/>
+              </credit>
+              <credit page="1">
+                <credit-type>title</credit-type>
+                <credit-words>Au</credit-words>
+                <credit-words>bade</credit-words>
+              </credit>
+              <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+              <part id="P1"><measure number="1"/></part>
+            </score-partwise>
+            """)
+
+        #expect(determineWorkInfo(score).title == "Aubade")
+    }
+
+    @Test
+    func determineWorkInfo_creditWords_keepTheSpacesBetweenThem() throws {
+        let score = try parseMusicXMLScore("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <score-partwise version="4.0">
+              <credit page="1">
+                <credit-type>title</credit-type>
+                <credit-words>Dawn </credit-words>
+                <credit-words>Song</credit-words>
+              </credit>
+              <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+              <part id="P1"><measure number="1"/></part>
+            </score-partwise>
+            """)
+
+        withKnownIssue("""
+            KNOWN_BUGS.md: MusicXML credit words — \
+            spaces between split credit words are lost
+            """) {
+            #expect(determineWorkInfo(score).title == "Dawn Song")
+        }
+    }
+
+    @Test
     func determineWorkInfo_movementTitle_isTitleUnderWorkTitle() throws {
         let score = try parseMusicXMLScore("""
             <?xml version="1.0" encoding="UTF-8"?>
@@ -93,6 +138,20 @@ extension MusicXMLInfoFunctionsTests {
         #expect(info.title == "Aubade")
         #expect(info.parentWorkTitle == "Collected Pieces")
         #expect(info.remarks == [Remark(text: "Op. 2", label: RemarkLabel.workNumber)].compactMap(\.self))
+    }
+
+    @Test
+    func determineWorkInfo_relation_isALabeledRemark() throws {
+        let score = try parseMusicXMLScore("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <score-partwise version="4.0">
+              <identification><relation>After Byrd</relation></identification>
+              <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+              <part id="P1"><measure number="1"/></part>
+            </score-partwise>
+            """)
+
+        #expect(determineWorkInfo(score).remarks == [Remark(text: "After Byrd", label: RemarkLabel.relation)].compactMap(\.self))
     }
 
     @Test
