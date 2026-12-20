@@ -88,15 +88,15 @@ extension MusicXMLInfoFunctionsTests {
               </credit>
               <credit page="1">
                 <credit-type>title</credit-type>
-                <credit-words>Au</credit-words>
-                <credit-words>bade</credit-words>
+                <credit-words>Morning</credit-words>
+                <credit-words>Song</credit-words>
               </credit>
               <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
               <part id="P1"><measure number="1"/></part>
             </score-partwise>
             """)
 
-        #expect(determineWorkInfo(score).title == "Aubade")
+        #expect(determineWorkInfo(score).title == "Morning Song")
     }
 
     @Test
@@ -114,12 +114,7 @@ extension MusicXMLInfoFunctionsTests {
             </score-partwise>
             """)
 
-        withKnownIssue("""
-            KNOWN_BUGS.md: MusicXML credit words — \
-            spaces between split credit words are lost
-            """) {
-            #expect(determineWorkInfo(score).title == "Dawn Song")
-        }
+        #expect(determineWorkInfo(score).title == "Dawn Song")
     }
 
     @Test

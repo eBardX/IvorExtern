@@ -24,11 +24,11 @@ extension ABC.Exporter {
 
         internal init(_ written: WrittenPart,
                       concertKeyTable: KeyTable<BeatTime>,
-                      restGaps: ExportRestGaps = ExportRestGaps()) {
+                      hidesRests: Bool = false) {
             let map = written.map
 
             self.part = written.part
-            self.restGaps = restGaps
+            self.hidesRests = hidesRests
 
             guard !map.isIdentity
             else {
@@ -66,10 +66,10 @@ extension ABC.Exporter {
         // MARK: Internal Instance Properties
 
         internal let firstTranspose: Int?
+        internal let hidesRests: Bool
         internal let keyTable: KeyTable<BeatTime>
         internal let laterTransposes: [BeatTime: Int]
         internal let part: Part<BeatTime, Pitch>
-        internal let restGaps: ExportRestGaps
     }
 }
 

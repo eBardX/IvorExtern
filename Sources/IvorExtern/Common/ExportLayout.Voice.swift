@@ -18,9 +18,6 @@ extension ExportLayout {
         internal let isFirstOfStrand: Bool
         internal let noteTable: NoteTable<BeatTime, Pitch>
         internal let number: Int
-
-        // Which of its rests are hidden.
-        internal let restGaps: ExportRestGaps
         internal let staff: Int
         internal let strandIndex: Int
     }
@@ -30,18 +27,35 @@ extension ExportLayout {
 
 extension ExportLayout.Voice {
 
+    // MARK: Internal Instance Properties
+
+    // Whether its rests are hidden. A strand's first voice shows where the strand rests; its later
+    // voices only come in where its lines overlap, so their rests say nothing.
+    internal var hidesRests: Bool {
+        !isFirstOfStrand
+    }
+
     // MARK: Internal Instance Methods
 
     // The marks of `part` this voice writes: all but those in its hidden rests, which would put a
     // fermata where there's no rest to see.
     internal func markTable(of part: Part<BeatTime, Pitch>) -> MarkTable<BeatTime> {
+        guard hidesRests
+        else { return part.markTable }
+
         var markTable = part.markTable
 
-        for entry in part.markTable where restGaps.hidesRest(at: entry.time) {
+        for entry in part.markTable where !_sounds(at: entry.time) {
             markTable.remove(entryID: entry.entryID)
         }
 
         return markTable
+    }
+
+    // MARK: Private Instance Methods
+
+    private func _sounds(at time: BeatTime) -> Bool {
+        noteTable.contains { $0.attack <= time && time < $0.attack + $0.duration }
     }
 }
 

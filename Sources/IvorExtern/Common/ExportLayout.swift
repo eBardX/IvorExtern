@@ -47,13 +47,9 @@ internal struct ExportLayout {
 
             for (strandIndex, strandTables) in zip(strandIndices, tables) {
                 for (index, noteTable) in strandTables.enumerated() {
-                    let restGaps = index == 0 ? ExportRestGaps() : ExportRestGaps(noteTable: noteTable,
-                                                                                  firstNoteTable: strandTables[0])
-
                     voices.append(Voice(isFirstOfStrand: index == 0,
                                         noteTable: noteTable,
                                         number: voices.count + 1,
-                                        restGaps: restGaps,
                                         staff: staff,
                                         strandIndex: strandIndex))
                 }

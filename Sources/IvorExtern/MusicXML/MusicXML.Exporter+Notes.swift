@@ -14,13 +14,13 @@ extension MusicXML.Exporter {
     // MARK: Internal Type Methods
 
     // The note/chord or rest item(s) writing one piece, as its note value,
-    // if it has one. A rest filling its bar is marked as one instead, and one
-    // that's in `restGaps` is written but not printed.
+    // if it has one. A rest filling its bar is marked as one instead, and with
+    // `hidesRests` a rest is written but not printed.
     // A note or chord comes with the grace notes of a figure before it and of
     // one after it, in document order.
     internal static func makeSegmentItems(piece: ExportPiece,
                                           divisions: Int,
-                                          restGaps: ExportRestGaps = ExportRestGaps(),
+                                          hidesRests: Bool = false,
                                           writer: OrnamentWriter) throws(MusicXML.Error) -> [MXLMusicItem] {
         let slice = piece.slice
         let segmentDuration = BeatDuration(slice.end.numberValue - slice.start.numberValue)
@@ -38,7 +38,7 @@ extension MusicXML.Exporter {
                                   dot: convertToMusicXMLDots(piece.noteValue),
                                   timeModification: convertToMusicXMLTimeModification(piece.noteValue),
                                   notations: items.isEmpty ? [] : [MXLNotations(items: items)],
-                                  printout: MXLPrintout(printsObject: restGaps.hidesRest(at: slice.start) ? false : nil)))]
+                                  printout: MXLPrintout(printsObject: hidesRests ? false : nil)))]
         }
 
         let attackedTones = slice.attackedTones

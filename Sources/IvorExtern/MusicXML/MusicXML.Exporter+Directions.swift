@@ -6,11 +6,45 @@ internal import IvorMXL
 internal import IvorTiming
 internal import IvorTuning
 
+private import XestiNumbers
+
 // The `<direction>`s a part's voices carry besides their notes' own: pan,
 // pedals, harp pedals and muffles, and instrument changes.
 extension MusicXML.Exporter {
 
     // MARK: Internal Type Methods
+
+    // The `<direction>` items scheduled inside `piece`, after its start: each
+    // after a `<forward>` to its time, and a `<backup>` to the piece's start
+    // after the last, so that the note or rest itself stays whole.
+    internal static func makeInnerDirectionItems(_ piece: ExportPiece,
+                                                 directionTimes: [BeatTime],
+                                                 divisions: Int,
+                                                 makeItems: (BeatTime) -> [MXLMusicItem]) -> [MXLMusicItem] {
+        let start = piece.slice.start
+        let end = piece.slice.end
+        let length = convertToMusicXMLDivisions(BeatDuration(end.numberValue - start.numberValue), divisions)?.intValue ?? 0
+        var items: [MXLMusicItem] = []
+        var position = 0
+
+        for time in directionTimes where start < time && time < end {
+            let offset = convertToMusicXMLDivisions(BeatDuration(time.numberValue - start.numberValue), divisions)?.intValue ?? 0
+            let next = min(offset, length)
+
+            if let duration = MXLPositiveDivisions(intValue: next - position) {
+                items.append(.forward(MXLForward(duration: duration)))
+            }
+
+            items += makeItems(time)
+            position = next
+        }
+
+        if let duration = MXLPositiveDivisions(intValue: position) {
+            items.append(.backup(MXLBackup(duration: duration)))
+        }
+
+        return items
+    }
 
     // A `<direction>` requires at least one `<direction-type>` child even
     // when all it carries is a `<sound>` playback hint — an empty `<words>`

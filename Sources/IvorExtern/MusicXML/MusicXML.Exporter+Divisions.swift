@@ -14,22 +14,30 @@ extension MusicXML.Exporter {
 
     // Computes the finest resolution (divisions per quarter note) needed to
     // land every attack, duration, tempo-change time, and barline in the
-    // work, and every cut between the pieces they're written as, exactly on an integer division, as the least common multiple of
-    // their rational denominators — capped at `maxDivisions`, past which
+    // work, every cut between the pieces they're written as, and every time in
+    // `directionTimes`, exactly on an integer division, as the least common
+    // multiple of their rational denominators — capped at `maxDivisions`, past which
     // `convertToMusicXMLDivisions(_:_:)` rounds instead.
     internal static func makeDivisions(parts: [Part<BeatTime, Pitch>],
                                        pieces: [ExportPiece],
+                                       directionTimes: [BeatTime] = [],
                                        tempoMap: TempoMap,
                                        bars: [ExportBar]) -> Int {
         var result = Number(1)
 
         // Each value is in whole notes, so four times it is in quarter
-        // notes.
+        // notes. An inexact one counts only if it's a simple fraction, such
+        // as 0.5, since 0.1 has a denominator no grid could hold.
         func fold(_ value: Number) {
             guard value.isRational
             else { return }
 
-            result = lcm(result, (value * 4).denominator)
+            let denominator = (value.exact * 4).denominator
+
+            guard value.isExact || denominator <= Number(maxDivisions)
+            else { return }
+
+            result = lcm(result, denominator)
         }
 
         for part in parts {
@@ -54,6 +62,10 @@ extension MusicXML.Exporter {
 
         for piece in pieces {
             fold(piece.slice.start.numberValue)
+        }
+
+        for time in directionTimes {
+            fold(time.numberValue)
         }
 
         for entry in tempoMap {

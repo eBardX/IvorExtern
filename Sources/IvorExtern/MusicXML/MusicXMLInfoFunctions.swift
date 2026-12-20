@@ -235,7 +235,9 @@ private func _addIdentification(_ identification: MXLIdentification?,
 }
 
 // The words of a credit, joined from every `<credit-words>` it holds; `nil`
-// for a credit that is an image or symbol alone.
+// for a credit that is an image or symbol alone. The parser strips the space
+// around each piece, and files often write none, so the pieces are joined with
+// one.
 private func _creditText(_ credit: MXLCredit) -> String? {
     guard case let .alternative(content, group) = credit.content
     else { return nil }
@@ -252,7 +254,7 @@ private func _creditText(_ credit: MXLCredit) -> String? {
         }
     }
 
-    return words.joined().nilIfEmpty
+    return words.joined(separator: " ").normalizingWhitespace().nilIfEmpty
 }
 
 // The remarks an `<identification>` holds, plus any alternate title kept in

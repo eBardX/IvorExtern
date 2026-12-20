@@ -66,10 +66,11 @@ extension MusicXML {
 
             fileprivate let annotations: [DynamicAnnotation]
             fileprivate let directions: [(BeatTime, MXLDirection)]
+            fileprivate let directionTimes: [BeatTime]
             fileprivate let hasOwnDynamics: Bool
+            fileprivate let hidesRests: Bool
             fileprivate let markTable: MarkTable<BeatTime>
             fileprivate let pieces: [ExportPiece]
-            fileprivate let restGaps: ExportRestGaps
             fileprivate let sliceStarts: Set<BeatTime>
             fileprivate let tempos: [(BeatTime, Tempo)]
         }
@@ -176,48 +177,21 @@ extension MusicXML.Exporter {
         return itemsByBar
     }
 
-    // The sorted union of every time this part's body needs to notice:
-    // `.zero` and the work's end, every time in `barTimes` (each bar line,
-    // and each mid-bar key signature change), every note's attack and end,
-    // and every tempo/pan/pedal/dynamic annotation's own time. Splitting a
-    // note at one of these — even one with no note of its own — is what lets
-    // a tempo change, pan change, or dynamic mark/wedge boundary land exactly
-    // where the model says it should, and what lets a note crossing a bar
-    // line split into per-measure, tied segments.
+    // The sorted union of every time a voice's notes and rests are cut at:
+    // `.zero` and the work's end, every time in `otherTimes` (each bar line,
+    // mid-bar key signature change and instrument change), and every note's
+    // attack and end. Cutting at bar lines is what splits a note crossing one
+    // into per-measure, tied pieces, and each piece names the instrument that
+    // plays it. Other directions don't cut anything (see
+    // `makeInnerDirectionItems(_:directionTimes:divisions:makeItems:)`).
     private static func _boundaries(tones: [ExportTone],
-                                    tempos: [(BeatTime, Tempo)],
-                                    directions: [(BeatTime, MXLDirection)],
-                                    annotations: [DynamicAnnotation],
-                                    barTimes: [BeatTime],
+                                    otherTimes: [BeatTime],
                                     endTime: BeatTime) -> [BeatTime] {
-        var boundaries: Set<BeatTime> = [.zero, endTime]
-
-        for barTime in barTimes {
-            boundaries.insert(barTime)
-        }
+        var boundaries = Set(otherTimes + [.zero, endTime])
 
         for tone in tones {
             boundaries.insert(tone.attack)
             boundaries.insert(tone.end)
-        }
-
-        for (time, _) in tempos {
-            boundaries.insert(time)
-        }
-
-        for (time, _) in directions {
-            boundaries.insert(time)
-        }
-
-        for annotation in annotations {
-            switch annotation {
-            case let .mark(time, _, _):
-                boundaries.insert(time)
-
-            case let .ramp(start, _, end, _, _):
-                boundaries.insert(start)
-                boundaries.insert(end)
-            }
         }
 
         return boundaries.sorted()
@@ -285,6 +259,7 @@ extension MusicXML.Exporter {
         let frame = WorkFrame(bars: bars,
                               divisions: makeDivisions(parts: parts,
                                                        pieces: partFrames.flatMap(\.voices).flatMap(\.pieces),
+                                                       directionTimes: partFrames.flatMap(\.voices).flatMap(\.directionTimes),
                                                        tempoMap: tempoMap,
                                                        bars: bars),
                               keyTimes: keyTimes,
@@ -343,6 +318,25 @@ extension MusicXML.Exporter {
                       kind: endDynamic > startDynamic ? .crescendo : .diminuendo)
             }
         }
+    }
+
+    // Every time a tempo, dynamic or other direction is written at, in order.
+    private static func _directionTimes(tempos: [(BeatTime, Tempo)],
+                                        directions: [(BeatTime, MXLDirection)],
+                                        annotations: [DynamicAnnotation]) -> [BeatTime] {
+        var times = Set(tempos.map(\.0) + directions.map(\.0))
+
+        for annotation in annotations {
+            switch annotation {
+            case let .mark(time, _, _):
+                times.insert(time)
+
+            case let .ramp(start, _, end, _, _):
+                times.formUnion([start, end])
+            }
+        }
+
+        return times.sorted()
     }
 
     //
@@ -407,9 +401,19 @@ extension MusicXML.Exporter {
                                          annotations: annotations,
                                          ramps: ramps)
 
+            items += makeInnerDirectionItems(piece, directionTimes: voiceFrame.directionTimes, divisions: divisions) { time in
+                _makeDirectionItems(at: time,
+                                    tempos: tempos,
+                                    tempoIndex: &tempoIndex,
+                                    directions: directions,
+                                    directionIndex: &directionIndex,
+                                    annotations: annotations,
+                                    ramps: ramps)
+            }
+
             items += try makeSegmentItems(piece: piece,
                                           divisions: divisions,
-                                          restGaps: voiceFrame.restGaps,
+                                          hidesRests: voiceFrame.hidesRests,
                                           writer: writer)
 
             chunks.append((start, items))
@@ -574,21 +578,22 @@ extension MusicXML.Exporter {
                                              hiddenPedals: hiddenPedals,
                                              keyTimes: keyTimes,
                                              layout: layout)
+            let instrumentTimes = voice.isFirstOfStrand ? partInstruments.changes(forStrand: voice.strandIndex).map(\.0) : []
             let tempos = isFirst ? tempoMap.map(_tempoDirectives) ?? [] : []
             let slices = ExportSlice.slices(of: tones,
                                             at: _boundaries(tones: tones,
-                                                            tempos: tempos,
-                                                            directions: directions,
-                                                            annotations: annotations,
-                                                            barTimes: barTimes + keys.midBarKeys.keys,
+                                                            otherTimes: barTimes + keys.midBarKeys.keys + instrumentTimes,
                                                             endTime: endTime))
 
             return VoiceFrame(annotations: annotations,
                               directions: directions,
+                              directionTimes: _directionTimes(tempos: tempos,
+                                                              directions: directions,
+                                                              annotations: annotations),
                               hasOwnDynamics: ownMap != nil,
+                              hidesRests: voice.hidesRests,
                               markTable: voice.markTable(of: part),
                               pieces: ExportSpeller.pieces(of: slices, in: bars),
-                              restGaps: voice.restGaps,
                               sliceStarts: Set(slices.map(\.start)),
                               tempos: tempos)
         }

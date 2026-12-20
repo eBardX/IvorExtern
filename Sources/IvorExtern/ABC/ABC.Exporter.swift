@@ -92,7 +92,7 @@ extension ABC.Exporter {
         let layout = voiceLayout(parts: parts, in: work)
         let voices = try writtenVoices(concertVoices,
                                        clefs: layout.clefs,
-                                       restGaps: layouts.flatMap(\.voices).map(\.restGaps),
+                                       hidesRests: layouts.flatMap(\.voices).map(\.hidesRests),
                                        in: work,
                                        concertKeyTable: keyTable)
         let header = _makeHeader(work: work,
@@ -493,7 +493,7 @@ extension ABC.Exporter {
             } else {
                 pending += _makeRestSymbols(writtenPiece,
                                             hasFermata: fermataMarks.atStart[start] != nil,
-                                            isHidden: voice.restGaps.hidesRest(at: start))
+                                            isHidden: voice.hidesRests)
             }
 
             if fermataMarks.beforeBar[slice.end] != nil {

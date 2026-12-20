@@ -18,7 +18,6 @@ extension ExportLayoutVoiceTests {
         let voice = ExportLayout.Voice(isFirstOfStrand: true,
                                        noteTable: quarterNotes([.c4, .d4]),
                                        number: 3,
-                                       restGaps: ExportRestGaps(),
                                        staff: 2,
                                        strandIndex: 1)
 

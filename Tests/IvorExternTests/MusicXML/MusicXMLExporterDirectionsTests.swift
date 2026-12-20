@@ -1,6 +1,7 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorMXL
 import IvorTiming
@@ -14,6 +15,42 @@ struct MusicXMLExporterDirectionsTests {
 // MARK: -
 
 extension MusicXMLExporterDirectionsTests {
+    @Test
+    func makeInnerDirectionItems_dynamicsInsideANote_keepTheirTimes() throws {
+        var dynamicMap = DynamicMap<BeatTime>()
+
+        for (time, level) in [(beat(0), 0.3), (beat(1, 4), 0.5), (beat(5, 8), 0.8)] {
+            try dynamicMap.insert(time: time, dynamic: #require(Dynamic(numberValue: Number(level))))
+        }
+
+        let work = try standardBeatWork(parts: [Part(name: "P", noteTable: exportVoiceNotes("C5 0 16, C5 16 16"), dynamicMap: dynamicMap)])
+        let score = try MusicXML.Exporter().convert(work)
+        let readPart = try #require(musicXMLImportedParts(writeMusicXML(work)).first)
+
+        #expect(mxlNoteValues(score.parts.flatMap(\.measures).flatMap(\.items)) == ["whole", "whole"])
+        #expect(readPart.dynamicMap.map(\.time) == [beat(0), beat(1, 4), beat(5, 8)])
+    }
+
+    // The pedal comes up one tick before the bar line, during the last note or rest.
+    @Test(arguments: [("C5 0 4, D5 4 12, C5 16 16", ["quarter", "half.", "whole"]),
+                      ("C5 0 12, C5 16 16", ["half.", "rest quarter", "whole"])])
+    func makeInnerDirectionItems_pedalUpBeforeTheBarLine_cutsNothing(notes: String,
+                                                                     expected: [String]) throws {
+        var table = PedalTable<BeatTime>()
+
+        table.insert(time: .zero, level: .down)
+        table.insert(time: beat(1_919, 1_920), level: .up)
+
+        let part = try Part(name: "P", noteTable: exportVoiceNotes(notes), pedals: [.sustain: table])
+        let work = standardBeatWork(parts: [part])
+        let score = try MusicXML.Exporter().convert(work)
+        let readPart = try #require(musicXMLImportedParts(writeMusicXML(work)).first)
+
+        #expect(mxlNoteValues(score.parts.flatMap(\.measures).flatMap(\.items)) == expected)
+        #expect(readPart.pedals[.sustain]?.map(\.time) == [.zero, beat(1_919, 1_920)])
+        expectNoteTablesMatch(readPart.mergedNoteTable, part.mergedNoteTable)
+    }
+
     @Test
     func makeSoundDirection_wrapsTheSoundBehindEmptyWords() {
         let sound = MXLSound(group: [MXLSound.Group(instrumentChange: MXLInstrumentChange(id: "P1-I2"))])

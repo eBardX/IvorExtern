@@ -89,6 +89,16 @@ extension ExportVoiceSplitterTests {
         #expect(text.contains("V:V2\nC2D2|]"))
     }
 
+    // Both voices rest in the second bar, and only the first voice shows it.
+    @Test
+    func write_barWhereEveryVoiceRests_showsOneRest() throws {
+        let noteTable = try exportVoiceNotes("C5 0 16, C4 4 12, C5 32 16, C4 36 12")
+        let work = standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])
+
+        #expect(try writeABC(work).contains("V:V1\nc4|z4|c4|]"))
+        #expect(try writeABC(work).contains("V:V2\nxC3|x4|xC3|]"))
+    }
+
     @Test
     func write_laterVoicesRests_areHidden() throws {
         let noteTable = try exportVoiceNotes("C5 0 4, D5 4 4, E5 8 8, C4 12 4, C5 16 16")
