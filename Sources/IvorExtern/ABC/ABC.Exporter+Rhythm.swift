@@ -14,6 +14,29 @@ extension ABC.Exporter {
 
     // MARK: Internal Type Methods
 
+    // The times of the pieces that need a space before them, since ABC joins short notes with
+    // nothing between them, even across a rest. A longer note ends a beam by itself, and so does
+    // a bar line, so neither needs one.
+    internal static func beamBreakTimes(_ pieces: [ExportPiece],
+                                        barTimes: Set<BeatTime>) -> Set<BeatTime> {
+        func endsBeams(_ piece: ExportPiece) -> Bool {
+            piece.isBarRest
+                || (!piece.slice.isTwoNoteTremolo && piece.noteValue.map { convertToFlagCount($0) == 0 } ?? false)
+        }
+
+        return Set(zip(pieces, pieces.dropFirst()).compactMap { previous, piece in
+            let isJoined = piece.beams.first == .continue || piece.beams.first == .end
+
+            guard !isJoined,
+                  !barTimes.contains(piece.slice.start),
+                  !endsBeams(previous),
+                  !endsBeams(piece)
+            else { return nil }
+
+            return piece.slice.start
+        })
+    }
+
     //
     // `pieces` with the length each is written at.
     //

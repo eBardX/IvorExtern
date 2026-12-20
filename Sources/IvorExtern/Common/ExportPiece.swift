@@ -21,6 +21,10 @@ internal struct ExportPiece {
     // Its place in a group of notes written as one tuplet, or `nil` if it's in
     // none. A note value can have a tuplet number with no group around it.
     internal let tuplet: Tuplet?
+
+    // What each of its beams does, the first (the eighths') first (see
+    // `ExportBeamer`); none if it isn't joined to another note.
+    internal var beams: [ExportBeam] = []
 }
 
 // MARK: - Sendable

@@ -108,6 +108,23 @@ extension ExportLayoutTests {
         #expect(layout.voices.map(\.staff) == [1, 2])
     }
 
+    // Two strands on one staff, their notes hinted as these voices (0 for no hint).
+    @Test(arguments: [([1, 2], [1, 1], [false, true]),
+                      ([2, 1], [1, 1], [false, false]),
+                      ([0, 0], [1, 1], [false, false]),
+                      ([1, 2], [1, 2], [false, false])])
+    func init_strandsSharingAStaff_hideALaterVoicesRests(voices: [Int],
+                                                         staves: [Int],
+                                                         expected: [Bool]) {
+        let strands = zip(voices, staves).map { voice, staff in
+            let extras = voice == 0 ? nil : Extras(elements: [Extra(name: Extra.exportVoice.name, values: [.int(voice)])])
+
+            return Strand(noteTable: quarterNotes([.c5], extras: extras), extras: staffExtras(staff))
+        }
+
+        #expect(ExportLayout(part: Part(name: "P", strands: strands), in: testWork()).voices.map(\.hidesRests) == expected)
+    }
+
     @Test
     func voiceParts_firstVoiceTakesThePartsNamePanAndPedals() {
         let part = Part(name: "Piano",

@@ -145,4 +145,24 @@ extension ABCExporterPedalsTests {
         #expect(decorations.map(\.0) == [.zero, beat(1, 4), beat(1, 4)])
         #expect(decorations.map(\.1.name.stringValue) == ["ped", "ped-up", "ped"])
     }
+
+    @Test
+    func pedalSymbols_writesThoseDueAndMovesPastThem() {
+        var sustain = PedalTable<BeatTime>()
+
+        sustain.insert(time: .zero, level: .down)
+        sustain.insert(time: beat(1, 4), level: .up)
+        sustain.insert(time: beat(1, 2), level: .down)
+
+        let decorations = ABC.Exporter.pedalDecorations(sustain)
+        var index = 0
+
+        #expect(ABC.Exporter.pedalSymbols(decorations, through: beat(1, 4), index: &index) == decorations.prefix(2).map { .decoration($0.1) })
+        #expect(index == 2)
+        #expect(ABC.Exporter.pedalSymbols(decorations, through: beat(3, 8), index: &index).isEmpty)
+        #expect(index == 2)
+        #expect(ABC.Exporter.pedalSymbols(decorations, through: beat(1), index: &index) == [.decoration(decorations[2].1)])
+        #expect(index == 3)
+        #expect(ABC.Exporter.pedalSymbols(decorations, through: beat(2), index: &index).isEmpty)
+    }
 }

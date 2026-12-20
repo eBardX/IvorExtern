@@ -374,7 +374,8 @@ extension ABC.Exporter {
     // its actual length, so a pickup or a short bar is written short. A bar whose meter is written (other than the
     // first, whose meter is the header's `M:`) starts with an inline `[M:…]`
     // field. See `writtenPieces(_:directiveTimes:report:)` for each
-    // piece's length and tuplet marker. Only the sustain pedal is
+    // piece's length and tuplet marker, and `beamBreakTimes(_:barTimes:)` for
+    // the spaces between beams. Only the sustain pedal is
     // written, as abcm2ps's `!ped!`/`!ped-up!` on the first note at or after
     // each change (see `pedalDecorations(_:)`). Harp pedals and muffles,
     // which ABC has no sign for, are written as text below the staff, one
@@ -418,6 +419,10 @@ extension ABC.Exporter {
         var pedalIndex = 0
 
         func flush() {
+            if pending.last == .beamBreak {
+                pending.removeLast()
+            }
+
             guard !pending.isEmpty
             else { return }
 
@@ -425,7 +430,9 @@ extension ABC.Exporter {
             pending = []
         }
 
-        let writtenPieces = writtenPieces(ExportSpeller.pieces(of: slices, in: bars),
+        let pieces = ExportSpeller.pieces(of: slices, in: bars)
+        let beamBreakTimes = beamBreakTimes(pieces, barTimes: barTimes)
+        let writtenPieces = writtenPieces(pieces,
                                           directiveTimes: directives.map(\.0),
                                           report: report)
 
@@ -433,6 +440,7 @@ extension ABC.Exporter {
             let slice = writtenPiece.slice
             let start = slice.start
 
+            pending += beamBreakTimes.contains(start) ? [.beamBreak] : []
             pending += meterChanges[start].map { [.inlineField(.meter($0))] } ?? []
 
             pending += accidentals.keyChangeSymbols(through: start)
@@ -444,13 +452,7 @@ extension ABC.Exporter {
                 directiveIndex += 1
             }
 
-            for name in annotations[start] ?? [] {
-                guard let decoration = ABCDecoration(name: name)
-                else { continue }
-
-                pending.append(.decoration(decoration))
-            }
-
+            pending += (annotations[start] ?? []).compactMap { ABCDecoration(name: $0).map { .decoration($0) } }
             pending += harpAnnotationSymbols(harpAnnotations, through: start, index: &harpIndex)
 
             if !slice.tones.isEmpty {
@@ -458,12 +460,7 @@ extension ABC.Exporter {
                 let releasedTones = slice.releasedTones
 
                 if !attackedTones.isEmpty {
-                    while pedalIndex < pedalDecorations.count,
-                          pedalDecorations[pedalIndex].0 <= start {
-                        pending.append(.decoration(pedalDecorations[pedalIndex].1))
-                        pedalIndex += 1
-                    }
-
+                    pending += pedalSymbols(pedalDecorations, through: start, index: &pedalIndex)
                     pending += try graceSymbols(attackedTones,
                                                 carried: carriedFigure,
                                                 accidentals: &accidentals,

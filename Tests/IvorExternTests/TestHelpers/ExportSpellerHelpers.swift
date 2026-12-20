@@ -28,6 +28,37 @@ internal func exportBarPieces(_ plainMeter: String,
     return ExportSpeller.pieces(of: slices, in: [bar])
 }
 
+// The beams of the same pieces: those of each note together, `b`egin,
+// `c`ontinue, `e`nd, or a hook `>` or `<`, and `-` for none.
+internal func exportBeams(_ plainMeter: String,
+                          _ lengths: String,
+                          isPickup: Bool = false,
+                          ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil) throws -> String {
+    try exportBarPieces(plainMeter, lengths, isPickup: isPickup, ornament: ornament).map { piece in
+        let beams = piece.beams.map { beam in
+            switch beam {
+            case .backwardHook:
+                "<"
+
+            case .begin:
+                "b"
+
+            case .continue:
+                "c"
+
+            case .end:
+                "e"
+
+            case .forwardHook:
+                ">"
+            }
+        }
+
+        return beams.isEmpty ? "-" : beams.joined()
+    }
+    .joined(separator: " ")
+}
+
 // The slices of these notes and rests, one after another from 0: each a length
 // in whole notes, such as `"1/4"`, after an `r` for a rest.
 internal func exportBarSlices(_ lengths: String,

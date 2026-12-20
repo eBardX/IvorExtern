@@ -27,6 +27,10 @@ private import IvorMIDI
 //   more than four voices, and a note without one in a strand whose other notes have one goes in
 //   the strand's first voice. An empty strand is one voice too, of rests, so that it keeps its
 //   staff.
+// - **Hidden rests:** those of a strand's later voices, and of a strand whose notes say they
+//   were a later voice than an earlier strand's on the same staff, as when a staff of two
+//   voices is imported as two strands. Other strands sharing a staff, such as two players,
+//   show their rests.
 //
 // Voices are numbered from 1 through the part, staff by staff, then strand by strand.
 //
@@ -45,9 +49,17 @@ internal struct ExportLayout {
             let strandIndices = part.strands.indices.filter { staffOfStrand[$0] == staff }
             let tables = Self._voiceTables(of: strandIndices.map { part.strands[$0].noteTable })
 
+            var firstNumber: Int?
+
             for (strandIndex, strandTables) in zip(strandIndices, tables) {
+                let number = strandTables.first.flatMap { $0.lazy.compactMap { intValue($0.extras, .exportVoice) }.min() }
+                let isLaterVoice = number.flatMap { number in firstNumber.map { $0 < number } } ?? false
+
+                firstNumber = [firstNumber, number].compactMap(\.self).min()
+
                 for (index, noteTable) in strandTables.enumerated() {
-                    voices.append(Voice(isFirstOfStrand: index == 0,
+                    voices.append(Voice(hidesRests: index > 0 || isLaterVoice,
+                                        isFirstOfStrand: index == 0,
                                         noteTable: noteTable,
                                         number: voices.count + 1,
                                         staff: staff,

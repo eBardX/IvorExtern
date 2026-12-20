@@ -427,7 +427,8 @@ extension MusicXML.Importer.Walker {
                                               activeDivisions: context.activeDivisions,
                                               context: "forward in measure \(measureNumber)")
 
-            _ = context.noteTable(forVoice: forward.voice?.voice)  // registers the voice
+            // Registers the voice. One that names none only moves the cursor.
+            _ = (forward.voice?.voice).map { context.noteTable(forVoice: $0) }
             context.advance(duration)
 
         case let .note(note):

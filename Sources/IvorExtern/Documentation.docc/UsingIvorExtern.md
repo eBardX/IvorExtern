@@ -104,7 +104,8 @@ keyboard or harp (by General MIDI program) gets a staff per strand under a
 brace, anything else one staff with a voice per strand, and each staff a
 treble or bass clef from its notes. Where independent lines overlap within a
 strand, each is written as a voice of its own, up to four on a staff, and the
-later voices’ rests are hidden in MusicXML and ABC. A passage stays in one voice,
+later voices’ rests are hidden in MusicXML and ABC. So are those of a strand
+imported from a staff’s later voice. A passage stays in one voice,
 as tied chords, if it needs more voices than that, or if a slur would cross from
 one voice to another.
 
@@ -230,6 +231,13 @@ meter has none. A simple syncopation (eighth, quarter, eighth) isn’t split.
 Notes that share a tuplet are found together and written as one: with a bracket
 in MusicXML, as `(3:2:3` in ABC, and as fractions in Guido. Nested tuplets aren’t
 recognized, and each of their notes keeps a ratio of its own.
+
+Notes shorter than a quarter are beamed by the meter’s beats in MusicXML and ABC.
+Plain eighths are joined across half a 4/4 bar, or all of a 2/4 or 3/4 one. 5/8 is
+beamed as 2+3 and 7/8 as 2+2+3; a meter written in groups, such as 3+2+2/8, keeps
+its own. In MusicXML, only the first beam of a run of 32nds crosses from one eighth
+to the next. A rest ends a beam, and free meter has none. Guido is written without
+beams, since its renderer adds them by the beat.
 
 A length that no note value fits, such as 1/17, is written in MusicXML with its
 `<duration>` but no `<type>`, in Guido as its fraction, and in ABC as the nearest

@@ -249,6 +249,25 @@ extension MusicXMLExporterOrnamentWriterTests {
         #expect(try firstPartOrnamentations(again) == [.init(fermata: Fermata(shape: .long)), nil])
     }
 
+    // Chords of these lengths, as 1/n of a whole note (0 for none, which a group writes as a
+    // sixteenth). Only a chord's first note has its beams.
+    @Test(arguments: [([0, 0], [[.begin, .begin], [.end, .end]]),
+                      ([8, 16], [[.begin], [.end, .backwardHook]]),
+                      ([16, 4], [[], []]),
+                      ([0], [[]])] as [([Int], [[MXLBeamValue]])])
+    func write_graceGroup_isBeamed(lengths: [Int],
+                                   expected: [[MXLBeamValue]]) throws {
+        let events = try lengths.map { length in
+            try #require(BeatNotes.GraceFigure.Event(pitches: [.c4, .e4],
+                                                     length: length == 0 ? nil : PositiveDuration(dur(1, length))))
+        }
+        let figure = try #require(BeatNotes.GraceFigure(events: events))
+        let score = try MusicXML.Exporter().convert(ornamentedNoteWork(.init(graceBefore: figure)))
+        let graceNotes = notes(in: score).filter { if case .graceNote = $0.content { true } else { false } }
+
+        #expect(graceNotes.map { $0.beam.map(\.value) } == expected.flatMap { [$0, []] })
+    }
+
     @Test
     func write_unmeasuredTwoNoteTremolo_hasThreeMarksAndAChord() throws {
         let tremolo = try #require(BeatNotes.Ornament(sign: .tremolo(.unmeasured), partner: .pitches([.e4, .g4])))

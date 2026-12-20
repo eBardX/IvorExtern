@@ -93,7 +93,7 @@ extension InstrumentCollectorTests {
                                                          expected: String) throws {
         let collector = InstrumentCollector()
         let instrumentID = try #require(collector.instrumentID(name: name,
-                                                               soundID: #require(Instrument.SoundID(stringValue: soundID))))
+                                                               soundID: Instrument.SoundID(stringValue: soundID)))
         let instrument = try #require(collector.instruments[instrumentID])
         let origin = try #require(instrument.origin)
 

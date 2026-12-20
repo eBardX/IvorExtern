@@ -59,4 +59,16 @@ extension ABC.Exporter {
 
         return decorations
     }
+
+    // The `decorations` from `index` on at or before `start`; `index` moves
+    // past them.
+    internal static func pedalSymbols(_ decorations: [(BeatTime, ABCDecoration)],
+                                      through start: BeatTime,
+                                      index: inout Int) -> [ABCSymbol] {
+        let symbols = decorations[index...].prefix { $0.0 <= start }.map { ABCSymbol.decoration($0.1) }
+
+        index += symbols.count
+
+        return symbols
+    }
 }

@@ -14,6 +14,18 @@ struct ABCExporterRhythmTests {
 // MARK: -
 
 extension ABCExporterRhythmTests {
+    // A rest and a two-note tremolo need a space on each side, as neither ends a beam in ABC.
+    @Test
+    func beamBreakTimes_areWhereShortPiecesAreNotJoined() throws {
+        let pieces = try exportBarPieces("4/4", "1/8 r1/8 1/8 1/8 1/2")
+        let tremolos = try exportBarPieces("2/4", "1/8 1/8 1/4", ornament: measuredTremolo("E4"))
+
+        #expect(ABC.Exporter.beamBreakTimes(pieces, barTimes: []) == [beat(1, 8), beat(1, 4)])
+        #expect(ABC.Exporter.beamBreakTimes(pieces, barTimes: [beat(1, 4)]) == [beat(1, 8)])
+        #expect(ABC.Exporter.beamBreakTimes(tremolos, barTimes: []) == [beat(1, 8), beat(1, 4)])
+        #expect(ABC.Exporter.beamBreakTimes([], barTimes: []).isEmpty)
+    }
+
     // A dynamic mark in the middle of a tied note leaves the tie and its slur alone.
     @Test
     func read_markInsideATiedNote_keepsItsSlurEnd() throws {
@@ -50,6 +62,20 @@ extension ABCExporterRhythmTests {
         #expect(attacks[0] == attacks[1])
     }
 
+    // The directive's line break ends the beam, so no space is left at the end of the line.
+    @Test
+    func write_instrumentChangeBetweenBeams_leavesNoTrailingSpace() throws {
+        var instrumentTable = InstrumentTable<BeatTime>()
+
+        instrumentTable.insert(time: .zero, instrumentID: instrumentID("Flute"))
+        instrumentTable.insert(time: beat(1, 2), instrumentID: instrumentID("Violin"))
+
+        let noteTable = try exportVoiceNotes("C5 0 2, C5 2 2, C5 4 2, C5 6 2, C5 8 2, C5 10 2, C5 12 2, C5 14 2")
+        let text = try writeABC(standardBeatWork(parts: [Part(name: "P", noteTable: noteTable, instrumentTable: instrumentTable)]))
+
+        #expect(text.contains(/\nc\/c\/c\/c\/\n%%MIDI program \d+\nc\/c\/c\/c\/\|\]/))
+    }
+
     @Test
     func write_roundedLength_isReported() throws {
         var part = Part<BeatTime, Pitch>(name: "P")
@@ -63,6 +89,17 @@ extension ABCExporterRhythmTests {
         #expect(again.mergedNoteTable.map(\.attack) == [.zero, beatTime(frac(1, 4))])
         #expect(again.mergedNoteTable.first?.duration == beats(frac(1, 16)))
         #expect(try abcExportWarnings(work) == [ExternWarning(kind: .roundedNoteLength, count: 1, workIndex: 0)])
+    }
+
+    // A space ends a beam, but there's none beside a longer note or a bar line.
+    @Test(arguments: [("C5 0 2, C5 2 2, C5 4 2, C5 6 2, C5 8 2, C5 10 2, C5 12 4", "c/c/c/c/ c/c/c|]"),
+                      ("C5 0 1, C5 1 1, C5 2 2, C5 4 2, C5 6 2, C5 8 8", "c//c//c/ c/c/c2|]"),
+                      ("C5 0 2, C5 4 2, C5 6 2, C5 8 8", "c/ z/ c/c/c2|]")])
+    func write_shortNotes_haveSpacesBetweenBeams(notes: String,
+                                                 expected: String) throws {
+        let work = try standardBeatWork(parts: [Part(name: "P", noteTable: exportVoiceNotes(notes))])
+
+        #expect(try writeABC(work).contains("\n" + expected))
     }
 
     @Test

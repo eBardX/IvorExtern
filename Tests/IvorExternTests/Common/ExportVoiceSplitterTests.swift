@@ -30,6 +30,17 @@ extension ExportVoiceSplitterTests {
         #expect(standardBeatParts(of: work)?.flatMap(\.markTable).map(\.time) == [beat(3, 2)])
     }
 
+    @Test
+    func roundTrip_laterVoicesRests_stayHidden() throws {
+        let noteTable = try exportVoiceNotes("C5 0 4, D5 4 4, E5 8 8, C4 12 4, C5 16 16")
+        let work = standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])
+        let parts = try musicXMLImportedParts(writeMusicXML(work))
+
+        #expect(parts.map(\.strands.count) == [2])
+        #expect(try writeMusicXML(standardBeatWork(parts: parts)).components(separatedBy: "print-object=\"no\"").count == 3)
+        #expect(try writeABC(standardBeatWork(parts: parts)).contains("V:V2\nx3C|x4|]"))
+    }
+
     @Test(arguments: ["abc", "gmn", "musicxml"])
     func roundTrip_overlappingLines_keepTheirNotes(tag: String) throws {
         let noteTable = try exportVoiceNotes("C5 0 4, D5 4 4, E5 8 8, C4 0 16, C5 16 16, G4 20 4")
@@ -74,6 +85,16 @@ extension ExportVoiceSplitterTests {
         #expect(try exportVoices("C3 0 16, C5 0 4", limit: 1) == "C3 C5")
     }
 
+    // Both voices rest in the second bar, and only the first voice shows it.
+    @Test
+    func write_barWhereEveryVoiceRests_showsOneRest() throws {
+        let noteTable = try exportVoiceNotes("C5 0 16, C4 4 12, C5 32 16, C4 36 12")
+        let work = standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])
+
+        #expect(try writeABC(work).contains("V:V1\nc4|z4|c4|]"))
+        #expect(try writeABC(work).contains("V:V2\nxC3|x4|xC3|]"))
+    }
+
     @Test
     func write_dynamicWithinAHeldNote_splitsIt() throws {
         var dynamicMap = DynamicMap<BeatTime>()
@@ -87,16 +108,6 @@ extension ExportVoiceSplitterTests {
 
         #expect(text.contains(/V:V1\nc2-!\w+!c2\|\]/))
         #expect(text.contains("V:V2\nC2D2|]"))
-    }
-
-    // Both voices rest in the second bar, and only the first voice shows it.
-    @Test
-    func write_barWhereEveryVoiceRests_showsOneRest() throws {
-        let noteTable = try exportVoiceNotes("C5 0 16, C4 4 12, C5 32 16, C4 36 12")
-        let work = standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])
-
-        #expect(try writeABC(work).contains("V:V1\nc4|z4|c4|]"))
-        #expect(try writeABC(work).contains("V:V2\nxC3|x4|xC3|]"))
     }
 
     @Test

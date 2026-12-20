@@ -15,12 +15,14 @@ struct ExportLayoutVoiceTests {
 extension ExportLayoutVoiceTests {
     @Test
     func init_storesValues() {
-        let voice = ExportLayout.Voice(isFirstOfStrand: true,
+        let voice = ExportLayout.Voice(hidesRests: false,
+                                       isFirstOfStrand: true,
                                        noteTable: quarterNotes([.c4, .d4]),
                                        number: 3,
                                        staff: 2,
                                        strandIndex: 1)
 
+        #expect(!voice.hidesRests)
         #expect(voice.isFirstOfStrand)
         #expect(voice.noteTable.map(\.startPitch) == [.c4, .d4])
         #expect(voice.number == 3)

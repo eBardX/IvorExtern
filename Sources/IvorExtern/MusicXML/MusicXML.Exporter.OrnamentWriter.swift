@@ -335,12 +335,16 @@ extension MusicXML.Exporter.OrnamentWriter {
     // and `steal-time-previous` after it, and time from the other neighbor
     // the other way round. Lengths are written as note types, an event
     // with none (or one no type writes) as an eighth alone, a sixteenth in a
-    // group.
+    // group. A group is beamed if all its notes are shorter than a quarter.
     private func _graceItems(_ figure: NoteTable<BeatTime, Pitch>.GraceFigure,
                              isAfter: Bool,
                              mainDuration: BeatDuration,
                              tiedPitches: Set<Pitch>) throws(MusicXML.Error) -> [MXLMusicItem] {
         let defaultKind: MXLNoteKindValue = figure.events.count == 1 ? .eighth : .n16th
+        let writtenKinds = figure.events.map { event in
+            event.length.flatMap { convertToMusicXMLNoteKind($0.duration) } ?? (defaultKind, 0)
+        }
+        let beams = ExportBeamer.beams(joining: writtenKinds.map { .init(flagCount: Int(convertToFlagCount(kind: $0.kind))) })
         var items: [MXLMusicItem] = []
 
         for (eventIndex, event) in figure.events.enumerated() {
@@ -356,7 +360,7 @@ extension MusicXML.Exporter.OrnamentWriter {
             let grace = MXLGrace(stealTimePrevious: Self._percent(isAfter ? fromMain : fromNeighbor),
                                  stealTimeFollowing: Self._percent(isAfter ? fromNeighbor : fromMain),
                                  isSlashed: figure.isSlashed ? true : nil)
-            let written = event.length.flatMap { convertToMusicXMLNoteKind($0.duration) } ?? (defaultKind, 0)
+            let written = writtenKinds[eventIndex]
 
             for (pitchIndex, pitch) in event.pitches.enumerated() {
                 let isTied = isLast && tiedPitches.contains(pitch)
@@ -372,6 +376,7 @@ extension MusicXML.Exporter.OrnamentWriter {
                                                                    tie: isTied ? [MXLTie(kind: .start)] : []),
                                                kind: MXLNote.Kind(value: written.kind),
                                                dot: Array(repeating: MXLEmptyPlacement(printStyle: MXLPrintStyle()), count: written.dots),
+                                               beam: pitchIndex == 0 ? convertToMusicXMLBeams(beams[eventIndex]) : [],
                                                notations: notationItems.isEmpty ? [] : [MXLNotations(items: notationItems)])))
             }
         }

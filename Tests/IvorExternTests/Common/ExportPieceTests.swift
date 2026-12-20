@@ -12,6 +12,14 @@ struct ExportPieceTests {
 
 extension ExportPieceTests {
     @Test
+    func beams_areEmptyUnlessItIsJoined() throws {
+        let pieces = try exportBarPieces("2/4", "1/8 1/8 1/4")
+
+        #expect(pieces.map(\.beams) == [[.begin], [.end], []])
+        #expect(exportPiece(pieces[0].slice).beams.isEmpty)
+    }
+
+    @Test
     func isBarRest_hasNoNoteValue() throws {
         let pieces = try exportBarPieces("4/4", "r1")
 

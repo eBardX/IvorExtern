@@ -14,6 +14,10 @@ extension ExportLayout {
 
         // MARK: Internal Instance Properties
 
+        // Whether its rests are hidden. A staff's first voice shows where the staff rests; a later
+        // one only comes in where lines overlap, so its rests say nothing.
+        internal let hidesRests: Bool
+
         // Whether this is its strand's first voice, which writes the strand's own dynamics.
         internal let isFirstOfStrand: Bool
         internal let noteTable: NoteTable<BeatTime, Pitch>
@@ -26,14 +30,6 @@ extension ExportLayout {
 // MARK: -
 
 extension ExportLayout.Voice {
-
-    // MARK: Internal Instance Properties
-
-    // Whether its rests are hidden. A strand's first voice shows where the strand rests; its later
-    // voices only come in where its lines overlap, so their rests say nothing.
-    internal var hidesRests: Bool {
-        !isFirstOfStrand
-    }
 
     // MARK: Internal Instance Methods
 

@@ -31,6 +31,25 @@ extension MusicXMLExporterDirectionsTests {
         #expect(readPart.dynamicMap.map(\.time) == [beat(0), beat(1, 4), beat(5, 8)])
     }
 
+    // The `<forward>` to the pedal's time adds no voice, whether or not it names its own.
+    @Test(arguments: [true, false])
+    func makeInnerDirectionItems_inAPartOfTwoVoices_addsNoVoice(namesVoice: Bool) throws {
+        var table = PedalTable<BeatTime>()
+
+        table.insert(time: beat(1, 2), level: .down)
+
+        let part = try Part(name: "P", noteTable: exportVoiceNotes("C5 0 16, C4 4 12"), pedals: [.sustain: table])
+        let text = try writeMusicXML(standardBeatWork(parts: [part]))
+        let forward = /(<forward>\s*<duration>\d+<\/duration>)\s*<voice>1<\/voice>/
+
+        #expect(text.contains(forward))
+
+        let readPart = try #require(musicXMLImportedParts(namesVoice ? text : text.replacing(forward) { $0.output.1 }).first)
+
+        #expect(readPart.strands.count == 2)
+        #expect(readPart.pedals[.sustain]?.map(\.time) == [beat(1, 2)])
+    }
+
     // The pedal comes up one tick before the bar line, during the last note or rest.
     @Test(arguments: [("C5 0 4, D5 4 12, C5 16 16", ["quarter", "half.", "whole"]),
                       ("C5 0 12, C5 16 16", ["half.", "rest quarter", "whole"])])

@@ -47,7 +47,7 @@ extension ExportSpeller {
         return part
     }
 
-    // The pieces of `slices`, in order. The slices' boundaries must include every bar line of
+    // The pieces of `slices`, in order, with their beams. The slices' boundaries must include every bar line of
     // `bars`.
     internal static func pieces(of slices: [ExportSlice],
                                 in bars: [ExportBar]) -> [ExportPiece] {
@@ -63,7 +63,7 @@ extension ExportSpeller {
                 index += 1
             }
 
-            pieces += _pieces(of: slices[first..<index], in: bar)
+            pieces += ExportBeamer.beamed(_pieces(of: slices[first..<index], in: bar), in: bar)
         }
 
         return pieces

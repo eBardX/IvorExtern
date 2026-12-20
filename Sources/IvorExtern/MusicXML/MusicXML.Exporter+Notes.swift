@@ -81,7 +81,7 @@ extension MusicXML.Exporter {
     // per-tone split, is this vocabulary's accepted chord simplification.
     // A tone's own `releaseVelocity` is the exception: it's per-note data,
     // not a marker, so it's written as that tone's `end-dynamics`, where it
-    // is released.
+    // is released. A chord's beams go on its first note only.
     private static func _makeNoteItems(piece: ExportPiece,
                                        duration: MXLPositiveDivisions,
                                        segmentDuration: BeatDuration,
@@ -127,6 +127,7 @@ extension MusicXML.Exporter {
                                kind: piece.noteValue.map(convertToMusicXMLKind),
                                dot: convertToMusicXMLDots(piece.noteValue),
                                timeModification: convertToMusicXMLTimeModification(piece.noteValue),
+                               beam: index == 0 ? convertToMusicXMLBeams(piece.beams) : [],
                                notations: notationItems.isEmpty ? [] : [MXLNotations(items: notationItems)],
                                endDynamics: isReleased ? convertToMusicXMLEndDynamics(tone.extras) : nil)
 
