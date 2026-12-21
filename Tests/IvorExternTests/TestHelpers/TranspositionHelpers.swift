@@ -181,3 +181,14 @@ internal func mxlTranspose(chromatic: Double,
                                 double: double),
                  number: staff.flatMap { MXLStaffNumber(uintValue: $0) })
 }
+
+//
+// The clef each strand is given when a part that plays `pitches` on `entry` has none hinted.
+//
+internal func statedClefs(_ entry: InstrumentCatalog.Entry,
+                          _ pitches: [Pitch]) throws -> [String?] {
+    let work = try transposingWork([(0, entry)], keys: [(0, 0)], pitches: pitches)
+    let part = try #require(standardBeatParts(of: work)?.first)
+
+    return ExportLayout.statingClefs(of: part, in: work).strands.map { stringValue($0.extras, .exportClef) }
+}

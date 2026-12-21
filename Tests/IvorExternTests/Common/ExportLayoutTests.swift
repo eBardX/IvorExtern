@@ -126,6 +126,122 @@ extension ExportLayoutTests {
     }
 
     @Test
+    func statingClefs_celloHighPassage_takesTheTenorClef() throws {
+        #expect(try statedClefs(.cello, [.c5, .d5, .e5]) == ["tenor"])
+        #expect(try statedClefs(.cello, [.c3, .d3, .e3]) == ["bass"])
+        #expect(try statedClefs(.cello, [.c6, .d6, .e6]) == ["treble"])
+    }
+
+    @Test
+    func statingClefs_clefHint_wins() throws {
+        let work = try transposingWork([(0, .viola)], keys: [(0, 0)], pitches: [.c4])
+        var part = try #require(standardBeatParts(of: work)?.first)
+
+        part.modifyStrand(part.strandIDs[0]) { $0.extras = staffExtras(1, clef: "bass") }
+
+        let stated = ExportLayout.statingClefs(of: part, in: work)
+
+        #expect(stated.strands.map { stringValue($0.extras, .exportClef) } == ["bass"])
+    }
+
+    @Test
+    func statingClefs_emptyStaff_takesTheFirstClef() throws {
+        #expect(try statedClefs(.viola, []) == ["alto"])
+    }
+
+    @Test
+    func statingClefs_instrumentWithoutClefs_isLeftAlone() {
+        let part = Part(name: "Vanilla", noteTable: quarterNotes([.c3]))
+
+        let stated = ExportLayout.statingClefs(of: part, in: testWork())
+
+        #expect(stated.strands.map { stringValue($0.extras, .exportClef) } == [nil])
+    }
+
+    @Test
+    func statingClefs_moreStavesThanClefs_repeatsTheLastClef() throws {
+        let work = try transposingWork([(0, .piano)], keys: [(0, 0)], pitches: [.c5])
+        let instrumentTable = try #require(standardBeatParts(of: work)?.first).instrumentTable
+        let part = Part(name: "Piano",
+                        strands: [Strand(noteTable: quarterNotes([.c5])),
+                                  Strand(noteTable: quarterNotes([.c3])),
+                                  Strand()],
+                        instrumentTable: instrumentTable)
+        let stated = ExportLayout.statingClefs(of: part, in: work)
+
+        #expect(stated.strands.map { stringValue($0.extras, .exportClef) } == ["treble", "bass", "bass"])
+    }
+
+    @Test
+    func statingClefs_noClefSuitsMost_takesTheOneThatSuitsTheMost() throws {
+        // Treble suits the two highest; alto none.
+        #expect(try statedClefs(.viola, [.c8, .d8, .e8, .a5, .b5]) == ["treble"])
+    }
+
+    @Test
+    func statingClefs_oneStaffHinted_statesOnlyTheOther() throws {
+        let work = try transposingWork([(0, .piano)], keys: [(0, 0)], pitches: [.c5])
+        let instrumentTable = try #require(standardBeatParts(of: work)?.first).instrumentTable
+        let part = Part(name: "Piano",
+                        strands: [Strand(noteTable: quarterNotes([.c5]), extras: staffExtras(1, clef: "alto")),
+                                  Strand(noteTable: quarterNotes([.c3]), extras: staffExtras(2))],
+                        instrumentTable: instrumentTable)
+        let stated = ExportLayout.statingClefs(of: part, in: work)
+
+        #expect(stated.strands.map { stringValue($0.extras, .exportClef) } == ["alto", "bass"])
+    }
+
+    @Test
+    func statingClefs_piano_landsOnTrebleAndBass() throws {
+        let work = try transposingWork([(0, .piano)], keys: [(0, 0)], pitches: [.c5])
+        let instrumentTable = try #require(standardBeatParts(of: work)?.first).instrumentTable
+        let part = Part(name: "Piano",
+                        strands: [Strand(noteTable: quarterNotes([.c5, .e5])),
+                                  Strand(noteTable: quarterNotes([.c4, .d4, .e4]))],
+                        instrumentTable: instrumentTable)
+        let stated = ExportLayout.statingClefs(of: part, in: work)
+
+        #expect(stated.strands.map { stringValue($0.extras, .exportClef) } == ["treble", "bass"])
+    }
+
+    @Test
+    func statingClefs_sharedStaff_hintsEveryStrandAndKeepsItsExtras() throws {
+        let work = try transposingWork([(0, .viola)], keys: [(0, 0)], pitches: [.c4])
+        let instrumentTable = try #require(standardBeatParts(of: work)?.first).instrumentTable
+        let part = Part(name: "Violas",
+                        strands: [Strand(noteTable: quarterNotes([.e4]), extras: staffExtras(1)),
+                                  Strand(noteTable: quarterNotes([.c4]), extras: staffExtras(1))],
+                        instrumentTable: instrumentTable)
+        let stated = ExportLayout.statingClefs(of: part, in: work)
+
+        #expect(stated.strands.map { stringValue($0.extras, .exportClef) } == ["alto", "alto"])
+        #expect(stated.strands.map { intValue($0.extras, .exportStaff) } == [1, 1])
+    }
+
+    @Test
+    func statingClefs_tenorVoice_readsAtSoundingPitch() throws {
+        let work = try transposingWork([(0, .tenor)], keys: [(0, 0)], pitches: [.c4, .g4])
+        let part = try #require(standardBeatParts(of: work)?.first)
+        let stated = ExportLayout.statingClefs(of: part, in: work)
+
+        #expect(stated.strands.map { stringValue($0.extras, .exportClef) } == ["treble8vb"])
+        #expect(try WrittenPart(stated, in: work).part.mergedNoteTable.map(\.startPitch) == [.c4, .g4])
+    }
+
+    @Test
+    func statingClefs_viola_judgesEachClef() throws {
+        #expect(try statedClefs(.viola, [.c4, .d4, .e4]) == ["alto"])
+        #expect(try statedClefs(.viola, [.a5, .c6, .e6]) == ["treble"])
+    }
+
+    @Test
+    func statingClefs_writtenPitch_decides() throws {
+        // A horn's concert F3–A3 is written C4–E4, which suits the treble clef.
+        #expect(try statedClefs(.hornInF, [.f3, .g3, .a3]) == ["treble"])
+        #expect(try statedClefs(.hornInF, [.c2, .d2, .e2]) == ["bass"])
+    }
+
+    @Test
     func voiceParts_firstVoiceTakesThePartsNamePanAndPedals() {
         let part = Part(name: "Piano",
                         strands: [Strand(name: "RH", noteTable: quarterNotes([.c5]), extras: staffExtras(1)),

@@ -101,8 +101,11 @@ Importers keep the layout as strand and note extras (`exportStaff`,
 `exportClef`, `exportVoice`), so writing the part back gives the same staves,
 clefs and voices. A part without them is laid out from its instrument: a
 keyboard or harp (by General MIDI program) gets a staff per strand under a
-brace, anything else one staff with a voice per strand, and each staff a
-treble or bass clef from its notes. Where independent lines overlap within a
+brace, anything else one staff with a voice per strand. Each staff takes the
+first of its instrument’s clefs that keeps most of its notes within three ledger
+lines (a piano’s second staff tries the second clef first), as the clef would
+show them, or failing that the one that keeps the most; an instrument with no
+clefs gets a treble or bass clef from the notes. Where independent lines overlap within a
 strand, each is written as a voice of its own, up to four on a staff, and the
 later voices’ rests are hidden in MusicXML and ABC. So are those of a strand
 imported from a staff’s later voice. A passage stays in one voice,
@@ -300,8 +303,8 @@ from its part’s, so that its transposition does too, is written in its part’
 with ``ExternWarning/Kind/mismatchedStrandTransposition``, in MusicXML; ABC
 writes each strand as a voice of its own, in its own. An instrument that only
 sounds an octave lower than written, such as a tenor or guitar, is written at
-sounding pitch where the part’s clef already says so: a treble clef with an 8
-below it, or for a voice any clef but treble.
+sounding pitch where the part’s clef, hinted or the instrument’s, already says
+so: a treble clef with an 8 below it, or for a voice any clef but treble.
 
  Format      | Reads                                       | Writes                                      | Loses
 :------      |:-----                                       |:------                                      |:-----

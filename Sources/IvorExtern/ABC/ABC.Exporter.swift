@@ -78,13 +78,15 @@ extension ABC.Exporter {
     private static func _convert(work: Work,
                                  options: ExportOptions,
                                  report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> ABCTune {
-        guard case let .standardBeat(parts, tempoMap, meterTable, keyTable) = work.content.cases
+        guard case let .standardBeat(unstatedParts, tempoMap, meterTable, keyTable) = work.content.cases
         else {
             guard work.pitchNotation == .standard
             else { throw ABC.Error.unsupportedPitchNotation(work.pitchNotation) }
 
             throw ABC.Error.unsupportedTimeBasis(work.timeBasis)
         }
+
+        let parts = unstatedParts.map { ExportLayout.statingClefs(of: $0, in: work) }
 
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)

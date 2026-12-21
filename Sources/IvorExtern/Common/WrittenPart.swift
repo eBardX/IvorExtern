@@ -1,10 +1,9 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
+internal import IvorInstrument
 internal import IvorModel
 internal import IvorTiming
 internal import IvorTuning
-
-private import IvorInstrument
 
 //
 // A part as a score writes it, for the formats that write one transposition per part (MusicXML)
@@ -74,13 +73,29 @@ internal struct WrittenPart {
 
 extension WrittenPart {
 
+    // MARK: Internal Type Methods
+
+    //
+    // Whether a staff with the clef named `clef` (an `exportClef` name) reads at sounding pitch
+    // for an instrument with `profile`, so that its part isn't written an octave up: for an
+    // instrument that only sounds an octave lower than written, that's a treble clef with an 8
+    // below it, and for a voice any clef but the treble. (A double bass's bass clef is the
+    // ordinary one, read an octave up.)
+    //
+    internal static func readsAtPitch(_ clef: String,
+                                      profile: Instrument.Profile) -> Bool {
+        guard let transposition = profile.transposition,
+              transpositionComponents(transposition) == (0, 0, -1)
+        else { return false }
+
+        return clef == "treble8vb" || (profile.family == .voice && clef != "treble")
+    }
+
     // MARK: Private Type Methods
 
     //
-    // `work` as `part` is written in it: an instrument that only sounds an octave lower than
-    // written doesn't transpose if the part's clef hints all read at sounding pitch for it.
-    // That's a treble clef with an 8 below it for any instrument, and for a voice any clef but
-    // the treble. (A double bass's bass clef is the ordinary one, read an octave up.)
+    // `work` as `part` is written in it: an instrument doesn't transpose if the part's clef
+    // hints all read at sounding pitch for it (see `readsAtPitch(_:profile:)`).
     //
     private static func _readingAtPitch(_ part: Part<BeatTime, Pitch>,
                                         in work: Work) -> Work {
@@ -98,9 +113,7 @@ extension WrittenPart {
 
         for instrumentID in instrumentIDs {
             guard let profile = work.instrument(instrumentID)?.profile,
-                  let transposition = profile.transposition,
-                  transpositionComponents(transposition) == (0, 0, -1),
-                  clefs.allSatisfy({ $0 == "treble8vb" || (profile.family == .voice && $0 != "treble") })
+                  clefs.allSatisfy({ readsAtPitch($0, profile: profile) })
             else { continue }
 
             _ = try? result.modifyInstrument(instrumentID) { $0.profile.transposition = nil }

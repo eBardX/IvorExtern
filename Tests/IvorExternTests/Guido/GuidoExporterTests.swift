@@ -446,6 +446,15 @@ extension GuidoExporterTests {
         #expect(text.contains("\\instrument<\"\(entry.name)\",MIDI="))
     }
 
+    @Test(arguments: [(InstrumentCatalog.Entry.tenor, "g2-8"),
+                      (InstrumentCatalog.Entry.viola, "c3")])
+    func export_withoutHints_writesTheInstrumentsClef(entry: InstrumentCatalog.Entry,
+                                                      clef: String) throws {
+        let text = try writeGuido(transposingWork([(0, entry)], keys: [], pitches: [.c4]))
+
+        #expect(text.contains("\\clef<\"\(clef)\">"))
+    }
+
     @Test
     func roundTrip_articulationAndSlur_preservesFlags() throws {
         var table = NoteTable<BeatTime, Pitch>()

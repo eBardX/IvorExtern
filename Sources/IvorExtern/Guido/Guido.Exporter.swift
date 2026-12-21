@@ -116,13 +116,15 @@ extension Guido.Exporter {
     private static func _convert(work: Work,
                                  workIndex: Int?,
                                  warnings: WarningCollector) throws(Guido.Error) -> Guido.Score {
-        guard case let .standardBeat(parts, tempoMap, meterTable, keyTable) = work.content.cases
+        guard case let .standardBeat(unstatedParts, tempoMap, meterTable, keyTable) = work.content.cases
         else {
             guard work.pitchNotation == .standard
             else { throw Guido.Error.unsupportedPitchNotation(work.pitchNotation) }
 
             throw Guido.Error.unsupportedTimeBasis(work.timeBasis)
         }
+
+        let parts = unstatedParts.map { ExportLayout.statingClefs(of: $0, in: work) }
 
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)

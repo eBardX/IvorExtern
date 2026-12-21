@@ -138,13 +138,15 @@ extension MusicXML.Exporter {
                                  workIndex: Int?,
                                  options: ExportOptions,
                                  warnings: WarningCollector) throws(MusicXML.Error) -> MusicXML.Score {
-        guard case let .standardBeat(parts, tempoMap, meterTable, keyTable) = work.content.cases
+        guard case let .standardBeat(unstatedParts, tempoMap, meterTable, keyTable) = work.content.cases
         else {
             guard work.pitchNotation == .standard
             else { throw MusicXML.Error.unsupportedPitchNotation(work.pitchNotation) }
 
             throw MusicXML.Error.unsupportedTimeBasis(work.timeBasis)
         }
+
+        let parts = unstatedParts.map { ExportLayout.statingClefs(of: $0, in: work) }
 
         let bars = exportBars(meterTable,
                               through: _exportEnd(parts: parts,

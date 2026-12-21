@@ -958,6 +958,17 @@ extension MusicXMLExporterTests {
     }
 
     @Test
+    func export_tenorWithoutHints_writesItsClefAtSoundingPitch() throws {
+        let work = try transposingWork([(0, .tenor)], keys: [(0, 0)], pitches: [.c4])
+        let score = try MusicXML.Exporter().convert(work)
+        let attributes = try #require(musicXMLFirstAttributes(score))
+
+        #expect(attributes.clef.map(\.content) == [convertToMusicXMLClef("treble8vb")])
+        #expect(musicXMLTransposes(in: score).isEmpty)
+        #expect(musicXMLWrittenPitches(in: score) == ["C4"])
+    }
+
+    @Test
     func export_unwritablePitch_throws() throws {
         let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, "B9"])
 
@@ -970,6 +981,14 @@ extension MusicXMLExporterTests {
 
             return true
         }
+    }
+
+    @Test
+    func export_violaWithoutHints_writesTheAltoClef() throws {
+        let work = try transposingWork([(0, .viola)], keys: [(0, 0)], pitches: [.c4])
+        let attributes = try #require(musicXMLFirstAttributes(MusicXML.Exporter().convert(work)))
+
+        #expect(attributes.clef.map(\.content) == [convertToMusicXMLClef("alto")])
     }
 
     @Test

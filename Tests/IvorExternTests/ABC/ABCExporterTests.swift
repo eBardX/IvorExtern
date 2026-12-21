@@ -586,7 +586,7 @@ extension ABCExporterTests {
     func export_bFlatClarinet_writesTransposeWrittenKeyAndPitch() throws {
         let text = try writeABC(transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, .g4]))
 
-        #expect(text.contains("V:V1 transpose=-2 name=Winds"))
+        #expect(text.contains("V:V1 clef=treble transpose=-2 name=Winds"))
         #expect(text.contains("K:C major\nV:V1\n[K:D major]"))
         #expect(text.contains("DA"))
     }
@@ -610,7 +610,7 @@ extension ABCExporterTests {
     func export_midVoiceChange_writesInlineTranspose() throws {
         let text = try writeABC(transposingWork([(0, .violin), (1, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, .c4, .c4, .c4, .c4]))
 
-        #expect(text.contains("V:V1 name=Winds\n"))
+        #expect(text.contains("V:V1 clef=treble name=Winds\n"))
         #expect(text.contains("|[K:D major transpose=-2]"))
     }
 
