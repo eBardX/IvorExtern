@@ -447,7 +447,10 @@ extension ABC.Importer.Walker {
     // be sitting in `pendingEvent`, undecided until the walk sees whether the
     // next item ties onto them, unless this flushes them itself. abcm2ps's
     // `!ped!` and `!ped-up!` become sustain-pedal entries rather than
-    // articulations.
+    // articulations. Octave marks (abcm2ps's `!8va(!` and `!8vb(!`, abc2svg's
+    // `!15ma(!` and `!15mb(!`, and their closing `)` forms) are dropped: they
+    // only move where notes are drawn, and ABC writes the notes they cover at
+    // their sounding pitch.
     private func _handleDecoration(_ decoration: ABCDecoration,
                                    _ context: inout ABC.Importer.Context) throws(ABC.Error) {
         //
@@ -480,6 +483,16 @@ extension ABC.Importer.Walker {
         }
 
         switch decoration.name.stringValue.lowercased() {
+        case "8va(",
+             "8va)",
+             "8vb(",
+             "8vb)",
+             "15ma(",
+             "15ma)",
+             "15mb(",
+             "15mb)":
+            break
+
         case "<(",
              "crescendo(":
             context.pendingCrescendo = context.currentBeatTime

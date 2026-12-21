@@ -10,8 +10,8 @@ extension ExportVoiceSplitter {
 
     // MARK: Internal Nested Types
 
-    // Notes that are always written in one voice: one note, a chord, or a rolled chord, whose
-    // notes can end at different times.
+    // Notes that are always written in one voice: one note, a chord, or a rolled chord. The notes
+    // of a chord can end at slightly different times, and a rolled chord's at any.
     internal struct Unit {
 
         // MARK: Internal Instance Properties
@@ -26,6 +26,20 @@ extension ExportVoiceSplitter {
         internal let height: Double
         internal let noteIDs: [NoteID]
         internal let startingSlurs: Set<String>
+
+        // MARK: Private Type Aliases
+
+        private typealias Note = NoteTable<BeatTime, Pitch>.Note
+
+        // MARK: Private Nested Types
+
+        private struct RollKey: Hashable {
+
+            // MARK: Fileprivate Instance Properties
+
+            fileprivate let attack: BeatTime
+            fileprivate let roll: ArpeggioGroup
+        }
     }
 }
 
@@ -37,15 +51,20 @@ extension ExportVoiceSplitter.Unit {
 
     // The units of `noteTable`, in order of attack, then highest first.
     internal static func units(of noteTable: NoteTable<BeatTime, Pitch>) -> [Self] {
-        var groups: [Key: [NoteTable<BeatTime, Pitch>.Note]] = [:]
+        var rolls: [RollKey: [Note]] = [:]
+        var struck: [BeatTime: [Note]] = [:]
 
         for note in noteTable {
-            let roll = note.ornamentation?.arpeggio?.group
-
-            groups[Key(attack: note.attack, duration: roll == nil ? note.duration : nil, roll: roll), default: []].append(note)
+            if let roll = note.ornamentation?.arpeggio?.group {
+                rolls[RollKey(attack: note.attack, roll: roll), default: []].append(note)
+            } else {
+                struck[note.attack, default: []].append(note)
+            }
         }
 
-        return groups.values.map(Self.init).sorted {
+        let groups = Array(rolls.values) + struck.values.flatMap(_chords)
+
+        return groups.map(Self.init).sorted {
             ($0.attack, -$0.height, $0.end) < ($1.attack, -$1.height, $1.end)
         }
     }
@@ -56,18 +75,31 @@ extension ExportVoiceSplitter.Unit {
         end.numberValue - attack.numberValue
     }
 
-    // MARK: Private Nested Types
-
-    private struct Key: Hashable {
-
-        // MARK: Fileprivate Instance Properties
-
-        fileprivate let attack: BeatTime
-        fileprivate let duration: BeatDuration?
-        fileprivate let roll: ArpeggioGroup?
-    }
-
     // MARK: Private Type Methods
+
+    //
+    // Notes struck together, as chords. A chord takes, besides its shortest note, each note
+    // released less than a quarter of that note's length after it, as a hand lets go of a chord
+    // unevenly; the allowance is the one `ExportVoiceSplitter` gives legato playing. A note held
+    // longer than that starts a chord of its own. Notes of equal length always join, even zero
+    // length ones.
+    //
+    private static func _chords(_ notes: [Note]) -> [[Note]] {
+        var chords: [[Note]] = []
+
+        for note in notes.sorted(by: { $0.duration < $1.duration }) {
+            let length = note.duration.numberValue
+
+            if let shortest = chords.last?.first?.duration.numberValue,
+               length == shortest || (length - shortest) * 4 < shortest {
+                chords[chords.count - 1].append(note)
+            } else {
+                chords.append([note])
+            }
+        }
+
+        return chords
+    }
 
     private static func _height(_ pitch: Pitch) -> Double {
         let step = switch pitch.letter {
@@ -96,7 +128,7 @@ extension ExportVoiceSplitter.Unit {
         return Double(pitch.octave.intValue * 7 + step)
     }
 
-    private static func _slurs(_ notes: [NoteTable<BeatTime, Pitch>.Note],
+    private static func _slurs(_ notes: [Note],
                                _ name: Extra.Name) -> Set<String> {
         let elements = notes.flatMap { $0.extras?.elements ?? [] }.filter { $0.name == name }
 
@@ -107,7 +139,7 @@ extension ExportVoiceSplitter.Unit {
 
     // MARK: Private Initializers
 
-    private init(_ notes: [NoteTable<BeatTime, Pitch>.Note]) {
+    private init(_ notes: [Note]) {
         self.attack = notes[0].attack
         self.end = notes.map { $0.attack + $0.duration }.max() ?? notes[0].attack
         self.endingSlurs = Self._slurs(notes, Extra.slurEnd.name)

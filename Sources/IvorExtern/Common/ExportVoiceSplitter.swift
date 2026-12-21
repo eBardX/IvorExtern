@@ -11,8 +11,9 @@ private import XestiTools
 // Finds the independent lines among a strand's notes, so that each can be written as a voice of
 // its own, and not all of them as tied chords:
 //
-// - Notes with the same attack and release are one chord, and so are the notes of a roll. Each
-//   chord or lone note is a unit (see `Unit`), which is never split.
+// - Notes with the same attack are one chord when they're released together, or nearly: a
+//   performed chord's notes are seldom let go at once. So are the notes of a roll. Each chord or
+//   lone note is a unit (see `Unit`), which is never split.
 // - Units that overlap, one after another, make a passage, and a slur keeps the units under it in
 //   one. Whatever overlaps nothing goes in the first voice, so a melody doesn't change voices.
 // - Within a passage, each unit goes to a voice that's silent when it starts, or where it only

@@ -367,17 +367,20 @@ extension ExportFileFormatTests {
     }
 
     @Test
-    func supportedOptions_soundFormatsOnly() throws {
+    func supportedOptions_byWhatEachFormatWrites() throws {
         let midi = try #require(ExportFileFormat.exportFileFormat(for: "midi"))
         let dkm = try #require(ExportFileFormat.exportFileFormat(for: "dkm"))
+        let gmn = try #require(ExportFileFormat.exportFileFormat(for: "gmn"))
 
         #expect(midi.supportedOptions == [.fermataMode, .midiTicksPerQuarterNote, .midiTimeCode])
         #expect(dkm.supportedOptions == [.fermataMode])
+        #expect(gmn.supportedOptions.isEmpty)
 
-        for tag in ["abc", "gmn", "musicxml"] {
+        // Guido readers beam notes themselves, so only these two write the beams Ivor works out.
+        for tag in ["abc", "musicxml"] {
             let fmt = try #require(ExportFileFormat.exportFileFormat(for: tag))
 
-            #expect(fmt.supportedOptions.isEmpty)
+            #expect(fmt.supportedOptions == [.beamsEighthsInPairs])
         }
     }
 
@@ -389,6 +392,22 @@ extension ExportFileFormatTests {
     @Test
     func supportedTimeBases_notEmpty() {
         #expect(!ExportFileFormat.supportedTimeBases.isEmpty)
+    }
+
+    // A 4/4 bar of eighths is written in two fours by default, and in four pairs with the option.
+    @Test
+    func write_beamsEighthsInPairs_joinsAQuarterAtATime() throws {
+        let eighths = try exportVoiceNotes("C5 0 2, C5 2 2, C5 4 2, C5 6 2, C5 8 2, C5 10 2, C5 12 2, C5 14 2")
+        let work = standardBeatWork(parts: [Part(name: "P", noteTable: eighths)])
+        let pairs = ExportOptions(beamsEighthsInPairs: true)
+        let abc = try #require(ExportFileFormat.exportFileFormat(for: "abc"))
+        let musicXML = try #require(ExportFileFormat.exportFileFormat(for: "musicxml"))
+        let beginBeam = "<beam number=\"1\">begin</beam>"
+
+        #expect(try exportedText(abc, work).contains("c/c/c/c/ c/c/c/c/|]"))
+        #expect(try exportedText(abc, work, options: pairs).contains("c/c/ c/c/ c/c/ c/c/|]"))
+        #expect(try exportedText(musicXML, work).components(separatedBy: beginBeam).count - 1 == 2)
+        #expect(try exportedText(musicXML, work, options: pairs).components(separatedBy: beginBeam).count - 1 == 4)
     }
 
     @Test

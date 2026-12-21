@@ -8,7 +8,8 @@ internal import XestiNumbers
 //
 // - Notes are joined within a beat, or within each quarter of a longer, undivided one.
 // - Plain eighths are joined across a half bar of an even number of quarters, a bar of three, or
-//   a beat of up to three quarters, unless a shorter note or a tuplet starts there too.
+//   a beat of up to three quarters, unless a shorter note or a tuplet starts there too. Joined in
+//   pairs, they're joined only within each quarter, as other notes are.
 // - Beats shorter than a quarter are joined up to one: 4/8 is 2+2 and 7/8 is 2+2+3. A meter
 //   written in groups keeps its own.
 // - Between 32nds or shorter notes, only the first beam crosses from one eighth of a beat to the
@@ -29,10 +30,13 @@ extension ExportBeamer {
 
     // `pieces`, which are those of `bar` in order, with their beams.
     internal static func beamed(_ pieces: [ExportPiece],
-                                in bar: ExportBar) -> [ExportPiece] {
+                                in bar: ExportBar,
+                                eighthsInPairs: Bool = false) -> [ExportPiece] {
         let grid = ExportBeatGrid(bar)
         let spans = _spans(of: bar.meter, in: grid)
-        let starts = pieces.indices.map { _groupStart(of: $0, in: pieces, spans: spans, grid: grid) }
+        let starts = pieces.indices.map {
+            _groupStart(of: $0, in: pieces, spans: spans, grid: grid, eighthsInPairs: eighthsInPairs)
+        }
         var result = pieces
         var first = 0
 
@@ -139,7 +143,8 @@ extension ExportBeamer {
     private static func _groupStart(of index: Int,
                                     in pieces: [ExportPiece],
                                     spans: [[Number]],
-                                    grid: ExportBeatGrid) -> Number? {
+                                    grid: ExportBeatGrid,
+                                    eighthsInPairs: Bool) -> Number? {
         let piece = pieces[index]
         let position = grid.position(of: piece.slice.start)
 
@@ -156,6 +161,9 @@ extension ExportBeamer {
 
             return start < inner || end > innerEnd ? start : inner
         }
+
+        guard !eighthsInPairs
+        else { return inner }
 
         let isPlain = pieces.allSatisfy {
             _span(at: grid.position(of: $0.slice.start), in: spans)?.first != first

@@ -13,17 +13,30 @@ public struct ExportOptions {
 
     /// Creates export options.
     ///
-    /// - Parameter fermataMode:    How a format that writes sound renders fermata holds and
-    ///                             caesura pauses. Defaults to
-    ///                             ``/IvorModel/RenderingOptions/FermataMode/tempoChanges``.
-    /// - Parameter midi:           The options for exporting a Standard MIDI File.
-    public init(fermataMode: RenderingOptions.FermataMode = .tempoChanges,
+    /// - Parameter beamsEighthsInPairs:    Whether a format that writes notation joins plain
+    ///                                     eighths a quarter at a time. Defaults to `false`.
+    /// - Parameter fermataMode:            How a format that writes sound renders fermata holds
+    ///                                     and caesura pauses. Defaults to
+    ///                                     ``/IvorModel/RenderingOptions/FermataMode/tempoChanges``.
+    /// - Parameter midi:                   The options for exporting a Standard MIDI File.
+    public init(beamsEighthsInPairs: Bool = false,
+                fermataMode: RenderingOptions.FermataMode = .tempoChanges,
                 midi: MIDIExportOptions = MIDIExportOptions()) {
+        self.beamsEighthsInPairs = beamsEighthsInPairs
         self.fermataMode = fermataMode
         self.midi = midi
     }
 
     // MARK: Public Instance Properties
+
+    /// Whether a format that writes notation — MusicXML or ABC — joins plain eighths a quarter
+    /// at a time, in pairs, as many vocal scores do.
+    ///
+    /// By default (`false`), plain eighths are joined across a half bar of an even number of
+    /// quarters, a bar of three, or a beat of up to three quarters, so 4/4 is written in fours
+    /// and 3/4 in sixes. Beats that aren’t whole quarters, such as 6/8’s or 7/8’s, keep their
+    /// groupings either way, and so do shorter notes.
+    public var beamsEighthsInPairs: Bool
 
     /// The way a format that writes sound — a Standard MIDI File or a JohnnySonic score —
     /// renders fermata holds and caesura pauses (see ``/IvorModel/Work/rendered(options:)``).

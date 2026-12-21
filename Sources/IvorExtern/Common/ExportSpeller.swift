@@ -48,9 +48,10 @@ extension ExportSpeller {
     }
 
     // The pieces of `slices`, in order, with their beams. The slices' boundaries must include every bar line of
-    // `bars`.
+    // `bars`. With `eighthsInPairs`, plain eighths are joined a quarter at a time (see `ExportBeamer`).
     internal static func pieces(of slices: [ExportSlice],
-                                in bars: [ExportBar]) -> [ExportPiece] {
+                                in bars: [ExportBar],
+                                eighthsInPairs: Bool = false) -> [ExportPiece] {
         var pieces: [ExportPiece] = []
         var index = 0
 
@@ -63,7 +64,9 @@ extension ExportSpeller {
                 index += 1
             }
 
-            pieces += ExportBeamer.beamed(_pieces(of: slices[first..<index], in: bar), in: bar)
+            pieces += ExportBeamer.beamed(_pieces(of: slices[first..<index], in: bar),
+                                          in: bar,
+                                          eighthsInPairs: eighthsInPairs)
         }
 
         return pieces

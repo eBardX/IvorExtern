@@ -16,7 +16,8 @@ import XestiTools
 internal func exportBarPieces(_ plainMeter: String,
                               _ lengths: String,
                               isPickup: Bool = false,
-                              ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil) throws -> [ExportPiece] {
+                              ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil,
+                              eighthsInPairs: Bool = false) throws -> [ExportPiece] {
     let slices = try exportBarSlices(lengths, ornament: ornament)
     let bar = ExportBar(extras: nil,
                         isMeterWritten: true,
@@ -25,7 +26,7 @@ internal func exportBarPieces(_ plainMeter: String,
                         meter: meter(plainMeter),
                         start: .zero)
 
-    return ExportSpeller.pieces(of: slices, in: [bar])
+    return ExportSpeller.pieces(of: slices, in: [bar], eighthsInPairs: eighthsInPairs)
 }
 
 // The beams of the same pieces: those of each note together, `b`egin,
@@ -33,8 +34,9 @@ internal func exportBarPieces(_ plainMeter: String,
 internal func exportBeams(_ plainMeter: String,
                           _ lengths: String,
                           isPickup: Bool = false,
-                          ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil) throws -> String {
-    try exportBarPieces(plainMeter, lengths, isPickup: isPickup, ornament: ornament).map { piece in
+                          ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil,
+                          eighthsInPairs: Bool = false) throws -> String {
+    try exportBarPieces(plainMeter, lengths, isPickup: isPickup, ornament: ornament, eighthsInPairs: eighthsInPairs).map { piece in
         let beams = piece.beams.map { beam in
             switch beam {
             case .backwardHook:

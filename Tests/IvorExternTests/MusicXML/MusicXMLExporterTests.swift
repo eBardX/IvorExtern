@@ -19,6 +19,23 @@ struct MusicXMLExporterTests {
 // MARK: -
 
 extension MusicXMLExporterTests {
+    // A 4/4 bar of eighths is beamed in two fours by default, and in four pairs with the option.
+    @Test
+    func convert_beamsEighthsInPairs_beginsABeamEachQuarter() throws {
+        var table = NoteTable<BeatTime, Pitch>()
+
+        for index in 0..<8 {
+            table.insert(attack: beat(index, 8), duration: dur(1, 8), pitch: "C5")
+        }
+
+        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let fours = try MusicXML.Exporter().convert(work)
+        let pairs = try MusicXML.Exporter().convert(work, options: ExportOptions(beamsEighthsInPairs: true))
+
+        #expect(notes(in: fours).count { $0.beam.first?.value == .begin } == 2)
+        #expect(notes(in: pairs).count { $0.beam.first?.value == .begin } == 4)
+    }
+
     @Test
     func convert_chainedRamps_stopOneWedgeBeforeTheNext() throws {
         var table = NoteTable<BeatTime, Pitch>()
@@ -1639,6 +1656,11 @@ extension MusicXMLExporterTests {
         #expect(ornaments.count == 1)
 
         #expect(ornaments.contains { if case .invertedMordent = $0 { true } else { false } })
+    }
+
+    @Test
+    func supportedOptions_isEighthBeaming() {
+        #expect(MusicXML.Exporter().supportedOptions == [.beamsEighthsInPairs])
     }
 
     @Test

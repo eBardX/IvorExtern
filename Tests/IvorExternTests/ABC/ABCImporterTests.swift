@@ -961,6 +961,26 @@ extension ABCImporterTests {
     }
 
     @Test
+    func read_octaveMarks_areNotArticulations() throws {
+        let abc = """
+            X:1
+            T:Test
+            M:4/4
+            L:1/4
+            K:C
+            !8va(!c d !8va)!e f|!15mb(!C, D, !15mb)!E, F,|
+            """
+        let extras = try abcNoteExtras(abc)
+        let notes = try abcNotes(abc)
+
+        #expect(notes.map(\.startPitch) == [.c5, .d5, .e5, .f5, .c3, .d3, .e3, .f3])
+
+        for noteExtras in extras {
+            #expect(stringValue(noteExtras, .articulation) == nil)
+        }
+    }
+
+    @Test
     func read_parenthesizedPair_isOnePart_aStrandPerVoice() throws {
         let parts = try abcParts("""
             X:1

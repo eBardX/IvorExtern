@@ -215,6 +215,14 @@ internal func isChord(_ note: MXLNote) -> Bool {
     return fullNote.isChord
 }
 
+// A rest of `divisions` as a music item, written as a chord tone if `isChord`.
+internal func mxlRestItem(divisions: Int,
+                          isChord: Bool = false) -> MXLMusicItem {
+    .note(MXLNote(content: .regularNote(fullNote: MXLFullNote(isChord: isChord, content: .rest(MXLRest())),
+                                        duration: MXLPositiveDivisions(intValue: divisions).require(),
+                                        tie: [])))
+}
+
 internal func items(in score: MusicXML.Score) -> [MXLMusicItem] {
     score.parts.flatMap { $0.measures.flatMap(\.items) }
 }
@@ -568,6 +576,15 @@ internal func sampleABCInfo() -> Work.Info {
 internal func writeABC(_ work: Work) throws -> String {
     let file = try ABC.Exporter().write(works: [work], as: .abc)
     let data = try #require(file.regularFileContents)
+
+    return try #require(String(data: data, encoding: .utf8))
+}
+
+// The text `format` writes for `work` with `options`.
+internal func exportedText(_ format: ExportFileFormat,
+                           _ work: Work,
+                           options: ExportOptions = .default) throws -> String {
+    let data = try #require(format.write(works: [work], options: options).file.regularFileContents)
 
     return try #require(String(data: data, encoding: .utf8))
 }
@@ -1500,6 +1517,19 @@ internal func walkedTempo(directionType: String,
 }
 
 // A meter from its plain form, such as `"2+2+3/8"` or `"free"`.
+internal func exportBar(_ plainMeter: String,
+                        start: BeatTime,
+                        length: BeatDuration,
+                        isMeterWritten: Bool = true,
+                        isPickup: Bool = false) -> ExportBar {
+    ExportBar(extras: nil,
+              isMeterWritten: isMeterWritten,
+              isPickup: isPickup,
+              length: length,
+              meter: meter(plainMeter),
+              start: start)
+}
+
 internal func meter(_ plain: String) -> Meter {
     Meter(plain: plain).require()
 }

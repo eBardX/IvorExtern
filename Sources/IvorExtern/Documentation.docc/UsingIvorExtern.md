@@ -235,9 +235,12 @@ recognized, and each of their notes keeps a ratio of its own.
 Notes shorter than a quarter are beamed by the meter’s beats in MusicXML and ABC.
 Plain eighths are joined across half a 4/4 bar, or all of a 2/4 or 3/4 one. 5/8 is
 beamed as 2+3 and 7/8 as 2+2+3; a meter written in groups, such as 3+2+2/8, keeps
-its own. In MusicXML, only the first beam of a run of 32nds crosses from one eighth
-to the next. A rest ends a beam, and free meter has none. Guido is written without
-beams, since its renderer adds them by the beat.
+its own. With ``ExportOptions/beamsEighthsInPairs``, plain eighths are instead
+joined a quarter at a time, as in many vocal scores; beats that aren’t whole
+quarters, such as 6/8’s, keep their groupings. In MusicXML, only the first beam of
+a run of 32nds crosses from one eighth to the next. A rest ends a beam, and free
+meter has none. Guido is written without beams, since its renderer adds them by
+the beat.
 
 A length that no note value fits, such as 1/17, is written in MusicXML with its
 `<duration>` but no `<type>`, in Guido as its fraction, and in ABC as the nearest

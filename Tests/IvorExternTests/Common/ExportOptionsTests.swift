@@ -12,9 +12,15 @@ struct ExportOptionsTests {
 extension ExportOptionsTests {
     @Test
     func default_changesNothing() {
+        #expect(!ExportOptions.default.beamsEighthsInPairs)
         #expect(ExportOptions.default.fermataMode == .tempoChanges)
         #expect(ExportOptions.default.midi == MIDIExportOptions())
         #expect(ExportOptions.default == ExportOptions())
+    }
+
+    @Test
+    func equatable_comparesEighthBeaming() {
+        #expect(ExportOptions(beamsEighthsInPairs: true) != ExportOptions())
     }
 
     @Test

@@ -54,6 +54,20 @@ extension ExportVoiceSplitterTests {
         expectNoteTablesMatch(part.mergedNoteTable, noteTable)
     }
 
+    // A chord whose notes are let go unevenly is written in one voice, and keeps each note's length.
+    @Test(arguments: ["abc", "gmn", "musicxml"])
+    func roundTrip_raggedChord_keepsItsNotes(tag: String) throws {
+        let noteTable = try exportVoiceNotes("C4 0 16, E4 0 17, G4 0 19, C5 20 4")
+        let exportFormat = try #require(ExportFileFormat.exportFileFormat(for: tag))
+        let importFormat = try #require(ImportFileFormat.importFileFormat(for: tag))
+        let file = try exportFormat.write(works: [standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])]).file
+        let work = try #require(importFormat.read(from: file).works.first)
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(part.strands.count == 1)
+        expectNoteTablesMatch(part.mergedNoteTable, noteTable)
+    }
+
     // Each note is `pitch attack length`, in 16ths, with `(` or `)` after it for a slur that starts
     // or ends on it and the slur's number, if any, and `~` for a roll. The voices are their notes'
     // pitches, in order of attack, then lowest first.
@@ -70,6 +84,8 @@ extension ExportVoiceSplitterTests {
                       ("legato melody over a bass", "C3 0 20, C5 0 5, D5 4 5, E5 8 5, F5 12 8", "C5 D5 E5 F5 | C3"),
                       ("quarter overlap", "C5 0 8, E4 6 8", "C5 | E4"),
                       ("rolled chord", "C4 0 16 ~, E4 0 8 ~, G4 0 12 ~", "C4 E4 G4"),
+                      ("ragged chord", "C4 0 16, E4 0 17, G4 0 19", "C4 E4 G4"),
+                      ("ragged chord over a held bass", "C3 0 32, C4 0 16, E4 0 17", "C4 E4 | C3"),
                       ("slur in each line", "C5 0 4 (1, E5 4 12 )1, C3 0 8 (2, D3 8 8 )2", "C5 E5 | C3 D3"),
                       ("slur keeps its voice", "C3 0 4 (, C5 1 3, C5 4 4 )", "C5 | C3 C5"),
                       ("slur across lines", "C5 0 4 (, C3 0 16, D5 4 12, D3 8 8 )", "C3 C5 D5 D3"),

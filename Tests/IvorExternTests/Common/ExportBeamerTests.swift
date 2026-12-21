@@ -10,6 +10,21 @@ struct ExportBeamerTests {
 // MARK: -
 
 extension ExportBeamerTests {
+    // In pairs, plain eighths are joined only within each quarter; beats that aren't whole
+    // quarters, and shorter notes, are joined as without it.
+    @Test(arguments: [("4/4", "1/8 1/8 1/8 1/8 1/8 1/8 1/8 1/8", "b e b e b e b e"),
+                      ("3/4", "1/8 1/8 1/8 1/8 1/8 1/8", "b e b e b e"),
+                      ("2/2", "1/8 1/8 1/8 1/8 1/16 1/16 1/8 1/8 1/8", "b e b e bb ce e b e"),
+                      ("4/4", "1/16 1/16 1/8 1/8 1/8 1/2", "bb ce e b e -"),
+                      ("6/8", "1/8 1/8 1/8 1/8 1/8 1/8", "b c e b c e"),
+                      ("7/8", "1/8 1/8 1/8 1/8 1/8 1/8 1/8", "b e b e b c e"),
+                      ("3+2+2/8", "1/8 1/8 1/8 1/8 1/8 1/8 1/8", "b c e b e b e")])
+    func beamed_eighthsInPairs_joinWithinEachQuarter(meter: String,
+                                                     lengths: String,
+                                                     expected: String) throws {
+        #expect(try exportBeams(meter, lengths, eighthsInPairs: true) == expected)
+    }
+
     // Each beam of each note: `b`egin, `c`ontinue, `e`nd, or a hook `>` or
     // `<`; `-` for a note or rest with none.
     @Test(arguments: [("4/4", "1/8 1/8 1/8 1/8 1/8 1/8 1/8 1/8", "b c c e b c c e"),

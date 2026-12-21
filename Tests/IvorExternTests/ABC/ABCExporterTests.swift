@@ -42,6 +42,23 @@ extension ABCExporterTests {
         #expect(decorations(in: tune).contains { $0.name.stringValue == "flick" })
     }
 
+    // A 4/4 bar of eighths is written in two fours by default, and in four pairs with the option.
+    @Test
+    func convert_beamsEighthsInPairs_breaksTheBeamsEachQuarter() throws {
+        var table = NoteTable<BeatTime, Pitch>()
+
+        for index in 0..<8 {
+            table.insert(attack: beat(index, 8), duration: dur(1, 8), pitch: "C5")
+        }
+
+        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let fours = try ABC.Exporter().convert(work)
+        let pairs = try ABC.Exporter().convert(work, options: ExportOptions(beamsEighthsInPairs: true))
+
+        #expect(symbols(in: fours).count { $0 == .beamBreak } == 1)
+        #expect(symbols(in: pairs).count { $0 == .beamBreak } == 3)
+    }
+
     @Test
     func convert_chordGrouping_differingDurationsSplitAndTie() throws {
         var table = NoteTable<BeatTime, Pitch>()
@@ -1285,6 +1302,11 @@ extension ABCExporterTests {
         let names = decorations(in: tune).map { $0.name.stringValue.lowercased() }
 
         #expect(names.contains { $0 == "uppermordent" || $0 == "pralltriller" })
+    }
+
+    @Test
+    func supportedOptions_isEighthBeaming() {
+        #expect(ABC.Exporter().supportedOptions == [.beamsEighthsInPairs])
     }
 
     @Test

@@ -274,6 +274,25 @@ extension ABCImporterWalkerTests {
     }
 
     @Test
+    func walk_octaveMarks_areDropped() throws {
+        let abc = """
+            X:1
+            L:1/4
+            K:C
+            !8va(!c !8va)!d !8vb(!C !8vb)!D !15ma(!c !15ma)!d !15mb(!C !15mb)!D|
+            """
+        let (tunebook, _) = try ABC.BaseParser().parse(Data(abc.utf8))
+        let tune = try #require(tunebook.tunes.first)
+
+        let results = try walker.walk(tune, fileHeader: tunebook.fileHeader)
+        let context = results[0].context
+
+        #expect(context.noteTable.count == 8)
+        #expect(context.noteTable.allSatisfy { $0.extras == nil })
+        #expect(context.dynamicEvents.isEmpty)
+    }
+
+    @Test
     func walk_pedDecorations_recordSustainAtTheDecoratedNote() throws {
         let abc = """
             X:1

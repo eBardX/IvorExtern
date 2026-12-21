@@ -36,9 +36,10 @@ extension ABC.Exporter {
 
     internal func convert(_ work: Work,
                           workIndex: Int? = nil,
+                          options: ExportOptions = .default,
                           warnings: WarningCollector = WarningCollector()) throws(ABC.Error) -> ABCTune {
         do {
-            return try Self._convert(work: work) { warnings.add($0, workIndex: workIndex) }
+            return try Self._convert(work: work, options: options) { warnings.add($0, workIndex: workIndex) }
         } catch let error as any EnhancedError {
             throw ABC.Error.convertFailure(error)
         } catch {
@@ -75,6 +76,7 @@ extension ABC.Exporter {
     }
 
     private static func _convert(work: Work,
+                                 options: ExportOptions,
                                  report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> ABCTune {
         guard case let .standardBeat(parts, tempoMap, meterTable, keyTable) = work.content.cases
         else {
@@ -107,6 +109,7 @@ extension ABC.Exporter {
                                  sharedRolls: RollKey.sharedRolls(inGroups: voiceGroups),
                                  bars: bars,
                                  concertKeyTable: keyTable,
+                                 eighthsInPairs: options.beamsEighthsInPairs,
                                  report: report)
 
         guard let tune = ABCTune(header: header,
@@ -268,6 +271,7 @@ extension ABC.Exporter {
                                   sharedRolls: [RollKey: Int],
                                   bars: [ExportBar],
                                   concertKeyTable: KeyTable<BeatTime>,
+                                  eighthsInPairs: Bool,
                                   report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
         var body: [ABCBodyEntry] = []
         let needsVoiceFields = _needsVoiceFields(parts: voices.map(\.part))
@@ -288,6 +292,7 @@ extension ABC.Exporter {
                                       partIndex: index,
                                       bars: bars,
                                       sharedRolls: sharedRolls,
+                                      eighthsInPairs: eighthsInPairs,
                                       report: report)
         }
 
@@ -387,6 +392,7 @@ extension ABC.Exporter {
                                       partIndex: Int,
                                       bars: [ExportBar],
                                       sharedRolls: [RollKey: Int],
+                                      eighthsInPairs: Bool,
                                       report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
         let part = voice.part
         let keyTable = voice.keyTable
@@ -430,7 +436,7 @@ extension ABC.Exporter {
             pending = []
         }
 
-        let pieces = ExportSpeller.pieces(of: slices, in: bars)
+        let pieces = ExportSpeller.pieces(of: slices, in: bars, eighthsInPairs: eighthsInPairs)
         let beamBreakTimes = beamBreakTimes(pieces, barTimes: barTimes)
         let writtenPieces = writtenPieces(pieces,
                                           directiveTimes: directives.map(\.0),
@@ -658,7 +664,7 @@ extension ABC.Exporter: ExporterProtocol {
     // MARK: Internal Instance Properties
 
     internal var supportedOptions: Set<ExportOptions.Key> {
-        []
+        [.beamsEighthsInPairs]
     }
 
     internal var writableFileFormats: [FileFormat] {
@@ -680,7 +686,7 @@ extension ABC.Exporter: ExporterProtocol {
             else { throw ABC.Error.noWorksToExport }
 
             let tunes = try works.enumerated().map { index, work throws(ABC.Error) in
-                try convert(work, workIndex: index, warnings: warnings)
+                try convert(work, workIndex: index, options: options, warnings: warnings)
             }
 
             guard let tunebook = ABCTunebook(fileHeader: [],
