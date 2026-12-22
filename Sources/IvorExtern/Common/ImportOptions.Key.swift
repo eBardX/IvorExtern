@@ -18,6 +18,9 @@ extension ImportOptions {
         /// The ``ImportOptions/pedalSimplification`` option.
         case pedalSimplification
 
+        /// The ``ImportOptions/playsRepeats`` option.
+        case playsRepeats
+
         /// The ``ImportOptions/strandsFromVoices`` option.
         case strandsFromVoices
     }

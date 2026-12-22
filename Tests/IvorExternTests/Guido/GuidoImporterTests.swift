@@ -194,6 +194,16 @@ extension GuidoImporterTests {
     }
 
     @Test
+    func convert_libraryInstruments_tagNameMatches() throws {
+        let score = try Guido.Parser().parse(Data(#"[\instr<"Shawm"> c/4]"#.utf8))
+        let work = try Guido.Importer().convert(score, options: shawmLibraryOptions())
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).name == "Shawm")
+        #expect(work.instrument(in: part, at: .zero).profile.family == .brass)
+    }
+
+    @Test
     func convert_multipleVoicesWithoutInstrumentTags_fallsBackToVoiceN() throws {
         let data = Data("{ [ c d ], [ \\instr<\"Bass\"> e f ], [ g a ] }".utf8)
         let score = try Guido.Parser().parse(data)

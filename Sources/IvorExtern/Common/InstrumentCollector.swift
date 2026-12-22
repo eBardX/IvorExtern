@@ -9,19 +9,23 @@ internal import IvorModel
 // name heard with two programs or transpositions gives two. A fresh Vanilla is the
 // work's default, for the gaps a file leaves. A reference type, so the walkers and contexts it
 // is handed to all add to the one set. `isChoral` says whether the work's part names look like a
-// choir's (see `InstrumentCatalog.looksChoral(_:)`), which lets voices match the catalog by name.
+// choir's (see `InstrumentCatalog.looksChoral(_:)`), which lets voices match by name. The
+// user's own definitions, `library`, are matched before the catalog.
 //
 internal final class InstrumentCollector {
 
     // MARK: Internal Initializers
 
-    internal init(isChoral: Bool = false) {
+    internal init(isChoral: Bool = false,
+                  library: [Instrument] = []) {
         let defaultInstrumentID = InstrumentID()
 
         self.defaultInstrumentID = defaultInstrumentID
         self.isChoral = isChoral
         self.instrumentIDs = [.vanilla: defaultInstrumentID]
         self.instruments = [defaultInstrumentID: .vanilla]
+        self.libraryInstrumentIDs = []
+        self.libraryMatcher = InstrumentMatcher(instruments: library)
     }
 
     // MARK: Internal Instance Properties
@@ -36,8 +40,10 @@ internal final class InstrumentCollector {
     // MARK: Private Instance Properties
 
     private let isChoral: Bool
+    private let libraryMatcher: InstrumentMatcher
 
     private var instrumentIDs: [Instrument: InstrumentID]
+    private var libraryInstrumentIDs: Set<InstrumentID>
 }
 
 // MARK: -
@@ -48,11 +54,13 @@ extension InstrumentCollector {
 
     //
     // The definitions whose sound is only known to be a voice's: they matched no catalog entry,
-    // and their sound ID is the general one. One with a transposition isn't counted.
+    // and their sound ID is the general one. One with a transposition isn't counted, nor is a
+    // copy of a library definition, which is what the user wants played.
     //
     internal var genericVoiceIDs: Set<InstrumentID> {
-        Set(instruments.filter { _, instrument in
+        Set(instruments.filter { instrumentID, instrument in
             instrument.origin == nil
+                && !libraryInstrumentIDs.contains(instrumentID)
                 && instrument.profile.transposition == nil
                 && instrument.profile.soundID.map { Self.genericVoiceSounds.contains($0.stringValue) } ?? false
         }.keys)
@@ -85,21 +93,23 @@ extension InstrumentCollector {
     // The identity of the definition for an imported instrument, made the first time an equal
     // one is seen; `nil` if the name is empty once its whitespace is normalized.
     //
-    // The instrument is matched to the catalog by its sound ID and its name, then by
-    // `fallbackName`, another name the file gives the instrument, such as the name of its part
-    // or the label of the staff it's on, keeping only entries that agree with `hint`, what the
-    // file says about transposition (`nil` when it says nothing). A match gives a copy of
-    // the entry under the file's labels (never `fallbackName`);
-    // otherwise the definition is plain, holding `soundID` and `transposition`. Either way, a
-    // program (1–128) and bank (the 0-based combined Bank Select value) the file names replace
-    // the definition's; a program out of range is left out, and so is a bank without one, or out
-    // of range.
+    // The instrument is matched to the library by its name, then to the catalog by its sound ID
+    // and its name; both try `fallbackName` next, another name the file gives the instrument,
+    // such as the name of its part or the label of the staff it's on, and keep only definitions
+    // that agree with `hint`, what the file says about transposition (`nil` when it says
+    // nothing). A match gives a copy of the definition under the file's labels (never
+    // `fallbackName`); otherwise the definition is plain, holding `soundID` and
+    // `transposition`. When the file gives no name, and `name` is only what its program is
+    // called (`isNamedByProgram`), a library match keeps the definition's own name, and its
+    // short name unless the file gives one. Either way, a program (1–128) and bank (the 0-based combined Bank Select
+    // value) the file names replace the definition's; a program out of range is left out, and
+    // so is a bank without one, or out of range.
     //
-    // A sound ID that a name match's entry doesn't carry is kept on the copy if it's a closer
+    // A sound ID that a name match doesn't carry is kept on the copy if it's a closer
     // description of the same kind of sound (see `_refines(_:_:)`).
     //
     // With `requiresMatch`, for a name that may not be an instrument's, such as a part's, an
-    // instrument that matches no catalog entry gives `nil` and no definition.
+    // instrument that matches nothing gives `nil` and no definition.
     //
     internal func instrumentID(name: String,
                                shortName: String? = nil,
@@ -109,6 +119,7 @@ extension InstrumentCollector {
                                hint: InstrumentCatalog.TranspositionHint? = nil,
                                transposition: Instrument.Transposition? = nil,
                                fallbackName: String? = nil,
+                               isNamedByProgram: Bool = false,
                                requiresMatch: Bool = false) -> InstrumentID? {
         let defaultProgram = program.flatMap { program in
             Instrument.DefaultProgram(program: program,
@@ -122,30 +133,51 @@ extension InstrumentCollector {
                                                                       transposition: transposition))
         else { return nil }
 
-        let entry = InstrumentCatalog.match(names: [instrument.name] + (fallbackName.map { [$0] } ?? []),
-                                            soundID: soundID,
-                                            transposition: hint,
-                                            isChoral: isChoral)
+        let names = [instrument.name] + (fallbackName.map { [$0] } ?? [])
+        let libraryInstrument = libraryMatcher.match(names: names,
+                                                     soundID: soundID,
+                                                     transposition: hint,
+                                                     isChoral: isChoral)
+        let match = libraryInstrument ?? InstrumentCatalog.match(names: names,
+                                                                 soundID: soundID,
+                                                                 transposition: hint,
+                                                                 isChoral: isChoral)?.instrument()
 
-        if let entry {
-            instrument = Instrument(copying: entry,
-                                    name: instrument.name,
-                                    shortName: instrument.shortName)
+        if var match {
+            let matchSoundID = match.profile.soundID
+
+            let keepsName = isNamedByProgram && libraryInstrument != nil
+
+            if !keepsName {
+                match.rename(to: instrument.name)
+            }
+
+            if !keepsName || instrument.shortName != nil {
+                match.setShortName(instrument.shortName)
+            }
 
             if let defaultProgram {
-                instrument.profile.defaultProgram = defaultProgram
+                match.profile.defaultProgram = defaultProgram
             }
 
             if let soundID,
-               let entrySoundID = entry.profile.soundID,
-               Self._refines(soundID, entrySoundID) {
-                instrument.profile.soundID = soundID
+               let matchSoundID,
+               Self._refines(soundID, matchSoundID) {
+                match.profile.soundID = soundID
             }
+
+            instrument = match
         } else if requiresMatch {
             return nil
         }
 
-        return _collect(instrument)
+        let instrumentID = _collect(instrument)
+
+        if libraryInstrument != nil {
+            libraryInstrumentIDs.insert(instrumentID)
+        }
+
+        return instrumentID
     }
 
     //

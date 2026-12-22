@@ -224,7 +224,7 @@ extension ImportFileFormatTests {
         for tag in ["abc", "gmn"] {
             let fmt = try #require(ImportFileFormat.importFileFormat(for: tag))
 
-            #expect(fmt.supportedOptions == [.dropEmptyStavesAndVoices, .joinBracedParts, .pedalSimplification, .strandsFromVoices])
+            #expect(fmt.supportedOptions.isSuperset(of: [.dropEmptyStavesAndVoices, .joinBracedParts, .pedalSimplification, .strandsFromVoices]))
             #expect(fmt.defaultValue(for: .joinBracedParts) == true)
             #expect(fmt.defaultValue(for: .strandsFromVoices) == false)
         }
@@ -243,7 +243,7 @@ extension ImportFileFormatTests {
     func supportedOptions_musicXML_strandOptions_defaultOff() throws {
         let fmt = try #require(ImportFileFormat.importFileFormat(for: "musicxml"))
 
-        #expect(fmt.supportedOptions == [.dropEmptyStavesAndVoices, .joinBracedParts, .pedalSimplification, .strandsFromVoices])
+        #expect(fmt.supportedOptions == [.dropEmptyStavesAndVoices, .joinBracedParts, .pedalSimplification, .playsRepeats, .strandsFromVoices])
         #expect(fmt.defaultValue(for: .strandsFromVoices) == false)
         #expect(fmt.defaultValue(for: .joinBracedParts) == false)
         #expect(fmt.defaultValue(for: .dropEmptyStavesAndVoices) == false)
@@ -258,6 +258,15 @@ extension ImportFileFormatTests {
 
             #expect(fmt.supportedOptions.contains(.pedalSimplification))
         }
+    }
+
+    @Test(arguments: [("abc", true), ("gmn", nil), ("midi", nil), ("musicxml", true)] as [(String, Bool?)])
+    func supportedOptions_playsRepeats(tag: String,
+                                       defaultValue: Bool?) throws {
+        let fmt = try #require(ImportFileFormat.importFileFormat(for: tag))
+
+        #expect(fmt.supportedOptions.contains(.playsRepeats) == (defaultValue != nil))
+        #expect(fmt.defaultValue(for: .playsRepeats) == defaultValue)
     }
 
     @Test

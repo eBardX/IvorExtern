@@ -44,8 +44,9 @@ extension ABC.Importer {
     // MARK: Private Type Properties
 
     // ABC's defaults for the on-or-off import options: a brace is the only
-    // sign of a keyboard, so braced voices join.
-    private static let optionDefaults: [ImportOptions.Key: Bool] = [.joinBracedParts: true]
+    // sign of a keyboard, so braced voices join, and repeats are played.
+    private static let optionDefaults: [ImportOptions.Key: Bool] = [.joinBracedParts: true,
+                                                                    .playsRepeats: true]
 
     // MARK: Private Type Methods
 
@@ -60,9 +61,12 @@ extension ABC.Importer {
                                  options: ImportOptions,
                                  warnings: WarningCollector,
                                  workIndex: Int) throws(ABC.Error) -> Work {
-        let results = try Walker().walk(tune, fileHeader: fileHeader)
+        let results = try Walker().walk(tune,
+                                        fileHeader: fileHeader,
+                                        playsRepeats: options.isOn(.playsRepeats, defaults: optionDefaults))
         let directives = _findMIDIDirectives(tune, fileHeader: fileHeader)
-        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { determinePartName($0.identity) }))
+        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { determinePartName($0.identity) }),
+                                              library: options.libraryInstruments)
         var voices: [Part<BeatTime, Pitch>] = []
         var clefs: [String?] = []
         var identities: [ABC.Voice?] = []
@@ -73,12 +77,16 @@ extension ABC.Importer {
             guard result.identity != nil || !_isEmptyImplicitVoice(result.context)
             else { continue }
 
-            let (instrumentTable, extras, balance) = _makeInstrumentTableAndExtras(voiceID: result.identity?.id,
-                                                                                   voiceName: determinePartName(result.identity),
-                                                                                   transpositionEvents: result.context.transpositionEvents,
-                                                                                   instrumentDirectives: result.context.instrumentDirectives,
-                                                                                   directives: directives,
-                                                                                   instruments: instruments)
+            let balance = _makeBalance(voiceID: result.identity?.id,
+                                       directives: directives,
+                                       warnings: warnings,
+                                       workIndex: workIndex)
+            let (instrumentTable, extras) = _makeInstrumentTableAndExtras(voiceID: result.identity?.id,
+                                                                          voiceName: determinePartName(result.identity),
+                                                                          transpositionEvents: result.context.transpositionEvents,
+                                                                          instrumentDirectives: result.context.instrumentDirectives,
+                                                                          directives: directives,
+                                                                          instruments: instruments)
             var indices = [voices.count]
 
             voices.append(Part(name: determinePartName(result.identity),
@@ -288,6 +296,34 @@ extension ABC.Importer {
         directive.name.stringValue.lowercased() == "midi"
     }
 
+    // A voice's balance, from its own first `%%MIDI control 7` (see
+    // `convertToChannelVolume(_:)`), or else the header's, measured from the
+    // default volume. A balance can't change, so a voice with a later, different
+    // one is reported.
+    private static func _makeBalance(voiceID: ABC.Voice.ID?,
+                                     directives: MIDIDirectives,
+                                     warnings: WarningCollector,
+                                     workIndex: Int) -> Int {
+        let own = (directives.byVoice[voiceID] ?? []).compactMap(convertToChannelVolume)
+        let volumes = own.isEmpty ? directives.header.compactMap(convertToChannelVolume) : own
+
+        guard let volume = volumes.first
+        else { return 0 }
+
+        let (balance, isClamped) = importedBalance(volume: Double(volume),
+                                                   reference: Double(defaultChannelVolume))
+
+        if isClamped {
+            warnings.add(.clampedVolume, workIndex: workIndex)
+        }
+
+        if volumes.contains(where: { $0 != volume }) {
+            warnings.add(.ignoredVolumeChange, workIndex: workIndex)
+        }
+
+        return balance
+    }
+
     // The descriptive fields of the file header apply to every tune in the
     // file (§2.2.2), so they're read ahead of the tune's own header. The
     // first `T:` of the tune header is the title and any later one an
@@ -425,9 +461,7 @@ extension ABC.Importer {
     // the instrument. It's kept in the part's own `midiChannel` extra rather
     // than on an instrument table entry, since it holds for the whole tune.
     // The program (and bank) go on the instrument definition `instruments`
-    // collects for them, named after the program's General MIDI name. Its
-    // first `%%MIDI control 7` gives its balance (see `convertToBalance(_:)`),
-    // the same way as its channel.
+    // collects for them, named after the program's General MIDI name.
     //
     // As in abc2midi, a `%%MIDI program` or `%%MIDI voice` written in the
     // voice's body after its music has started changes the instrument from
@@ -451,7 +485,7 @@ extension ABC.Importer {
                                                       transpositionEvents: [(beatTime: BeatTime, transposition: Instrument.Transposition?)],
                                                       instrumentDirectives: [(beatTime: BeatTime, directive: ABCDirective)],
                                                       directives: MIDIDirectives,
-                                                      instruments: InstrumentCollector) -> (InstrumentTable<BeatTime>, Extras?, Int) {
+                                                      instruments: InstrumentCollector) -> (InstrumentTable<BeatTime>, Extras?) {
         let own = directives.byVoice[voiceID] ?? []
         let programBase = directives.all.compactMap(convertToProgramBase).last ?? 0
         let opening = instrumentDirectives.filter { $0.beatTime == .zero }.map(\.directive)
@@ -520,7 +554,8 @@ extension ABC.Importer {
                                                 program: program,
                                                 hint: hint,
                                                 transposition: transposition,
-                                                fallbackName: fallbackName)
+                                                fallbackName: fallbackName,
+                                                isNamedByProgram: true)
 
             case let .voice(voice):
                 return instruments.instrumentID(name: voice.name,
@@ -528,7 +563,8 @@ extension ABC.Importer {
                                                 bank: voice.bank,
                                                 hint: hint,
                                                 transposition: transposition,
-                                                fallbackName: fallbackName)
+                                                fallbackName: fallbackName,
+                                                isNamedByProgram: true)
 
             case nil:
                 guard !transpositionEvents.isEmpty
@@ -559,7 +595,7 @@ extension ABC.Importer {
 
         let extras = channel.map { Extras(elements: [Extra(name: Extra.midiChannel.name, values: [.int($0)])]) }
 
-        return (instrumentTable, extras, first(convertToBalance) ?? 0)
+        return (instrumentTable, extras)
     }
 
     // The key is work-wide, so, like the meter, it's read from the
@@ -668,6 +704,7 @@ extension ABC.Importer: ImporterProtocol {
         [.dropEmptyStavesAndVoices,
          .joinBracedParts,
          .pedalSimplification,
+         .playsRepeats,
          .strandsFromVoices]
     }
 

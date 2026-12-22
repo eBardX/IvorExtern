@@ -556,6 +556,28 @@ internal func readABC(_ abc: String) throws -> Work {
     return try #require(works.first)
 }
 
+internal func readABCWithWarnings(_ abc: String,
+                                  options: ImportOptions = .default) throws -> (work: Work, warnings: [ExternWarning]) {
+    let warnings = WarningCollector()
+    let works = try ABC.Importer().read(from: FileWrapper(regularFileWithContents: Data(abc.utf8)),
+                                        as: .abc,
+                                        options: options,
+                                        warnings: warnings)
+
+    return try (#require(works.first), warnings.warnings)
+}
+
+internal func readMusicXMLWithWarnings(_ musicXML: String,
+                                       options: ImportOptions = .default) throws -> (work: Work, warnings: [ExternWarning]) {
+    let warnings = WarningCollector()
+    let works = try MusicXML.Importer().read(from: FileWrapper(regularFileWithContents: Data(musicXML.utf8)),
+                                             as: .musicXML,
+                                             options: options,
+                                             warnings: warnings)
+
+    return try (#require(works.first), warnings.warnings)
+}
+
 internal func sampleABCInfo() -> Work.Info {
     Work.Info(title: "Aubade",
               subtitles: ["Dawn Song"],
@@ -1139,9 +1161,10 @@ internal func makeABCMacroMatch(replacement: String,
 
 // The letters of the notes in the ABC tune body `text`, in the order
 // `ABC.Importer.Plan` plays them.
-internal func plannedLetters(_ text: String) throws -> String {
+internal func plannedLetters(_ text: String,
+                             playsRepeats: Bool = true) throws -> String {
     let items = try abcSymbols(from: text).map { ABC.Importer.Item.symbol($0) }
-    let ranges = try ABC.Importer.Plan(items: items).ranges()
+    let ranges = try ABC.Importer.Plan(items: items).ranges(playsRepeats: playsRepeats)
 
     return ranges.flatMap { items[$0] }.compactMap { item -> String? in
         guard case let .symbol(.note(note)) = item
@@ -2401,6 +2424,43 @@ internal func midiSequence(_ tracks: [SMFTrack]) -> SMFSequence {
                 tracks: [SMFTrack(events: [.meta(.zero, .endOfTrack)])] + tracks)
 }
 
+// A channel volume (CC 7) change to `volume` on `channel` at `tick`.
+internal func midiVolume(_ channel: MIDIChannel,
+                         _ volume: UInt,
+                         at tick: UInt = 0) -> SMFEvent {
+    .midi(SMFEventTime(tick), .controlChange(channel, .channelVolumeMSB, MIDIData1Value(clamping: volume)))
+}
+
+// The strand balances of each part that `tracks` import as, with the warnings.
+internal func midiVolumeBalances(_ tracks: [[SMFEvent]],
+                                 options: ImportOptions = .default) throws -> (balances: [[Int]], warnings: [ExternWarning]) {
+    let warnings = WarningCollector()
+    let work = try MIDI.Importer().convert(midiVolumeSequence(tracks), options: options, warnings: warnings)
+    let parts = try #require(keyboardBeatParts(of: work))
+
+    return (parts.map { $0.strands.map(\.balance) }, warnings.warnings)
+}
+
+// A quarter note on `channel` at `tick`, for a track in `midiVolumeSequence(_:division:)`.
+internal func midiVolumeNote(_ channel: MIDIChannel,
+                             at tick: UInt = 0) -> [SMFEvent] {
+    [.midi(SMFEventTime(tick), .noteOn(channel, MIDIData1Value(60), MIDIData1Value(80))),
+     .midi(SMFEventTime(tick + 480), .noteOff(channel, MIDIData1Value(60), MIDIData1Value(64)))]
+}
+
+// A format 1 sequence of a track for each of `tracks`, whose events are put in
+// time order and ended.
+internal func midiVolumeSequence(_ tracks: [[SMFEvent]],
+                                 division: SMFDivision = .metrical(SMFTickRate(480))) -> SMFSequence {
+    SMFSequence(format: .format1,
+                division: division,
+                tracks: tracks.map { events in
+                    let sorted = events.sorted { $0.eventTime < $1.eventTime }
+
+                    return SMFTrack(events: sorted + [.meta(sorted.last?.eventTime ?? .zero, .endOfTrack)])
+                })
+}
+
 // A track of one quarter note on `channel`, named `name` (unless empty), with the sustain
 // pedal down over it if `sustain`.
 internal func midiTrack(_ name: String,
@@ -2729,6 +2789,31 @@ internal func ornamentedNoteWork(_ ornamentation: BeatNotes.Ornamentation,
     try part.strandNoteTable.insert(attack: .zero, duration: duration, pitch: .c4, ornamentation: ornamentation)
 
     return standardBeatWork(parts: [part])
+}
+
+// An ABC `%%MIDI` directive with the value `value`.
+internal func midiDirective(_ value: String) throws -> ABCDirective {
+    try ABCDirective(name: #require(ABCDirective.Name(stringValue: "MIDI")), value: value)
+}
+
+// The letters of the notes in the first part that the tune `abc` imports as.
+internal func abcNoteLetters(_ abc: String,
+                             options: ImportOptions = .default) throws -> String {
+    let (work, _) = try readABCWithWarnings(abc, options: options)
+
+    return try #require(standardBeatParts(of: work)?.first).mergedNoteTable
+        .map { String(describing: $0.startPitch.letter).uppercased() }
+        .joined()
+}
+
+// Import options whose library is a lone shawm. It's brass, unlike the
+// catalog's oboe, so that only a match to the library gives that family.
+internal func shawmLibraryOptions() throws -> ImportOptions {
+    let shawm = try #require(Instrument(name: "Shawm",
+                                        shortName: "Shm.",
+                                        profile: Instrument.Profile(family: .brass)))
+
+    return ImportOptions(libraryInstruments: [shawm])
 }
 
 // swiftlint:enable file_length

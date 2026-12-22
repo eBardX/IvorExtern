@@ -15,73 +15,57 @@ extension MusicXML.Importer {
     // MARK: Internal Type Methods
 
     // Gives each of a part's `strands` the instruments its notes name (see
-    // `instrumentSegments`), at the volume of the first: one louder or
-    // softer than the part's first `<score-instrument>` gives the strand
-    // that difference as its balance (see `balance(volume:reference:)`), so
-    // a strand's own volume, as the exporter writes it, comes back as
-    // balance, and so do the different volumes other apps give a part's
-    // instruments. Returns the part's instrument table: that of its first
-    // strand with no balance, or else its first strand's; and any strand whose
-    // instruments differ from it, volume aside, gets one of its own.
+    // `instrumentSegments`), and the balance that the volume of the first
+    // gives, measured from the default volume, which is where a balance the
+    // exporter wrote started. A strand whose instruments have different
+    // volumes is reported, since a balance can't change. Returns the part's
+    // instrument table, its first strand's; any strand whose instruments
+    // differ from it gets one of its own.
     internal static func assignInstruments(to strands: inout [Strand<BeatTime, Pitch>],
                                            segments: [[(time: BeatTime, id: String?)]],
                                            scorePart: MusicXML.ScorePart,
                                            transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)],
                                            instruments: InstrumentCollector,
                                            warnings: inout [ExternWarning.Kind: Int]) -> InstrumentTable<BeatTime> {
-        let firstInstrumentID = scorePart.instrument.first?.id
-        let referenceVolume = _volume(scorePart, id: firstInstrumentID)
         let defaultVolume = Double(defaultChannelVolume) * 100 / 127
-        let balances = segments.map { strandSegments in
-            balance(volume: _volume(scorePart, id: strandSegments.first?.id ?? firstInstrumentID) ?? defaultVolume,
-                    reference: referenceVolume ?? defaultVolume) ?? 0
-        }
-        let referenceIndex = balances.firstIndex(of: 0) ?? 0
-        var strandWarnings: [[ExternWarning.Kind: Int]] = []
-        let strandTables = segments.indices.map { index in
+        var partTable: InstrumentTable<BeatTime>?
+
+        for index in strands.indices {
+            let volumes = segments[index].map { _volume(scorePart, id: $0.id) ?? defaultVolume }
+            let volume = volumes.first ?? defaultVolume
+            let (balance, isClamped) = importedBalance(volume: volume,
+                                                       reference: defaultVolume)
+
+            strands[index].balance = balance
+
+            if isClamped {
+                warnings[.clampedVolume, default: 0] += 1
+            }
+
+            if volumes.contains(where: { $0 != volume }) {
+                warnings[.ignoredVolumeChange, default: 0] += 1
+            }
+
             var tableWarnings: [ExternWarning.Kind: Int] = [:]
-            let balance = balances[index]
             let table = makeInstrumentTable(scorePart,
                                             segments: segments[index],
                                             transpositionEvents: transpositionEvents,
                                             instruments: instruments,
-                                            warnings: &tableWarnings) { id in
-                //
-                // A balanced strand's volumes are its instruments' own, scaled back, if the part's
-                // first has one; if not, the exporter scaled the default, which isn't kept.
-                //
-                guard let volume = _volume(scorePart, id: id)
-                else { return nil }
+                                            warnings: &tableWarnings)
 
-                guard balance != 0
-                else { return volume }
+            if let partTable {
+                guard !_sameInstruments(table, partTable)
+                else { continue }
 
-                guard referenceVolume != nil
-                else { return nil }
-
-                return (volume / balanceFactor(balance) * 100).rounded() / 100
+                strands[index].instrumentTable = table
+            } else {
+                partTable = table
             }
 
-            strandWarnings.append(tableWarnings)
-
-            return table
-        }
-        let instrumentTable = strandTables.isEmpty ? InstrumentTable<BeatTime>() : strandTables[referenceIndex]
-
-        if strandTables.indices.contains(referenceIndex) {
-            warnings.merge(strandWarnings[referenceIndex], uniquingKeysWith: +)
+            warnings.merge(tableWarnings, uniquingKeysWith: +)
         }
 
-        for index in strands.indices {
-            strands[index].balance = balances[index]
-
-            if index != referenceIndex, !_sameInstruments(strandTables[index], instrumentTable) {
-                strands[index].instrumentTable = strandTables[index]
-                warnings.merge(strandWarnings[index], uniquingKeysWith: +)
-            }
-        }
-
-        return instrumentTable
+        return partTable ?? InstrumentTable<BeatTime>()
     }
 
     // The `<score-instrument>` a strand plays from each time on, the first
@@ -148,15 +132,12 @@ extension MusicXML.Importer {
     // from each time on (see `instrumentSegments`). Each entry refers to the
     // definition `instruments` collects for its `<score-instrument>`'s name
     // (see `convertToInstrumentName(_:)`) and abbreviation and its
-    // `<midi-instrument>`'s program and bank; `volume` gives the volume to
-    // keep for it, which goes, with its unpitched note, in the entry's extras
-    // where it takes over. With nothing that names an instrument (no name, no
+    // `<midi-instrument>`'s program and bank; its unpitched note goes in the
+    // entry's extras where it takes over. With nothing that names an instrument (no name, no
     // program or unpitched note), the part's own name is tried, then its
     // abbreviation, and gives a definition only if it matches the catalog: a
     // part named "Melody" gets an empty table, and the work's default plays
-    // it. A `<midi-instrument>` that carries only volume data still produces
-    // an entry there, one that returns to the default, so that the volume has
-    // somewhere to attach and doesn't vanish on import. Its channel isn't instrument data: it goes
+    // it. The channel of a `<midi-instrument>` isn't instrument data: it goes
     // in the part's own extras instead (see `_makeExtras`).
     //
     // Each transposition the part's `<transpose>` (or a concert score's
@@ -171,8 +152,7 @@ extension MusicXML.Importer {
                                              segments: [(time: BeatTime, id: String?)],
                                              transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)],
                                              instruments: InstrumentCollector,
-                                             warnings: inout [ExternWarning.Kind: Int],
-                                             volume: (String?) -> Double?) -> InstrumentTable<BeatTime> {
+                                             warnings: inout [ExternWarning.Kind: Int]) -> InstrumentTable<BeatTime> {
         var soundIDs: [String?: Instrument.SoundID?] = [:]
 
         for id in segments.map(\.id) where soundIDs[id] == nil {
@@ -228,22 +208,14 @@ extension MusicXML.Importer {
                                             soundID: soundID,
                                             hint: hint,
                                             transposition: transposition,
-                                            fallbackName: partName)
+                                            fallbackName: partName,
+                                            isNamedByProgram: scoreInstrument?.name.normalizingWhitespace().nilIfEmpty == nil)
         }
 
         func extras(_ id: String?) -> Extras? {
-            let midiInstrument = _midiInstrument(scorePart, id: id)
-            var elements: [Extra] = []
-
-            if let volume = volume(id) {
-                elements.append(Extra(name: Extra.midiVolume.name, values: [.double(volume)]))
+            _midiInstrument(scorePart, id: id)?.midiUnpitched.map { unpitched in
+                Extras(elements: [Extra(name: Extra.midiUnpitched.name, values: [.int(Int(unpitched.uintValue))])])
             }
-
-            if let unpitched = midiInstrument?.midiUnpitched {
-                elements.append(Extra(name: Extra.midiUnpitched.name, values: [.int(Int(unpitched.uintValue))]))
-            }
-
-            return elements.isEmpty ? nil : Extras(elements: elements)
         }
 
         var instrumentTable = InstrumentTable<BeatTime>()
@@ -296,12 +268,11 @@ extension MusicXML.Importer {
     }
 
     // Whether two instrument tables name the same definitions at the same
-    // times, with the same extras but volume, which a strand's balance
-    // carries.
+    // times, with the same extras.
     private static func _sameInstruments(_ lhs: InstrumentTable<BeatTime>,
                                          _ rhs: InstrumentTable<BeatTime>) -> Bool {
-        func entries(_ table: InstrumentTable<BeatTime>) -> [(BeatTime, InstrumentID?, [Extra])] {
-            table.map { ($0.time, $0.instrumentID, $0.extras?.elements.filter { $0.name != Extra.midiVolume.name } ?? []) }
+        func entries(_ table: InstrumentTable<BeatTime>) -> [(BeatTime, InstrumentID?, Extras?)] {
+            table.map { ($0.time, $0.instrumentID, $0.extras) }
         }
 
         let (lhsEntries, rhsEntries) = (entries(lhs), entries(rhs))

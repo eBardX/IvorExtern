@@ -697,27 +697,6 @@ extension MIDIExporterTests {
     }
 
     @Test
-    func convert_negativeMidiVolume_writesNoChannelVolume() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
-
-        instrumentTable.insert(time: .zero,
-                               instrumentID: instrumentID("Vibraphone"),
-                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(-5)])]))
-
-        let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
-                        instrumentTable: instrumentTable)
-        let sequence = try MIDI.Exporter().convert(Work(name: "Test",
-                                                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
-                                                        instruments: testInstruments(),
-                                                        defaultInstrumentID: vanillaID))
-
-        #expect(!sequence.tracks[1].events.contains {
-            if case .midi(_, .controlChange(_, .channelVolumeMSB, _)) = $0 { true } else { false }
-        })
-    }
-
-    @Test
     func convert_noPedals_writesNoPedalEvents() throws {
         #expect(try midiExportedPedalEvents([:]).isEmpty)
     }
@@ -1742,42 +1721,6 @@ extension MIDIExporterTests {
         }
 
         #expect(midiPan == 9_001)
-    }
-
-    @Test
-    func roundTrip_midiVolume_preservesExactValue() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
-
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
-
-        var instrumentTable = InstrumentTable<BeatTime>()
-
-        instrumentTable.insert(time: BeatTime(0),
-                               instrumentID: instrumentID("Acoustic Grand Piano"),
-                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(90)])]))
-
-        let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
-        let work = Work(name: "Volume",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
-                        instruments: testInstruments(),
-                        defaultInstrumentID: vanillaID)
-
-        let recovered = try roundTrip(work,
-                                      exporter: MIDI.Exporter(),
-                                      importer: MIDI.Importer(),
-                                      fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
-
-        var volume: Double?
-
-        for entry in recoveredPart.instrumentTable {
-            volume = doubleValue(entry.extras, .midiVolume)
-        }
-
-        // CC 7 is 7-bit (0-127), so the round trip through the 0-100 percent
-        // scale isn't exact to arbitrary precision — 90% -> round(90/100*127)
-        // = 114 -> 114/127*100 ≈ 89.76.
-        #expect(try abs(#require(volume) - 90) < 1)
     }
 
     @Test

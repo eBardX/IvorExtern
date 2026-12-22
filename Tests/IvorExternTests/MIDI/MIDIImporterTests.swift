@@ -178,6 +178,40 @@ extension MIDIImporterTests {
     }
 
     @Test
+    func convert_libraryInstruments_fileNameWins() throws {
+        let channel = MIDIChannel(1)
+        let instrumentName = try #require(SMFText(stringValue: "Oboe"))
+        let trackName = try #require(SMFText(stringValue: "Shawm"))
+        let sequence = midiVolumeSequence([[.meta(.zero, .sequenceTrackName(trackName)),
+                                            .meta(.zero, .instrumentName(instrumentName)),
+                                            .midi(.zero, .programChange(channel, MIDIProgram(69)))] + midiVolumeNote(channel),
+                                           []])
+        let work = try MIDI.Importer().convert(sequence, options: shawmLibraryOptions())
+        let instrumentID = try #require(keyboardBeatParts(of: work)?.first?.instrumentTable.first?.instrumentID)
+
+        #expect(work.instruments[instrumentID]?.name == "Oboe")
+        #expect(work.instruments[instrumentID]?.shortName == nil)
+        #expect(work.instruments[instrumentID]?.profile.family == .brass)
+    }
+
+    @Test
+    func convert_libraryInstruments_trackNameMatches() throws {
+        let channel = MIDIChannel(1)
+        let name = try #require(SMFText(stringValue: "Shawm"))
+        let sequence = midiVolumeSequence([[.meta(.zero, .sequenceTrackName(name)),
+                                            .midi(.zero, .programChange(channel, MIDIProgram(69)))] + midiVolumeNote(channel),
+                                           []])
+        let work = try MIDI.Importer().convert(sequence, options: shawmLibraryOptions())
+
+        let instrumentID = try #require(keyboardBeatParts(of: work)?.first?.instrumentTable.first?.instrumentID)
+
+        #expect(work.instruments[instrumentID]?.name == "Shawm")
+        #expect(work.instruments[instrumentID]?.profile.defaultProgram?.program == 69)
+        #expect(work.instruments[instrumentID]?.shortName == "Shm.")
+        #expect(work.instruments[instrumentID]?.profile.family == .brass)
+    }
+
+    @Test
     func convert_metaEvents_populateInfo() throws {
         let key = MIDIData1Value(60)
         let conductor = SMFTrack(events: [.meta(.zero, .copyright(SMFText("(C) 1998 Acme"))),

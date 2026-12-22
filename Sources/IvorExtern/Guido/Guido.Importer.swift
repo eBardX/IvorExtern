@@ -79,7 +79,8 @@ extension Guido.Importer {
         let partNames = zip(validated.voices, contexts).map { voice, context in
             normalizeName(context.instrumentName ?? determinePartName(voice))
         }
-        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(partNames))
+        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(partNames),
+                                              library: options.libraryInstruments)
         let voices = zip(partNames, contexts).map { name, context in
             Part(name: name,
                  noteTable: context.noteTable,
@@ -210,7 +211,8 @@ extension Guido.Importer {
                 instruments.instrumentID(name: $0,
                                          program: event.tag.midi.map { $0 + 1 },
                                          hint: pitchClass.map { .pitchClass($0) },
-                                         transposition: pitchClass.flatMap { makeTransposition(soundingPitchClass: $0) })
+                                         transposition: pitchClass.flatMap { makeTransposition(soundingPitchClass: $0) },
+                                         isNamedByProgram: event.tag.instrumentName.normalizingWhitespace().isEmpty)
             }
             let isUnpreceded = idx == 0 && firstAttack.map { $0 >= event.beatTime } ?? true
 

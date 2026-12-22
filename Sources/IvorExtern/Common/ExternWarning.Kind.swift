@@ -7,6 +7,10 @@ extension ExternWarning {
     /// The kind of loss or approximation an ``ExternWarning`` reports.
     public enum Kind: String {
 
+        /// A voice, channel or strand whose volume is too low for a strand’s balance, given the
+        /// lowest balance there is. A silent one is counted too.
+        case clampedVolume
+
         /// A dropped caesura: the format has no caesura.
         case droppedCaesura
 
@@ -18,7 +22,7 @@ extension ExternWarning {
         /// format can only put a fermata on a note or rest, or before a bar line.
         case droppedFermata
 
-        /// A dropped MusicXML sound ID of an instrument: it isn’t one of MusicXML’s standard sounds.
+        /// A dropped MusicXML sound ID of an instrument: it isn’t in the form of a sound ID.
         case droppedInstrumentSound
 
         /// A dropped MusicXML `<non-arpeggiate>` bracket: it has no effect on playback, and the
@@ -39,6 +43,10 @@ extension ExternWarning {
         /// An ignored later `%%score` or `%%staves` directive: only a tune’s first lays out its
         /// voices.
         case ignoredScoreLayout
+
+        /// A voice, channel or strand whose volume changes later on, kept at its first volume: a
+        /// strand’s balance is fixed.
+        case ignoredVolumeChange
 
         /// A strand whose instrument transposes differently from its part’s, written at the part’s
         /// transposition: the format writes one transposition per part or voice. It still sounds as

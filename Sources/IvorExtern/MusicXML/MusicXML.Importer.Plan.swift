@@ -29,8 +29,12 @@ extension MusicXML.Importer {
 
         // MARK: Internal Initializers
 
-        internal init(_ score: MusicXML.Score) throws(MusicXML.Error) {
-            self.order = try Self._playOrder(Self._measures(score))
+        // Without `playsRepeats`, every measure is visited once, as written.
+        internal init(_ score: MusicXML.Score,
+                      playsRepeats: Bool = true) throws(MusicXML.Error) {
+            let measures = Self._measures(score)
+
+            self.order = playsRepeats ? try Self._playOrder(measures) : Array(measures.indices)
         }
 
         // MARK: Internal Instance Properties

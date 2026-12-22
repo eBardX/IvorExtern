@@ -183,6 +183,17 @@ extension ABCFunctionsTests {
         #expect(convertToChannel(directive) == nil)
     }
 
+    @Test(arguments: [("control 7 0", 0), ("Control  7  127", 127)])
+    func convertToChannelVolume_controlSeven_returnsVolume(value: String,
+                                                           volume: Int) throws {
+        #expect(try convertToChannelVolume(midiDirective(value)) == volume)
+    }
+
+    @Test(arguments: ["control 7", "control 7 128", "control 7 -1", "control 10 64", "control bass 7 50", "program 7 50"])
+    func convertToChannelVolume_otherDirective_returnsNil(value: String) throws {
+        #expect(try convertToChannelVolume(midiDirective(value)) == nil)
+    }
+
     @Test
     func convertToDynamic_ignoresCase() throws {
         let name = try #require(ABCDecoration.Name(stringValue: "FF"))
@@ -479,5 +490,11 @@ extension ABCFunctionsTests {
         let tune = try #require(ABCTune(header: header, body: []))
 
         #expect(IvorExtern.determineWorkName(tune).isEmpty)
+    }
+
+    @Test(arguments: [("program 40", true), ("PROGRAM 2 40", true), ("voice instrument=1", true), ("channel 3", false), ("", false)])
+    func isInstrumentDirective_onlyProgramAndVoice(value: String,
+                                                   expected: Bool) throws {
+        #expect(try isInstrumentDirective(midiDirective(value)) == expected)
     }
 }

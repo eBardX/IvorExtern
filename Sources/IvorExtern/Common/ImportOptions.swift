@@ -26,15 +26,23 @@ public struct ImportOptions {
     ///                                         default.
     /// - Parameter dropEmptyStavesAndVoices:   Whether staves and voices with no notes are
     ///                                         dropped, or `nil` for the format’s default.
+    /// - Parameter playsRepeats:               Whether repeats are played out, or `nil` for the
+    ///                                         format’s default.
+    /// - Parameter libraryInstruments:         The user’s own instrument definitions, to match
+    ///                                         instruments to before the catalog.
     public init(pedalSimplification: Pedal.SimplifyMode? = nil,
                 strandsFromVoices: Bool? = nil,
                 joinBracedParts: Bool? = nil,
                 joinTracksSharingChannel: Bool? = nil,
-                dropEmptyStavesAndVoices: Bool? = nil) {
+                dropEmptyStavesAndVoices: Bool? = nil,
+                playsRepeats: Bool? = nil,
+                libraryInstruments: [Instrument] = []) {
         self.dropEmptyStavesAndVoices = dropEmptyStavesAndVoices
         self.joinBracedParts = joinBracedParts
         self.joinTracksSharingChannel = joinTracksSharingChannel
+        self.libraryInstruments = libraryInstruments
         self.pedalSimplification = pedalSimplification
+        self.playsRepeats = playsRepeats
         self.strandsFromVoices = strandsFromVoices
     }
 
@@ -61,11 +69,27 @@ public struct ImportOptions {
     /// MIDI’s default is on.
     public var joinTracksSharingChannel: Bool?
 
+    /// The user’s own instrument definitions, which every format matches a file’s instruments to,
+    /// by name, before the catalog (see ``/IvorInstrument/InstrumentMatcher``). An instrument
+    /// that matches one gets a copy of it under the file’s own labels, or under the definition’s
+    /// own name if the file gives only a program.
+    ///
+    /// The default is empty.
+    public var libraryInstruments: [Instrument]
+
     /// The way to simplify each imported pedal table, with
     /// ``/IvorModel/PedalTable/simplify(_:)``, or `nil` to keep the tables as read.
     ///
     /// The default is `nil`.
     public var pedalSimplification: Pedal.SimplifyMode?
+
+    /// A Boolean value indicating whether repeats, endings, jumps such as a da capo, and an ABC
+    /// tune’s part sequence are played out, or `nil` for the format’s default. With this off,
+    /// each measure is read once, in the order it’s written, every ending included, which suits
+    /// analysis better than listening.
+    ///
+    /// ABC’s and MusicXML’s default is on. Guido’s repeats are never played out.
+    public var playsRepeats: Bool?
 
     /// A Boolean value indicating whether each notated voice becomes a strand of its own,
     /// whatever the staves, or `nil` for the format’s default.
@@ -105,6 +129,9 @@ extension ImportOptions {
 
         case .pedalSimplification:
             nil
+
+        case .playsRepeats:
+            playsRepeats
 
         case .strandsFromVoices:
             strandsFromVoices

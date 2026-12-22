@@ -23,7 +23,6 @@ extension MIDIImporterInstrumentsTests {
                                                                 [.midi(.zero, .controlChange(channel, .bankSelectMSB, MIDIData1Value(1))),
                                                                  .midi(.zero, .controlChange(channel, .bankSelectLSB, MIDIData1Value(2)))],
                                                                 [],
-                                                                [],
                                                                 nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 collector)
@@ -40,7 +39,6 @@ extension MIDIImporterInstrumentsTests {
         let instrumentTable = MIDI.Importer.makeInstrumentTable([.midi(.zero, .programChange(channel, MIDIProgram(49)))],
                                                                 [.midi(.zero, .controlChange(channel, .bankSelectMSB, MIDIData1Value(1)))],
                                                                 [],
-                                                                [],
                                                                 nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 collector)
@@ -51,26 +49,10 @@ extension MIDIImporterInstrumentsTests {
     }
 
     @Test
-    func makeInstrumentTable_channelVolume_becomesTheEntrysMidiVolume() throws {
-        let channel = MIDIChannel(1)
-        let instrumentTable = MIDI.Importer.makeInstrumentTable([.midi(.zero, .programChange(channel, MIDIProgram(74)))],
-                                                                [],
-                                                                [.midi(.zero, .controlChange(channel, .channelVolumeMSB, MIDIData1Value(127)))],
-                                                                [],
-                                                                nil,
-                                                                MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
-                                                                InstrumentCollector())
-        let entry = try #require(instrumentTable.first)
-
-        #expect(doubleValue(entry.extras, .midiVolume) == 100)
-    }
-
-    @Test
     func makeInstrumentTable_instrumentName_namesTheDefinition() throws {
         let collector = InstrumentCollector()
         let name = try #require(SMFText(stringValue: "Flauto  1"))
         let instrumentTable = MIDI.Importer.makeInstrumentTable([.midi(.zero, .programChange(MIDIChannel(1), MIDIProgram(74)))],
-                                                                [],
                                                                 [],
                                                                 [.meta(.zero, .instrumentName(name))],
                                                                 nil,
@@ -89,7 +71,6 @@ extension MIDIImporterInstrumentsTests {
         let instrumentTable = MIDI.Importer.makeInstrumentTable([.midi(.zero, .programChange(channel, MIDIProgram(41))),
                                                                  .midi(SMFEventTime(960), .programChange(channel, MIDIProgram(41)))],
                                                                 [],
-                                                                [],
                                                                 [.meta(SMFEventTime(480), .instrumentName(name))],
                                                                 nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
@@ -105,7 +86,6 @@ extension MIDIImporterInstrumentsTests {
         let instrumentTable = MIDI.Importer.makeInstrumentTable([],
                                                                 [],
                                                                 [],
-                                                                [],
                                                                 nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 InstrumentCollector())
@@ -117,7 +97,6 @@ extension MIDIImporterInstrumentsTests {
     func makeInstrumentTable_programChange_takesItsGeneralMIDIName() throws {
         let collector = InstrumentCollector()
         let instrumentTable = MIDI.Importer.makeInstrumentTable([.midi(.zero, .programChange(MIDIChannel(1), MIDIProgram(41)))],
-                                                                [],
                                                                 [],
                                                                 [],
                                                                 nil,
@@ -140,7 +119,6 @@ extension MIDIImporterInstrumentsTests {
                                                                  .midi(SMFEventTime(960), .programChange(channel, MIDIProgram(41)))],
                                                                 [],
                                                                 [],
-                                                                [],
                                                                 nil,
                                                                 MIDI.BeatMap(division: .metrical(SMFTickRate(480))),
                                                                 InstrumentCollector())
@@ -156,7 +134,6 @@ extension MIDIImporterInstrumentsTests {
         let collector = InstrumentCollector()
         let channel = MIDIChannel(1)
         let instrumentTable = MIDI.Importer.makeInstrumentTable([.midi(.zero, .programChange(channel, MIDIProgram(89)))],
-                                                                [],
                                                                 [],
                                                                 [],
                                                                 "Violin",

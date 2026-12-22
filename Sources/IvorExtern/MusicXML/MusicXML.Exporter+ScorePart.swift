@@ -93,7 +93,7 @@ extension MusicXML.Exporter {
         if first != nil || elevation != nil || midiChannel != nil || hasMore {
             let defaultEntry = (instrumentID: work.defaultInstrumentID, extras: Extras?.none)
 
-            firstID = declare(first ?? defaultEntry, balance: 0, elevation: elevation, midiChannel: midiChannel)
+            firstID = declare(first ?? defaultEntry, balance: part.strands.first?.balance ?? 0, elevation: elevation, midiChannel: midiChannel)
 
             for (strand, entries) in zip(part.strands, strandEntries) {
                 var timeline: [(time: BeatTime, id: String)] = []
@@ -121,11 +121,10 @@ extension MusicXML.Exporter {
 
     // MARK: Private Type Methods
 
-    // A `<midi-instrument>` volume, a percentage, scaled by `balance`,
-    // to four decimal places, so that the balance and volume read back.
-    private static func _balancedVolume(_ volume: Double?,
-                                        balance: Int) -> Double {
-        let base = volume ?? Double(defaultChannelVolume) * 100 / 127
+    // The default channel volume (CC 7), as a percentage, scaled by
+    // `balance`, to four decimal places, so that the balance reads back.
+    private static func _balancedVolume(_ balance: Int) -> Double {
+        let base = Double(defaultChannelVolume) * 100 / 127
 
         return (min(base * balanceFactor(balance), 100) * 10_000).rounded() / 10_000
     }
@@ -154,14 +153,13 @@ extension MusicXML.Exporter {
     // One `<score-instrument>`, named and abbreviated as the definition is,
     // with its sound ID as `<instrument-sound>`, and the `<midi-instrument>` that goes with it if it has anything to
     // say: the program and bank the definition sounds as (see
-    // `Instrument.generalMIDIProgram`), and the entry's volume and unpitched
-    // note, the latter else derived from the name.
+    // `Instrument.generalMIDIProgram`), and the entry's unpitched note, else
+    // one derived from the name.
     //
     // A strand's balance scales the volume, which scales channel volume
     // (CC 7) and so follows the same curve as velocity (see
-    // `balanceFactor(_:)`): from the entry's volume, or else from
-    // `defaultChannelVolume`, clamped to 100. A positive balance on a loud
-    // part loses its top.
+    // `balanceFactor(_:)`), from `defaultChannelVolume` and clamped to 100,
+    // so a balance above +4 dB loses its top.
     private static func _makeInstrumentDeclaration(id instrumentID: String,
                                                    instrument: Instrument,
                                                    extras: Extras?,
@@ -180,12 +178,11 @@ extension MusicXML.Exporter {
         let exactUnpitched = intValue(extras, .midiUnpitched)
         let derivedUnpitched = generalMIDIPercussionNote(name: instrument.name).map { $0 + 1 }
         let midiUnpitched = (exactUnpitched ?? derivedUnpitched).flatMap(UInt.init(exactly:)).flatMap(MXLMidi128.init(uintValue:))
-        let volume = balance == 0 ? doubleValue(extras, .midiVolume) : _balancedVolume(doubleValue(extras, .midiVolume), balance: balance)
+        let volume = balance == 0 ? nil : _balancedVolume(balance)
 
         // `<midi-program>` is optional per the MusicXML schema, so a part
-        // with only a channel, or an entry returning to the default imported
-        // from a volume-only `<midi-instrument>` (see
-        // `MusicXML.Importer._makeInstrumentTable`), still round-trips its
+        // with only a channel, or a strand with only a balance, still
+        // round-trips its
         // data even though no program can be derived for it — emitting the
         // element on any one field being present, not gating the whole thing
         // on `midiProgram` alone.

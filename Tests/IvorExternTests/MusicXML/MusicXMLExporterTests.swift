@@ -1197,8 +1197,7 @@ extension MusicXMLExporterTests {
 
         instrumentTable.insert(time: BeatTime(0),
                                instrumentID: instrumentID("Acoustic Grand Piano", program: 1),
-                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(80)]),
-                                                         Extra(name: Extra.midiUnpitched.name, values: [.int(38)])]))
+                               extras: Extras(elements: [Extra(name: Extra.midiUnpitched.name, values: [.int(38)])]))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "InstrumentExtras",
@@ -1213,17 +1212,14 @@ extension MusicXMLExporterTests {
         let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
 
         var program: Int?
-        var volume: Double?
         var unpitched: Int?
 
         for entry in recoveredPart.instrumentTable {
             program = instrument(entry.instrumentID, in: recovered).profile.defaultProgram?.program
-            volume = doubleValue(entry.extras, .midiVolume)
             unpitched = intValue(entry.extras, .midiUnpitched)
         }
 
         #expect(program == 1)
-        #expect(volume == 80)
         #expect(unpitched == 38)
     }
 

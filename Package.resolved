@@ -1,5 +1,5 @@
 {
-  "originHash" : "0507a11d32982ce8ac1b0df030af333b121511a289c8f6ab295fdf53f91d9d20",
+  "originHash" : "d09a810ba9f1145f08fd7953a0db324755481683ac9677665e98deb2538762cc",
   "pins" : [
     {
       "identity" : "bigint",
@@ -51,8 +51,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorInstrument.git",
       "state" : {
-        "revision" : "1b4be30d5bbe0fe4a934e3c027b4c002069c30fa",
-        "version" : "0.6.0"
+        "revision" : "704ff4f023844eb5ec79013b1c2238baa5c95f86",
+        "version" : "0.7.0"
       }
     },
     {
@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorModel.git",
       "state" : {
-        "revision" : "eb858592bd4819ee4eec71a1d3fff63a47f0dea5",
-        "version" : "0.84.0"
+        "revision" : "7921b11f4499da1038383b60183eb6f06b4360e8",
+        "version" : "0.85.0"
       }
     },
     {

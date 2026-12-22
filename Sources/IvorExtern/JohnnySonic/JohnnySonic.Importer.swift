@@ -22,9 +22,10 @@ extension JohnnySonic.Importer {
 
     // MARK: Internal Instance Methods
 
-    internal func convert(_ score: JohnnySonic.Score) throws(JohnnySonic.Error) -> Work {
+    internal func convert(_ score: JohnnySonic.Score,
+                          options: ImportOptions = .default) throws(JohnnySonic.Error) -> Work {
         do {
-            return try Self._convert(score: score)
+            return try Self._convert(score: score, options: options)
         } catch let error as any EnhancedError {
             throw JohnnySonic.Error.convertFailure(error)
         } catch {
@@ -70,7 +71,8 @@ extension JohnnySonic.Importer {
     // frequency (negative pitch), and what that number was, is read
     // straight from the validated score — both branches walk
     // `activeCommands` directly, and neither goes through a resolver.
-    private static func _convert(score: JohnnySonic.Score) throws -> Work {
+    private static func _convert(score: JohnnySonic.Score,
+                                 options: ImportOptions) throws -> Work {
         let (normalized, _) = JohnnySonic.Normalizer().normalize(score)
         let (validated, issues) = try JohnnySonic.Validator().validate(normalized)
 
@@ -84,7 +86,7 @@ extension JohnnySonic.Importer {
         // follow — parking material after it is a common DKM convention.
         let activeCommands = _commands(precedingEndIn: validated.commands)
         let tempoMap = _makeTempoMap(activeCommands)
-        let instruments = InstrumentCollector()
+        let instruments = InstrumentCollector(library: options.libraryInstruments)
 
         var hasPitchesNotes = false
         var hasAbsolutePitch = false
@@ -407,7 +409,7 @@ extension JohnnySonic.Importer: ImporterProtocol {
             else { throw JohnnySonic.Error.parseFailure(nil) }
 
             let score = try JohnnySonic.Parser().parse(data)
-            let work = try convert(score)
+            let work = try convert(score, options: options)
 
             return [work]
 

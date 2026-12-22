@@ -134,6 +134,23 @@ extension JohnnySonicImporterTests {
     }
 
     @Test
+    func convert_libraryInstruments_noteInstrumentMatches() throws {
+        let note = DKMPitchesNote(startBeat: 0,
+                                  duration: 1,
+                                  volume: 1,
+                                  location: 0,
+                                  startPitch: 60,
+                                  endPitch: 60,
+                                  instrument: "Shawm")
+        let score = JohnnySonic.Score(commands: [.pitchesNote(note), .end])
+        let work = try JohnnySonic.Importer().convert(score, options: shawmLibraryOptions())
+        let part = try #require(keyboardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).name == "Shawm")
+        #expect(work.instrument(in: part, at: .zero).profile.family == .brass)
+    }
+
+    @Test
     func convert_nonContiguousTempoLines_holdsTempoAcrossGap() throws {
         let note = DKMPitchesNote(startBeat: 0,
                                   duration: 1,

@@ -27,6 +27,15 @@ extension MusicXMLExporterScorePartTests {
     }
 
     @Test
+    func makeScorePart_firstStrandBalance_isThePartsOnlyDeclaration() {
+        let part = Part(name: "Lead", strands: [Strand(noteTable: quarterNotes([.c5]), balance: -12)])
+        let (scorePart, _) = MusicXML.Exporter.makeScorePart(id: "P1", part: part, work: testWork())
+
+        #expect(scorePart.instrument.map(\.name) == ["Vanilla"])
+        #expect(scorePart.group2.last?.midiInstrument?.volume == 39.4636)
+    }
+
+    @Test
     func makeScorePart_instrumentChange_declaresBothAndChangesAtItsTime() throws {
         var instrumentTable = InstrumentTable<BeatTime>()
 
@@ -77,8 +86,7 @@ extension MusicXMLExporterScorePartTests {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         instrumentTable.insert(time: .zero,
-                               instrumentID: instrumentID("Piano"),
-                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(80)])]))
+                               instrumentID: instrumentID("Piano"))
 
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.c5])),
@@ -88,17 +96,8 @@ extension MusicXMLExporterScorePartTests {
         let (scorePart, partInstruments) = MusicXML.Exporter.makeScorePart(id: "P1", part: part, work: testWork())
 
         #expect(scorePart.instrument.map(\.name) == ["Piano", "Piano", "Piano"])
-        #expect(scorePart.group2.map(\.midiInstrument?.volume) == [80, 56.6357, 100])
+        #expect(scorePart.group2.map(\.midiInstrument?.volume) == [55.7438, 100])
         #expect(timelineIDs(partInstruments) == [["P1-I1"], ["P1-I2"], ["P1-I3"]])
-    }
-
-    @Test
-    func makeScorePart_strandBalanceWithoutVolume_scalesTheDefaultChannelVolume() {
-        let part = Part(name: "Lead", strands: [Strand(noteTable: quarterNotes([.c5]), balance: -12)])
-        let (scorePart, _) = MusicXML.Exporter.makeScorePart(id: "P1", part: part, work: testWork())
-
-        #expect(scorePart.instrument.map(\.name) == ["Vanilla", "Vanilla"])
-        #expect(scorePart.group2.last?.midiInstrument?.volume == 39.4636)
     }
 
     @Test

@@ -15,6 +15,7 @@ extension ImportOptionsKeyTests {
                                                .joinBracedParts,
                                                .joinTracksSharingChannel,
                                                .pedalSimplification,
+                                               .playsRepeats,
                                                .strandsFromVoices])
     }
 

@@ -1,6 +1,7 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 @testable import IvorExtern
+import IvorModel
 import Testing
 
 struct MusicXMLImporterPlanTests {
@@ -239,6 +240,28 @@ extension MusicXMLImporterPlanTests {
                                       ""])
 
         #expect(order == [0, 1, 0, 2, 3])
+    }
+
+    @Test
+    func init_playsRepeatsOff_visitsEveryMeasureOnce() throws {
+        let score = try parseMusicXMLScore("""
+            <?xml version="1.0" encoding="UTF-8"?>
+            <score-partwise version="4.0">
+              <part-list>
+                <score-part id="P1"><part-name>P</part-name></score-part>
+              </part-list>
+              <part id="P1">
+                <measure number="1">\(forward)</measure>
+                <measure number="2">\(firstEnding(1))</measure>
+                <measure number="3"><barline location="left"><ending number="2" type="start"/></barline>\
+                <barline location="right"><ending number="2" type="stop"/></barline></measure>
+                <measure number="4"><sound dacapo="yes"/></measure>
+              </part>
+            </score-partwise>
+            """)
+
+        #expect(try MusicXML.Importer.Plan(score).order == [0, 1, 0, 2, 3, 0, 2, 3])
+        #expect(try MusicXML.Importer.Plan(score, playsRepeats: false).order == [0, 1, 2, 3])
     }
 
     @Test

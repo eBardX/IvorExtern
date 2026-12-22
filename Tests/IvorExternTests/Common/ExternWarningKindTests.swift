@@ -18,12 +18,19 @@ extension ExternWarningKindTests {
 
     @Test
     func rawValue_eachCase() {
+        #expect(ExternWarning.Kind.clampedVolume.rawValue == "clampedVolume")
         #expect(ExternWarning.Kind.droppedCaesura.rawValue == "droppedCaesura")
         #expect(ExternWarning.Kind.droppedExecution.rawValue == "droppedExecution")
         #expect(ExternWarning.Kind.droppedFermata.rawValue == "droppedFermata")
+        #expect(ExternWarning.Kind.droppedInstrumentSound.rawValue == "droppedInstrumentSound")
         #expect(ExternWarning.Kind.droppedNonArpeggiate.rawValue == "droppedNonArpeggiate")
         #expect(ExternWarning.Kind.droppedOrnament.rawValue == "droppedOrnament")
         #expect(ExternWarning.Kind.droppedSlash.rawValue == "droppedSlash")
+        #expect(ExternWarning.Kind.ignoredConcertTranspose.rawValue == "ignoredConcertTranspose")
+        #expect(ExternWarning.Kind.ignoredScoreLayout.rawValue == "ignoredScoreLayout")
+        #expect(ExternWarning.Kind.ignoredVolumeChange.rawValue == "ignoredVolumeChange")
+        #expect(ExternWarning.Kind.mismatchedStrandTransposition.rawValue == "mismatchedStrandTransposition")
+        #expect(ExternWarning.Kind.mixedStrandInstruments.rawValue == "mixedStrandInstruments")
         #expect(ExternWarning.Kind.movedFigureAfterNote.rawValue == "movedFigureAfterNote")
         #expect(ExternWarning.Kind.roundedNoteLength.rawValue == "roundedNoteLength")
         #expect(ExternWarning.Kind.splitArpeggio.rawValue == "splitArpeggio")

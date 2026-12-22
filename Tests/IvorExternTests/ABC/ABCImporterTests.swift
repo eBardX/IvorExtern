@@ -547,6 +547,16 @@ extension ABCImporterTests {
     }
 
     @Test
+    func read_libraryInstruments_voiceNameMatches() throws {
+        let (work, _) = try readABCWithWarnings("X:1\nT:Shawm\nL:1/4\nV:1 name=\"Shawm\"\nK:C\nV:1\n%%MIDI program 68\nc|\n",
+                                                options: shawmLibraryOptions())
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(work.instrument(in: part, at: .zero).name == "Shawm")
+        #expect(work.instrument(in: part, at: .zero).profile.family == .brass)
+    }
+
+    @Test
     func read_meterNone_isFree() throws {
         let work = try readABC("""
             X:1
@@ -558,6 +568,27 @@ extension ABCImporterTests {
             """)
 
         #expect(meterSummary(work.meterTable) == ["0 free"])
+    }
+
+    @Test(arguments: [("%%MIDI control 7 100\n", "", 0, []),
+                      ("%%MIDI control 7 100\n", "%%MIDI control 7 71\n", -6, []),
+                      ("", "%%MIDI control 7 71\nc|\n%%MIDI control 7 71\n", -6, []),
+                      ("",
+                       "%%MIDI control 7 71\nc|\n%%MIDI control 7 90\nc|\n%%MIDI control 7 100\n",
+                       -6,
+                       [ExternWarning.Kind.ignoredVolumeChange]),
+                      ("", "%%MIDI control 7 20\n", -12, [.clampedVolume]),
+                      ("", "%%MIDI control 7 0\n", -12, [.clampedVolume])])
+    func read_midiControlSeven_reportsWhatABalanceCantHold(header: String,
+                                                           body: String,
+                                                           balance: Int,
+                                                           kinds: [ExternWarning.Kind]) throws {
+        let (work, warnings) = try readABCWithWarnings("X:1\nT:Volume\nL:1/4\n\(header)K:C\n\(body)c|\n")
+        let parts = try #require(standardBeatParts(of: work))
+
+        #expect(parts.map { $0.strands.map(\.balance) } == [[balance]])
+        #expect(warnings.map(\.kind) == kinds)
+        #expect(warnings.allSatisfy { $0.count == 1 })
     }
 
     @Test
@@ -1027,6 +1058,27 @@ extension ABCImporterTests {
         for noteExtras in extras {
             #expect(stringValue(noteExtras, .articulation) == nil)
         }
+    }
+
+    @Test
+    func read_playsRepeatsOff_readsAnUnplayableSequence() throws {
+        let abc = "X:1\nT:Parts\nL:1/4\nP:AC\nK:C\nP:A\nC|\nP:B\nD|\n"
+
+        #expect(throws: ABC.Error.self) {
+            try readABCWithWarnings(abc)
+        }
+
+        let (work, _) = try readABCWithWarnings(abc, options: ImportOptions(playsRepeats: false))
+
+        #expect(try #require(standardBeatParts(of: work)?.first).mergedNoteTable.map(\.attack) == [.zero, beat(1, 4)])
+    }
+
+    @Test
+    func read_playsRepeatsOff_readsEachBarOnce() throws {
+        let abc = "X:1\nT:Repeats\nL:1/4\nM:1/4\nP:ABA\nK:C\nP:A\n|:C|1 D:|2 E|]\nP:B\nF|\n"
+
+        #expect(try abcNoteLetters(abc) == "CDCEFCDCE")
+        #expect(try abcNoteLetters(abc, options: ImportOptions(playsRepeats: false)) == "CDEF")
     }
 
     @Test

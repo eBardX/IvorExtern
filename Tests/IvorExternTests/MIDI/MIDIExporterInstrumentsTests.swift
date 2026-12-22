@@ -68,24 +68,6 @@ extension MIDIExporterInstrumentsTests {
     }
 
     @Test
-    func instrumentEvents_midiVolumeExtra_writesChannelVolumeBeforeName() {
-        var instrumentTable = InstrumentTable<BeatTime>()
-
-        instrumentTable.insert(time: .zero,
-                               instrumentID: instrumentID("Flute 1", program: 74),
-                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(100)])]))
-
-        let events = MIDI.Exporter.instrumentEvents(instrumentTable,
-                                                    of: testWork(),
-                                                    channel: MIDIChannel(1),
-                                                    tickMap: MIDI.TickMap(tickRate: SMFTickRate(480)))
-
-        #expect(instrumentEventSummary(events) == ["0 cc 7 127",
-                                                   "0 name Flute 1",
-                                                   "0 program 74"])
-    }
-
-    @Test
     func instrumentEvents_nilEntry_readsTheWorksDefault() {
         let flute = instrumentID("Flute 1", program: 74)
         var instrumentTable = InstrumentTable<BeatTime>()

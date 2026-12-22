@@ -73,6 +73,93 @@ extension InstrumentCollectorTests {
     }
 
     @Test
+    func instrumentID_library_beatsTheCatalogOnTheFallbackName() throws {
+        let serpent = try #require(Instrument(name: "Serpent", profile: Instrument.Profile(family: .brass)))
+        let collector = InstrumentCollector(library: [serpent])
+        let instrumentID = try #require(collector.instrumentID(name: "Tuba", program: 59, fallbackName: "Serpent"))
+
+        #expect(collector.instruments[instrumentID]?.name == "Tuba")
+        #expect(collector.instruments[instrumentID]?.profile.family == .brass)
+        #expect(collector.instruments[instrumentID]?.origin == nil)
+    }
+
+    @Test
+    func instrumentID_library_beatsTheCatalogUnderTheFilesLabels() throws {
+        var violin = InstrumentCatalog.Entry.violin.instrument()
+
+        violin.profile.defaultProgram = Instrument.DefaultProgram(program: 111)
+
+        let collector = InstrumentCollector(library: [violin])
+        let plainID = try #require(collector.instrumentID(name: "Violin 1", shortName: "V. 1"))
+        let programID = try #require(collector.instrumentID(name: "Violin 1", program: 41))
+        let plain = try #require(collector.instruments[plainID])
+
+        #expect(plain.name == "Violin 1")
+        #expect(plain.shortName == "V. 1")
+        #expect(plain.profile == violin.profile)
+        #expect(plain.origin == violin.origin)
+        #expect(plain.isEdited)
+        #expect(collector.instruments[programID]?.profile.defaultProgram?.program == 41)
+    }
+
+    @Test
+    func instrumentID_library_meetsRequiresMatch() throws {
+        let serpent = try #require(Instrument(name: "Serpent"))
+
+        #expect(InstrumentCollector(library: [serpent]).instrumentID(name: "Serpent", requiresMatch: true) != nil)
+        #expect(InstrumentCollector().instrumentID(name: "Serpent", requiresMatch: true) == nil)
+    }
+
+    @Test
+    func instrumentID_library_namedByProgram_keepsItsLabels() throws {
+        let serpent = try #require(Instrument(name: "Serpent", shortName: "Srp."))
+        let collector = InstrumentCollector(library: [serpent])
+        let instrumentID = try #require(collector.instrumentID(name: "Tuba",
+                                                               program: 59,
+                                                               fallbackName: "Serpent",
+                                                               isNamedByProgram: true))
+        let instrument = try #require(collector.instruments[instrumentID])
+
+        #expect(instrument.name == "Serpent")
+        #expect(instrument.shortName == "Srp.")
+        #expect(instrument.profile.defaultProgram?.program == 59)
+    }
+
+    @Test
+    func instrumentID_library_namedByProgram_takesTheFilesShortName() throws {
+        let serpent = try #require(Instrument(name: "Serpent", shortName: "Srp."))
+        let collector = InstrumentCollector(library: [serpent])
+        let instrumentID = try #require(collector.instrumentID(name: "Tuba",
+                                                               shortName: "Tba.",
+                                                               fallbackName: "Serpent",
+                                                               isNamedByProgram: true))
+
+        #expect(collector.instruments[instrumentID]?.name == "Serpent")
+        #expect(collector.instruments[instrumentID]?.shortName == "Tba.")
+    }
+
+    @Test
+    func instrumentID_libraryTie_goesOnToTheCatalog() throws {
+        let library = try ["Clarinet in A", "Clarinet in D"].map { try #require(Instrument(name: $0)) }
+        let collector = InstrumentCollector(library: library)
+        let instrumentID = try #require(collector.instrumentID(name: "Clarinet"))
+
+        #expect(collector.instruments[instrumentID]?.origin?.catalogID == InstrumentCatalog.Entry.clarinetInBFlat.catalogID)
+    }
+
+    @Test
+    func instrumentID_libraryVoice_isNotGeneric() throws {
+        let vocals = try #require(Instrument.SoundID(stringValue: "voice.vocals"))
+        let voice = try #require(Instrument(name: "Voice", profile: Instrument.Profile(family: .voice, soundID: vocals)))
+        let collector = InstrumentCollector(library: [voice])
+        let libraryID = try #require(collector.instrumentID(name: "Voice", soundID: vocals))
+        let genericID = try #require(collector.instrumentID(name: "Singer", soundID: vocals))
+
+        #expect(collector.instruments[libraryID] == voice)
+        #expect(collector.genericVoiceIDs == [genericID])
+    }
+
+    @Test
     func instrumentID_matched_byFallbackName() throws {
         let collector = InstrumentCollector()
         let instrumentID = try #require(collector.instrumentID(name: "Choir Aahs",
@@ -147,6 +234,18 @@ extension InstrumentCollectorTests {
                                                                transposition: aClarinet))
 
         #expect(collector.instruments[instrumentID]?.origin?.catalogID == "clarinet-in-a")
+    }
+
+    @Test
+    func instrumentID_matched_namedByProgram_takesTheProgramsName() throws {
+        let collector = InstrumentCollector()
+        let instrumentID = try #require(collector.instrumentID(name: "New Age Pad",
+                                                               program: 89,
+                                                               fallbackName: "Violin",
+                                                               isNamedByProgram: true))
+
+        #expect(collector.instruments[instrumentID]?.name == "New Age Pad")
+        #expect(collector.instruments[instrumentID]?.origin?.catalogID == InstrumentCatalog.Entry.violin.catalogID)
     }
 
     @Test(arguments: [(false, nil),

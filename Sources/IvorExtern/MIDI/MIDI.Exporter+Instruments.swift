@@ -17,8 +17,7 @@ extension MIDI.Exporter {
     // the default reads the work's default): its default program, else the
     // General MIDI instrument its name matches. A definition with neither
     // omits the directive entirely rather than defaulting to program 0. A
-    // definition's bank, and a `midiVolume` extra on the entry, emit a Bank
-    // Select MSB/LSB pair and a Channel Volume event immediately before the
+    // definition's bank emits a Bank Select MSB/LSB pair immediately before the
     // Program Change, MIDI convention order — the reverse of the combine
     // `MIDI.Importer.makeInstrumentTable` does on the way in. The
     // definition's name is also written as an Instrument Name (`FF 04`)
@@ -42,11 +41,6 @@ extension MIDI.Exporter {
                 if let bank {
                     events.append(.midi(eventTime, .controlChange(channel, .bankSelectMSB, bank.msb)))
                     events.append(.midi(eventTime, .controlChange(channel, .bankSelectLSB, bank.lsb)))
-                }
-
-                if let volume = doubleValue(entry.extras, .midiVolume),
-                   let value = UInt(exactly: (volume / 100.0 * 127.0).rounded()).flatMap(MIDIData1Value.init(uintValue:)) {
-                    events.append(.midi(eventTime, .controlChange(channel, .channelVolumeMSB, value)))
                 }
 
                 if let instrumentName = convertToMIDIText(instrument.name) {

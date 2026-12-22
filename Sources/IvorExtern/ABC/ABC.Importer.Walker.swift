@@ -135,7 +135,8 @@ extension ABC.Importer.Walker {
     // seed-state pass, so a header `K:`/`M:`/`L:`/`Q:` field is resolved by
     // exactly the same code path as its mid-body counterpart.
     internal func walk(_ tune: ABCTune,
-                       fileHeader: [ABCHeaderEntry]) throws(ABC.Error) -> [(identity: ABC.Voice?, context: ABC.Importer.Context)] {
+                       fileHeader: [ABCHeaderEntry],
+                       playsRepeats: Bool = true) throws(ABC.Error) -> [(identity: ABC.Voice?, context: ABC.Importer.Context)] {
         let accumulators = Self._routed(tune, fileHeader: fileHeader)
         var results: [(identity: ABC.Voice?, context: ABC.Importer.Context)] = []
         var nextArpeggioGroup: UInt = 1
@@ -143,7 +144,7 @@ extension ABC.Importer.Walker {
         for accumulator in accumulators {
             let plan = ABC.Importer.Plan(items: accumulator.items)
             let context = try _walk(accumulator.items,
-                                    plan.ranges(),
+                                    plan.ranges(playsRepeats: playsRepeats),
                                     voiceClef: accumulator.identity?.clef,
                                     firstArpeggioGroup: nextArpeggioGroup)
 

@@ -262,27 +262,6 @@ internal func convertToArticulationExtra(_ name: ABCDecoration.Name) -> Extra? {
     }
 }
 
-// abc2midi's `%%MIDI control 7 v`, which sets channel volume (CC 7) to `v`,
-// 0–127, as the balance it gives from `defaultChannelVolume` (see
-// `balance(volume:reference:)`); silence is the lowest balance there is.
-// Not `%%MIDI control bass …` or `chord …`, which set the accompaniment's.
-internal func convertToBalance(_ directive: ABCDirective) -> Int? {
-    guard directive.name.stringValue.lowercased() == "midi"
-    else { return nil }
-
-    let tokens = directive.value.split(whereSeparator: \.isWhitespace)
-
-    guard tokens.count == 3,
-          tokens[0].lowercased() == "control",
-          tokens[1] == "7",
-          let volume = Int(tokens[2]),
-          (0...127).contains(volume)
-    else { return nil }
-
-    return balance(volume: Double(volume),
-                   reference: Double(defaultChannelVolume)) ?? Strand<BeatTime, Pitch>.balanceRange.lowerBound
-}
-
 // An ABC duration is a fraction of a whole note, as a beat duration is.
 internal func convertToBeatDuration(_ duration: ABC.Duration) throws(ABC.Error) -> BeatDuration {
     BeatDuration(duration.numberValue)
@@ -305,6 +284,25 @@ internal func convertToChannel(_ directive: ABCDirective) -> Int? {
     else { return nil }
 
     return channel
+}
+
+// abc2midi's `%%MIDI control 7 v`, which sets channel volume (CC 7) to `v`,
+// 0–127. Not `%%MIDI control bass …` or `chord …`, which set the
+// accompaniment's.
+internal func convertToChannelVolume(_ directive: ABCDirective) -> Int? {
+    guard directive.name.stringValue.lowercased() == "midi"
+    else { return nil }
+
+    let tokens = directive.value.split(whereSeparator: \.isWhitespace)
+
+    guard tokens.count == 3,
+          tokens[0].lowercased() == "control",
+          tokens[1] == "7",
+          let volume = Int(tokens[2]),
+          (0...127).contains(volume)
+    else { return nil }
+
+    return volume
 }
 
 // A decoration's `name` is open, matched against a rendering program's own

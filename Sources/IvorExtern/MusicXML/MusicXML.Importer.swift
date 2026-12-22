@@ -38,8 +38,9 @@ extension MusicXML.Importer {
 
     // MARK: Private Type Properties
 
-    // MusicXML's defaults for the on-or-off import options: every one off.
-    private static let optionDefaults: [ImportOptions.Key: Bool] = [:]
+    // MusicXML's defaults for the on-or-off import options: only repeats are
+    // on.
+    private static let optionDefaults: [ImportOptions.Key: Bool] = [.playsRepeats: true]
 
     // MARK: Private Type Methods
 
@@ -94,7 +95,7 @@ extension MusicXML.Importer {
         guard case let .scorePartwise(score) = validated.content
         else { throw MusicXML.Error.unsupportedScoreFormat("opus") }
 
-        let plan = try Plan(score)
+        let plan = try Plan(score, playsRepeats: options.isOn(.playsRepeats, defaults: optionDefaults))
         let results = try Walker().walk(score, order: plan.order)
 
         for (kind, count) in results.flatMap(\.warningCounts) {
@@ -104,7 +105,8 @@ extension MusicXML.Importer {
         let groupNames = _groupNames(score)
         let strandsFromVoices = options.isOn(.strandsFromVoices, defaults: optionDefaults)
         var strandWarnings: [ExternWarning.Kind: Int] = [:]
-        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { normalizeName($0.part.part.name.value) }))
+        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { normalizeName($0.part.part.name.value) }),
+                                              library: options.libraryInstruments)
         var parts = results.map {
             _convert($0,
                      groupName: groupNames[$0.part.part.id],
@@ -496,6 +498,10 @@ extension MusicXML.Importer: ImporterProtocol {
 
     // MARK: Internal Instance Properties
 
+    internal var optionDefaults: [ImportOptions.Key: Bool] {
+        Self.optionDefaults
+    }
+
     internal var readableFileFormats: [FileFormat] {
         [.musicXML,
          .mxl]
@@ -505,6 +511,7 @@ extension MusicXML.Importer: ImporterProtocol {
         [.dropEmptyStavesAndVoices,
          .joinBracedParts,
          .pedalSimplification,
+         .playsRepeats,
          .strandsFromVoices]
     }
 

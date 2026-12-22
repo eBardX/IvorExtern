@@ -27,10 +27,10 @@ extension MIDI.Importer {
     // MARK: Internal Instance Methods
 
     internal func convert(_ sequence: MIDI.Sequence,
-                          options: ImportOptions = .default) throws(MIDI.Error) -> Work {
+                          options: ImportOptions = .default,
+                          warnings: WarningCollector = WarningCollector()) throws(MIDI.Error) -> Work {
         do {
-            return try Self._convert(sequence,
-                                     joinsTracks: options.isOn(.joinTracksSharingChannel, defaults: Self.optionDefaults))
+            return try Self._convert(sequence, options: options, warnings: warnings)
         } catch let error as any EnhancedError {
             throw MIDI.Error.convertFailure(error)
         } catch {
@@ -83,7 +83,8 @@ extension MIDI.Importer {
     }
 
     private static func _convert(_ sequence: MIDI.Sequence,
-                                 joinsTracks: Bool) throws -> Work {
+                                 options: ImportOptions,
+                                 warnings: WarningCollector) throws -> Work {
         let (normalized, _) = MIDI.Normalizer().normalize(sequence)
         let (validated, issues) = try MIDI.Validator().validate(normalized)
 
@@ -92,12 +93,20 @@ extension MIDI.Importer {
 
         let timeline = _timeline(validated.tracks)
         let voices = try _makeVoices(validated.tracks)
-        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(voices.map(\.voice.name)))
+        let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(voices.map(\.voice.name)),
+                                              library: options.libraryInstruments)
+        let (balances, volumeWarnings) = channelBalances(voices.map(\.voice))
+
+        for (kind, count) in volumeWarnings {
+            warnings.add(kind, count: count, workIndex: 0)
+        }
+
         let content = try _convert(voices,
+                                   balances,
                                    timeline,
                                    _keyEvents(validated.tracks),
                                    validated.division,
-                                   joinsTracks,
+                                   options.isOn(.joinTracksSharingChannel, defaults: optionDefaults),
                                    instruments)
 
         return Work(name: determineWorkName(validated),
@@ -137,6 +146,7 @@ extension MIDI.Importer {
     }
 
     private static func _convert<TimeMap: MIDI.ImportTimeMap>(_ voice: MIDI.Voice,
+                                                              _ balance: Int,
                                                               _ instrumentNameEvents: [SMFEvent],
                                                               _ timeMap: TimeMap,
                                                               _ instruments: InstrumentCollector) -> Part<TimeMap.TimeType, NoteNumber> {
@@ -189,7 +199,6 @@ extension MIDI.Importer {
 
         let instrumentTable = makeInstrumentTable(voice.programChangeEvents,
                                                   voice.bankSelectEvents,
-                                                  voice.volumeEvents,
                                                   instrumentNameEvents,
                                                   voice.name.nilIfEmpty,
                                                   timeMap,
@@ -203,7 +212,7 @@ extension MIDI.Importer {
         // belongs to the part as a whole, where `MIDI.Exporter` finds it
         // whether or not the part has any instrument table entries.
         return Part(name: name,
-                    noteTable: context.noteTable,
+                    strands: [Strand(noteTable: context.noteTable, balance: balance)],
                     dynamicMap: context.dynamicMap,
                     instrumentTable: instrumentTable,
                     panMap: context.panMap,
@@ -219,6 +228,7 @@ extension MIDI.Importer {
     // `_makeStartTime`), and its timecode division, if any, is recorded on
     // the work itself (see `_makeExtras`).
     private static func _convert(_ voices: [TrackVoice],
+                                 _ balances: [MIDI.Channel: Int],
                                  _ timeline: [MIDI.Event],
                                  _ keyEvents: [MIDI.Event],
                                  _ division: MIDI.Division,
@@ -229,6 +239,7 @@ extension MIDI.Importer {
             let wallMap = MIDI.WallMap(timeCode: timeCode)
 
             return .keyboardWall(_convert(voices,
+                                          balances,
                                           wallMap,
                                           joinsTracks: joinsTracks,
                                           instruments: instruments),
@@ -240,6 +251,7 @@ extension MIDI.Importer {
                                        timeline)
 
         return .keyboardBeat(_convert(voices,
+                                      balances,
                                       beatMap,
                                       joinsTracks: joinsTracks,
                                       instruments: instruments),
@@ -251,19 +263,19 @@ extension MIDI.Importer {
                                            beatMap))
     }
 
-    // A part per channel, a strand per track that plays on it, in track
-    // order (with `joinsTracks`; without, a part per track and channel).
-    // A channel is one sound, so its controllers, from every track, go to
-    // the part: the part's tables are read from all of them together, in
-    // time order, while each strand keeps its own notes, velocities and
-    // all. The part takes the words its tracks' names start with, and each
-    // strand what follows them (see `_groupNames`).
+    // A part per channel, a strand per track that plays on it, in track order (with
+    // `joinsTracks`; without, a part per track and channel). A channel is one sound, so its
+    // controllers, from every track, go to the part: the part's tables are read from all of
+    // them together, in time order, while each strand keeps its own notes, velocities and all,
+    // at the channel's balance (see `channelBalances(_:)`). The part takes the words its
+    // tracks' names start with, and each strand what follows them (see `_groupNames`).
     private static func _convert<TimeMap: MIDI.ImportTimeMap>(_ voices: [TrackVoice],
+                                                              _ balances: [MIDI.Channel: Int],
                                                               _ timeMap: TimeMap,
                                                               joinsTracks: Bool,
                                                               instruments: InstrumentCollector) -> [Part<TimeMap.TimeType, NoteNumber>] {
         guard joinsTracks
-        else { return voices.map { _convert($0.voice, $0.instrumentNameEvents, timeMap, instruments) } }
+        else { return voices.map { _convert($0.voice, balances[$0.voice.channel] ?? 0, $0.instrumentNameEvents, timeMap, instruments) } }
 
         var channels: [MIDI.Channel] = []
         var groups: [MIDI.Channel: [TrackVoice]] = [:]
@@ -280,8 +292,10 @@ extension MIDI.Importer {
             guard let group = groups[channel]
             else { return nil }
 
+            let balance = balances[channel] ?? 0
+
             guard group.count > 1
-            else { return _convert(group[0].voice, group[0].instrumentNameEvents, timeMap, instruments) }
+            else { return _convert(group[0].voice, balance, group[0].instrumentNameEvents, timeMap, instruments) }
 
             let (partName, strandNames) = groupNames(group.map(\.voice.name))
 
@@ -301,14 +315,15 @@ extension MIDI.Importer {
                                           pedalEvents: merged(\.pedalEvents),
                                           programChangeEvents: merged(\.programChangeEvents),
                                           volumeEvents: merged(\.volumeEvents))
-            let tables = _convert(channelVoice, group.flatMap(\.instrumentNameEvents), timeMap, instruments)
+            let tables = _convert(channelVoice, balance, group.flatMap(\.instrumentNameEvents), timeMap, instruments)
             //
             // Only each track's notes are kept, so its instruments, already read for the
             // channel as a whole, go to a collector of their own and are dropped.
             //
             let strands = zip(group, strandNames).map { trackVoice, name in
                 Strand(name: name,
-                       noteTable: _convert(trackVoice.voice, [], timeMap, InstrumentCollector()).mergedNoteTable)
+                       noteTable: _convert(trackVoice.voice, balance, [], timeMap, InstrumentCollector()).mergedNoteTable,
+                       balance: balance)
             }
 
             return Part(name: tables.name,
@@ -414,11 +429,6 @@ extension MIDI.Importer {
         return info
     }
 
-    // One barline per tick that has a time signature or an `Ivor meter`
-    // marker (see `makeMeterMarker(_:)`), whose meter replaces the time
-    // signature's there. A time signature's clocks per click and 32nds per
-    // quarter are kept in a `midiTimeSignature` extra unless they're the
-    // defaults. Time signatures never affect timing.
     // Every key signature event gives a diatonic key with a mode: minor when
     // `mi` is 1, otherwise major, taken at face value. Sequencers often leave
     // `mi` at major, so a minor key's name can be wrong, but the signature is
@@ -437,6 +447,11 @@ extension MIDI.Importer {
         })
     }
 
+    // One barline per tick that has a time signature or an `Ivor meter`
+    // marker (see `makeMeterMarker(_:)`), whose meter replaces the time
+    // signature's there. A time signature's clocks per click and 32nds per
+    // quarter are kept in a `midiTimeSignature` extra unless they're the
+    // defaults. Time signatures never affect timing.
     private static func _makeMeterTable(_ timeline: [MIDI.Event],
                                         _ beatMap: MIDI.BeatMap) -> MeterTable {
         var ticks: [MIDI.EventTime] = []
@@ -653,7 +668,7 @@ extension MIDI.Importer: ImporterProtocol {
             else { throw MIDI.Error.parseFailure(nil) }
 
             let sequence = try MIDI.Parser().parse(data)
-            let work = try convert(sequence, options: options)
+            let work = try convert(sequence, options: options, warnings: warnings)
 
             return [work]
 

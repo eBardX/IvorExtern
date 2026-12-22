@@ -499,6 +499,40 @@ extension MusicXMLImporterTests {
     }
 
     @Test
+    func read_libraryInstruments_partNameMatches() throws {
+        let score = Fixtures.musicXMLScore(scoreParts: #"<score-part id="P1"><part-name>Shawm 2</part-name></score-part>"#,
+                                           parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note>\
+            </measure></part>
+            """)
+        let (work, _) = try readMusicXMLWithWarnings(score, options: shawmLibraryOptions())
+        let instrumentID = try #require(standardBeatParts(of: work)?.first?.instrumentTable.first?.instrumentID)
+
+        #expect(work.instruments[instrumentID]?.name == "Shawm 2")
+        #expect(work.instruments[instrumentID]?.profile.family == .brass)
+    }
+
+    @Test
+    func read_libraryInstruments_programOnly_takesTheirName() throws {
+        let score = Fixtures.musicXMLScore(scoreParts: #"""
+            <score-part id="P1"><part-name>Shawm</part-name>\#
+            <score-instrument id="I1"><instrument-name></instrument-name></score-instrument>\#
+            <midi-instrument id="I1"><midi-program>69</midi-program></midi-instrument></score-part>
+            """#,
+                                           parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note>\
+            </measure></part>
+            """)
+        let (work, _) = try readMusicXMLWithWarnings(score, options: shawmLibraryOptions())
+        let instrumentID = try #require(standardBeatParts(of: work)?.first?.instrumentTable.first?.instrumentID)
+
+        #expect(work.instruments[instrumentID]?.name == "Shawm")
+        #expect(work.instruments[instrumentID]?.profile.defaultProgram?.program == 69)
+    }
+
+    @Test
     func read_meterChangesInLaterParts_areIgnored() throws {
         let attributes = "<divisions>1</divisions>"
         let musicXML = """
@@ -953,6 +987,22 @@ extension MusicXMLImporterTests {
     }
 
     @Test
+    func read_playsRepeatsOff_readsEachMeasureOnce() throws {
+        let note = "<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>"
+        let musicXML = Fixtures.musicXMLScore(scoreParts: #"<score-part id="P1"><part-name>P</part-name></score-part>"#,
+                                              parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\(note)</measure>\
+            <measure number="2">\(note)<barline location="right"><repeat direction="backward"/></barline></measure></part>
+            """)
+
+        let (played, _) = try readMusicXMLWithWarnings(musicXML)
+        let (written, _) = try readMusicXMLWithWarnings(musicXML, options: ImportOptions(playsRepeats: false))
+
+        #expect(try #require(standardBeatParts(of: played)?.first).mergedNoteTable.count == 4)
+        #expect(try #require(standardBeatParts(of: written)?.first).mergedNoteTable.count == 2)
+    }
+
+    @Test
     func read_repeatedTime_keepsTheTableAndSymbol() throws {
         let time = musicXMLTime("4", "4", symbol: "common")
         let work = try readMusicXMLMeteredMeasures([(time, musicXMLNote("C", duration: 4)),
@@ -1065,21 +1115,6 @@ extension MusicXMLImporterTests {
         }
 
         #expect(matches == expected)
-    }
-
-    @Test
-    func read_scorePart_volumeOnly_isANilEntryWithItsExtra() throws {
-        let work = try readMusicXML(header: "",
-                                    scorePart: """
-                                        <part-name>Lead</part-name>
-                                        <midi-instrument id="P1-I1"><volume>80</volume></midi-instrument>
-                                        """)
-        let part = try #require(standardBeatParts(of: work)?.first)
-        let entry = try #require(part.instrumentTable.first)
-
-        #expect(entry.instrumentID == nil)
-        #expect(doubleValue(entry.extras, .midiVolume) == 80)
-        #expect(work.instruments.count == 1)
     }
 
     @Test

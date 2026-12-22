@@ -1,6 +1,10 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
+internal import IvorModel
+
 private import Foundation
+private import IvorTiming
+private import IvorTuning
 
 // MARK: Internal Constants
 
@@ -29,4 +33,18 @@ internal func balance(volume: Double,
 // the same factor scales it.
 internal func balanceFactor(_ balance: Int) -> Double {
     pow(10, Double(balance) / 40)
+}
+
+// The balance a strand takes for an imported `volume`, measured from
+// `reference`, and whether it had to be raised to the lowest there is, as
+// silence always is.
+internal func importedBalance(volume: Double,
+                              reference: Double) -> (balance: Int, isClamped: Bool) {
+    let range = Strand<BeatTime, Pitch>.balanceRange
+
+    guard let balance = balance(volume: volume, reference: reference),
+          balance >= range.lowerBound
+    else { return (range.lowerBound, true) }
+
+    return (min(balance, range.upperBound), false)
 }

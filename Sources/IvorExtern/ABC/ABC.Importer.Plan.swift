@@ -48,8 +48,12 @@ extension ABC.Importer.Plan {
     // segments keyed by `.part` marker, expands repeats within each segment
     // independently, then reassembles per the sequence's flat `expansion`
     // string. Otherwise expands repeats once over the whole stream as a
-    // single unlabeled segment.
-    internal func ranges() throws(ABC.Error) -> [Range<Int>] {
+    // single unlabeled segment. Without `playsRepeats`, everything is visited
+    // once, as written: the walker takes no notice of ending or part markers.
+    internal func ranges(playsRepeats: Bool = true) throws(ABC.Error) -> [Range<Int>] {
+        guard playsRepeats
+        else { return [items.startIndex..<items.endIndex] }
+
         guard let sequence = Self._partSequence(in: items)
         else { return try _expandedRepeatRanges(items.startIndex..<items.endIndex) }
 

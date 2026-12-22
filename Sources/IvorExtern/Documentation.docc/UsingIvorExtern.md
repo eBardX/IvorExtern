@@ -63,10 +63,12 @@ Standard MIDI File whose times were measured in SMPTE frames reports
 its on-or-off options decide how staves and voices become parts and strands
 (``ImportOptions/strandsFromVoices``, ``ImportOptions/joinBracedParts``,
 ``ImportOptions/joinTracksSharingChannel`` and
-``ImportOptions/dropEmptyStavesAndVoices``). An on-or-off option left `nil`
-takes the format’s own default (``ImportFileFormat/defaultValue(for:)``). A
-format ignores any option it doesn’t use, and
-``ImportFileFormat/supportedOptions`` lists the ones it does.
+``ImportOptions/dropEmptyStavesAndVoices``) and whether repeats are played out
+(``ImportOptions/playsRepeats``). Its ``ImportOptions/libraryInstruments`` are
+the user’s own instrument definitions, to match a file’s instruments to. An
+on-or-off option left `nil` takes the format’s own default
+(``ImportFileFormat/defaultValue(for:)``). A format ignores any option it
+doesn’t use, and ``ImportFileFormat/supportedOptions`` lists the ones it does.
 
 ### Parts and strands
 
@@ -146,9 +148,9 @@ MusicXML `<midi-program>` and `<midi-bank>`, an ABC `%%MIDI program` or `%%MIDI
 voice instrument=… bank=…`, or a Guido tag’s `MIDI` parameter; a bank without a
 program is dropped. Each work’s default definition is a fresh Vanilla, and it
 plays wherever a part’s instrument table leaves a gap. A MusicXML
-`<midi-instrument>` that sets only a volume or an unpitched note gives an entry
-with no instrument of its own, so the default plays it; the volume and unpitched
-note stay with the entry as extras (`midiVolume`, `midiUnpitched`). Export
+`<midi-instrument>` that sets only an unpitched note gives an entry with no
+instrument of its own, so the default plays it; the unpitched note stays with
+the entry as an extra (`midiUnpitched`). Export
 writes each entry’s definition back: its name, short name, program and bank, as
 the format allows.
 
@@ -165,14 +167,22 @@ voice` written after a voice’s music has started.
 A strand’s balance goes out as channel volume (Control Change 7), scaled on
 the same curve as velocity, in the score formats that have one. MusicXML gives
 the strand a `<score-instrument>` of its own whose `<midi-instrument>`
-`<volume>` is the part’s volume (or Control Change 7’s default of 100) scaled
-by the balance; ABC starts each of the strand’s voices with a `%%MIDI control
-7`. Both come back as balance, rounded to whole decibels, and so do the
-different volumes other apps give a part’s instruments. Volume can’t go past
-its maximum, so a positive balance on a loud part loses its top. Guido has no
-volume, so it drops balance.
+`<volume>` is Control Change 7’s default of 100 scaled by the balance; ABC
+starts each of the strand’s voices with a `%%MIDI control 7`. Volume can’t go
+past its maximum, so a balance above +4 dB loses its top. Guido has no volume,
+so it drops balance, and a Standard MIDI File carries it in its velocities.
 
-Each definition is matched to IvorInstrument’s catalog: by a MusicXML
+On import, volume becomes balance, in whole decibels from that same default: a
+MusicXML `<volume>`, an ABC `%%MIDI control 7`, or the Control Change 7 in force
+at a MIDI channel’s first note. When a MIDI file’s loudest channel is above the
+default, balances are measured from it instead, so that no strand is raised.
+Balance goes down to −12 dB, so a lower volume, silence included, is raised to
+that, reported as ``ExternWarning/Kind/clampedVolume``. It can’t change either,
+so a later volume is ignored, reported as
+``ExternWarning/Kind/ignoredVolumeChange``.
+
+Each definition is matched first to ``ImportOptions/libraryInstruments``, by
+name only, and then to IvorInstrument’s catalog: by a MusicXML
 `<instrument-sound>`, if the file has one, and otherwise by name, with case,
 diacritics, a trailing part number and the word “in” ignored, so “Clarinet”,
 “clarinet 2” and “Clarinet in B♭” all name clarinets. Voices match by name only
@@ -181,9 +191,13 @@ part that names no instrument is matched by its part name and then its
 abbreviation, and gets a definition only if one matches. A transposition the
 file states narrows the match (see
 <doc:UsingIvorExtern#Transposing-instruments>), and of several entries left the
-primary one wins: a plain “Clarinet” is the clarinet in B♭. A matched
-definition is a copy of the entry, with the file’s name and short name and the
-entry’s transposition; a program the file names replaces the entry’s. So does
+primary one wins: a plain “Clarinet” is the clarinet in B♭. Several library
+definitions that match equally well don’t count, and the catalog is tried. A
+matched definition is a copy of the one it matched, with the file’s name and
+short name and the entry’s transposition. Where the file gives only a program
+number, a library definition keeps its own name instead of taking the program’s:
+a MIDI track called “Shawm” that plays the Oboe program matches your “Shawm”, and
+is named that. A program the file names replaces the entry’s. So does
 its sound ID, where that’s a closer description of the same kind of instrument:
 a steel-string guitar matched by name keeps `pluck.guitar.steel-string`. A
 MusicXML voice of no stated kind (`voice.vocals`, as most songs have) becomes
@@ -309,7 +323,7 @@ so: a treble clef with an 8 below it, or for a voice any clef but treble.
  Format      | Reads                                       | Writes                                      | Loses
 :------      |:-----                                       |:------                                      |:-----
  MIDI        | —                                           | Sounding pitches                            | The transposition, though a matched name brings the catalog’s back
- MusicXML    | `<transpose>` (a `<double>` moving pitches an octave, down unless `above`), each change starting a new definition; in a concert score (`<concert-score>`), `<for-part>` instead, and a `<transpose>` there reports ``ExternWarning/Kind/ignoredConcertTranspose``; `<instrument-sound>` as the sound to match by, an unknown one reporting ``ExternWarning/Kind/droppedInstrumentSound`` | `<transpose>` at the part’s start and each change, with the written key; `<instrument-sound>` | The catalog entry of any instrument after a part’s first, since a part declares only its first
+ MusicXML    | `<transpose>` (a `<double>` moving pitches an octave, down unless `above`), each change starting a new definition; in a concert score (`<concert-score>`), `<for-part>` instead, and a `<transpose>` there reports ``ExternWarning/Kind/ignoredConcertTranspose``; `<instrument-sound>` as the sound to match by, a malformed one reporting ``ExternWarning/Kind/droppedInstrumentSound`` | `<transpose>` at the part’s start and each change, with the written key; `<instrument-sound>` | The transposition of a strand’s instrument where it differs from its part’s
  ABC         | `transpose=` on a `V:` or `K:` field, as the interval of a matched entry with that many semitones, else the commonest one; `transpose=` beside `middle=`, and `octave=`, move pitches instead | `transpose=` on the voice’s `V:` field (on the `K:` field of a tune with no `V:` fields), the written key as an inline `[K:…]` at the start of the voice, and an inline `[K:… transpose=…]` at each change; a return to concert pitch names the voice’s clef, since ABC writes no `transpose=0` | The interval beyond its semitones: an augmented fourth and a diminished fifth both read back as an augmented fourth, unless a matched entry says otherwise
  Guido       | `\instr`’s `transp` as the pitch class written C sounds as, narrowing the match; with no match, a transposition down to it, within an octave | `transp` for a transposition down by less than an octave, at concert pitch, as guidolib transposes for display | Any other transposition, such as an octave or one upward
  JohnnySonic | —                                           | Sounding pitches                            | The transposition, though a matched name brings the catalog’s back

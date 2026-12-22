@@ -65,6 +65,26 @@ extension MusicXMLImporterInstrumentsTests {
     }
 
     @Test
+    func read_instrumentChangeBeforeTheFirstNote_startsThere() throws {
+        let (work, warnings) = try readMusicXMLWithWarnings(Fixtures.musicXMLScore(scoreParts: """
+            <score-part id="P1"><part-name>Flute</part-name>\
+            <score-instrument id="P1-I1"><instrument-name>Flute</instrument-name></score-instrument>\
+            <score-instrument id="P1-I2"><instrument-name>Piccolo</instrument-name></score-instrument></score-part>
+            """,
+                                                                                   parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <sound><instrument-change id="P1-I2"/></sound>\
+            <note><pitch><step>C</step><octave>6</octave></pitch><duration>4</duration><instrument id="P1-I2"/>\
+            <type>whole</type></note></measure></part>
+            """))
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(part.instrumentTable.map(\.time) == [.zero])
+        #expect(instrumentNames(part.instrumentTable, in: work) == ["Piccolo"])
+        #expect(warnings.isEmpty)
+    }
+
+    @Test
     func read_instrumentChangeBeforeTheNotesNamingIt_changesThere() throws {
         // As MuseScore writes an instrument change: a `<sound>` with
         // `<instrument-change>` ahead of the notes that name the instrument.
@@ -92,12 +112,12 @@ extension MusicXMLImporterInstrumentsTests {
 
     @Test
     func read_notesNamingAnotherInstrumentWithNoChange_keepTheMostNamed() throws {
-        let work = try readMusicXMLText(Fixtures.musicXMLScore(scoreParts: """
+        let (work, warnings) = try readMusicXMLWithWarnings(Fixtures.musicXMLScore(scoreParts: """
             <score-part id="P1"><part-name>Flute</part-name>\
             <score-instrument id="P1-I1"><instrument-name>Flute</instrument-name></score-instrument>\
             <score-instrument id="P1-I2"><instrument-name>Piccolo</instrument-name></score-instrument></score-part>
             """,
-                                                               parts: """
+                                                                                   parts: """
             <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
             <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><instrument id="P1-I2"/>\
             <type>quarter</type></note>\
@@ -111,6 +131,7 @@ extension MusicXMLImporterInstrumentsTests {
         let part = try #require(standardBeatParts(of: work)?.first)
 
         #expect(instrumentNames(part.instrumentTable, in: work) == ["Piccolo"])
+        #expect(warnings.map(\.kind) == [.mixedStrandInstruments])
     }
 
     @Test
@@ -134,7 +155,70 @@ extension MusicXMLImporterInstrumentsTests {
 
         #expect(part.strands.map(\.balance) == [0, -12])
         #expect(part.strands.allSatisfy { $0.instrumentTable == nil })
-        #expect(part.instrumentTable.map { doubleValue($0.extras, .midiVolume) } == [80])
+    }
+
+    @Test(arguments: [("80", 0, []),
+                      ("78.7402", 0, []),
+                      ("50", -8, []),
+                      ("100", 4, []),
+                      ("20", -12, [ExternWarning.Kind.clampedVolume]),
+                      ("0", -12, [.clampedVolume])])
+    func read_volume_isMeasuredFromTheDefault(volume: String,
+                                              balance: Int,
+                                              warnings: [ExternWarning.Kind]) throws {
+        let (work, collected) = try readMusicXMLWithWarnings(Fixtures.musicXMLScore(scoreParts: """
+            <score-part id="P1"><part-name>Lead</part-name>\
+            <midi-instrument id="P1-I1"><volume>\(volume)</volume></midi-instrument></score-part>
+            """,
+                                                                                    parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note>\
+            </measure></part>
+            """))
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(part.strands.map(\.balance) == [balance])
+        #expect(part.instrumentTable.isEmpty)
+        #expect(collected.map(\.kind) == warnings)
+    }
+
+    @Test
+    func read_volumeOfALaterInstrument_isIgnoredAndReported() throws {
+        let (work, warnings) = try readMusicXMLWithWarnings(Fixtures.musicXMLScore(scoreParts: """
+            <score-part id="P1"><part-name>Flute</part-name>\
+            <score-instrument id="P1-I1"><instrument-name>Flute</instrument-name></score-instrument>\
+            <score-instrument id="P1-I2"><instrument-name>Piccolo</instrument-name></score-instrument>\
+            <midi-instrument id="P1-I1"><volume>78.7402</volume></midi-instrument>\
+            <midi-instrument id="P1-I2"><volume>50</volume></midi-instrument></score-part>
+            """,
+                                                                                   parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><type>half</type></note>\
+            <sound><instrument-change id="P1-I2"/></sound>\
+            <note><pitch><step>C</step><octave>6</octave></pitch><duration>2</duration><instrument id="P1-I2"/>\
+            <type>half</type></note></measure></part>
+            """))
+        let part = try #require(standardBeatParts(of: work)?.first)
+
+        #expect(part.strands.map(\.balance) == [0])
+        #expect(warnings.map(\.kind) == [.ignoredVolumeChange])
+        #expect(warnings.map(\.count) == [1])
+    }
+
+    @Test
+    func roundTrip_balanceAboveFour_losesItsTop() throws {
+        var instrumentTable = InstrumentTable<BeatTime>()
+
+        instrumentTable.insert(time: .zero,
+                               instrumentID: instrumentID("Piano"))
+
+        let part = Part(name: "Piano",
+                        strands: [Strand(noteTable: quarterNotes([.c5]), balance: 12)],
+                        instrumentTable: instrumentTable)
+        let back = try readMusicXMLText(writeMusicXML(standardBeatWork(parts: [part])))
+        let backPart = try #require(standardBeatParts(of: back)?.first)
+
+        #expect(backPart.strands.map(\.balance) == [4])
     }
 
     @Test
@@ -155,29 +239,11 @@ extension MusicXMLImporterInstrumentsTests {
     }
 
     @Test
-    func roundTrip_positiveBalanceOnALoudPart_losesItsTop() throws {
+    func roundTrip_strandBalance() throws {
         var instrumentTable = InstrumentTable<BeatTime>()
 
         instrumentTable.insert(time: .zero,
-                               instrumentID: instrumentID("Piano"),
-                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(80)])]))
-
-        let part = Part(name: "Piano",
-                        strands: [Strand(noteTable: quarterNotes([.c5]), balance: 12)],
-                        instrumentTable: instrumentTable)
-        let back = try readMusicXMLText(writeMusicXML(standardBeatWork(parts: [part])))
-        let backPart = try #require(standardBeatParts(of: back)?.first)
-
-        #expect(backPart.strands.map(\.balance) == [4])
-    }
-
-    @Test
-    func roundTrip_strandBalance_keepsBalanceAndVolume() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
-
-        instrumentTable.insert(time: .zero,
-                               instrumentID: instrumentID("Piano"),
-                               extras: Extras(elements: [Extra(name: Extra.midiVolume.name, values: [.double(80)])]))
+                               instrumentID: instrumentID("Piano"))
 
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.e5]), extras: staffExtras(1)),
@@ -188,7 +254,6 @@ extension MusicXMLImporterInstrumentsTests {
 
         #expect(backPart.strands.map(\.balance) == [0, -6])
         #expect(backPart.strands.allSatisfy { $0.instrumentTable == nil })
-        #expect(backPart.instrumentTable.map { doubleValue($0.extras, .midiVolume) } == [80])
     }
 
     @Test

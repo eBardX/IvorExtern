@@ -84,6 +84,11 @@ extension ABCImporterPlanTests {
         }
     }
 
+    @Test(arguments: ["C|D|E", "|:C|D:|E", "|:C|1 D:|2 E|]"])
+    func ranges_playsRepeatsOff_visitsEverythingOnce(text: String) throws {
+        #expect(try plannedLetters(text, playsRepeats: false) == "CDE")
+    }
+
     @Test(arguments: [("|: C D :|", "CDCD"),
                       ("|: C D | E F :|", "CDEFCDEF"),
                       ("C D | E F :|", "CDEFCDEF"),
