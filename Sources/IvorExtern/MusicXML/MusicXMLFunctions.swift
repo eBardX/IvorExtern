@@ -270,33 +270,6 @@ internal func convertToMusicXMLDynamics(_ dynamic: Dynamic) -> MXLDynamics.Item?
     }
 }
 
-// A `dynamicMark` extra's literal text (see `Extra+DynamicMap.swift`),
-// re-emitted as a `<dynamics>` item: the fixed no-payload cases
-// (`sf`/`sfz`/`fz`/`rf`/`rfz`) round-trip to their exact same case when the
-// text matches one case-insensitively, and anything else becomes
-// `.otherDynamics` — the same free-text catch-all the importer read it from.
-internal func convertToMusicXMLDynamics(mark: String) -> MXLDynamics.Item {
-    switch mark.lowercased() {
-    case "fz":
-        .fz
-
-    case "rf":
-        .rf
-
-    case "rfz":
-        .rfz
-
-    case "sf":
-        .sf
-
-    case "sfz":
-        .sfz
-
-    default:
-        .otherDynamics(MXLOtherText(value: mark))
-    }
-}
-
 // The reverse of `MusicXML.Importer.Walker._noteExtras(_:)`/
 // `_articulationExtras(_:)`/`_ornamentExtra(_:)`/`_technicalExtras(_:)` (its
 // turns; trills, mordents, tremolos and fermatas are ornamentation) —

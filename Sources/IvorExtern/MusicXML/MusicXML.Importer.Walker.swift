@@ -187,39 +187,6 @@ extension MusicXML.Importer.Walker {
         }
     }
 
-    // `<wedge>` carries only a crescendo/diminuendo direction, so where one
-    // starts and ends is left to `DynamicMapBuilder`; it's recorded at its
-    // stop, with both its times known. `type="continue"` (formatting a wedge
-    // across a system break) is a transparent pass-through — neither opens
-    // nor closes anything — and a `type="stop"` with no matching open, or one
-    // that closes at the very beat it opened, is silently skipped: there is
-    // nothing to ramp across.
-    private static func _handleWedge(_ wedge: MXLWedge,
-                                     at beatTime: BeatTime,
-                                     staff: UInt?,
-                                     _ context: inout MusicXML.Importer.Context) {
-        switch wedge.kind {
-        case .continue:
-            break
-
-        case .crescendo,
-             .diminuendo:
-            context.pendingWedges[wedge.number] = MusicXML.Importer.PendingWedge(beatTime: beatTime,
-                                                                                 kind: wedge.kind,
-                                                                                 staff: staff)
-
-        case .stop:
-            guard let pending = context.pendingWedges.removeValue(forKey: wedge.number),
-                  beatTime > pending.beatTime
-            else { return }
-
-            context.directionDynamicEvents.append(DynamicEvent(beatTime: pending.beatTime,
-                                                               kind: .hairpin(direction: pending.kind == .crescendo ? .crescendo : .diminuendo,
-                                                                              end: beatTime),
-                                                               staff: pending.staff))
-        }
-    }
-
     // The staff most of a voice's notes and rests are on, the lowest on a
     // tie, or the first for a voice with none.
     private static func _homeStaff(_ counts: [UInt: Int]) -> UInt {
@@ -399,20 +366,20 @@ extension MusicXML.Importer.Walker {
                 context.tempoEvents.append((beatTime: beatTime, tempo: tempo))
             }
 
-            // A `<sound>`'s own `dynamics` — a MIDI-style playback hint,
-            // like the note-level `dynamics` voices are preferred by
-            // elsewhere — takes priority over this same direction's
-            // visual-only `<dynamics>` mark.
             let staff = direction.staff?.uintValue
+            let dynamicsTime = convertToBeatTime(context.measureStart
+                + context.directionPlacer.place(direction,
+                                                writtenAt: context.cursor,
+                                                divisions: context.activeDivisions))
 
-            if let dynamic = direction.sound.flatMap(convertToDynamic) ?? convertToDynamic(direction) {
-                context.directionDynamicEvents.append(DynamicEvent(beatTime: beatTime, kind: .mark(dynamic), staff: staff))
-            } else if let mark = dynamicMarkText(direction) {
-                context.directionDynamicEvents.append(DynamicEvent(beatTime: beatTime, kind: .text(mark), staff: staff))
+            Self.recordDynamics(direction, at: dynamicsTime, staff: staff, &context)
+
+            if let words = dynamicWords(direction) {
+                Self.recordWords(words, at: dynamicsTime, staff: staff, &context)
             }
 
             if let wedge = extractWedge(direction) {
-                Self._handleWedge(wedge, at: beatTime, staff: staff, &context)
+                Self.handleWedge(wedge, at: dynamicsTime, writtenAt: beatTime, staff: staff, &context)
             }
 
             context.recordPedals(direction, at: beatTime)
@@ -613,6 +580,8 @@ extension MusicXML.Importer.Walker {
 
             switch plans[index] {
             case let .items(items):
+                context.directionPlacer = MusicXML.Importer.DirectionPlacer(items)
+
                 for item in items {
                     try _resolve(item, measureNumber: measure.number, &context)
                 }

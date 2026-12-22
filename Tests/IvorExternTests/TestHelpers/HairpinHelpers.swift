@@ -2,6 +2,7 @@
 
 @testable import IvorExtern
 import IvorModel
+import IvorMXL
 import IvorTiming
 import IvorTuning
 import Testing
@@ -139,4 +140,56 @@ internal func hairpinRoundTrip(_ format: HairpinFormat,
     }
 
     return try hairpinSummary(#require(standardBeatParts(of: recovered)?.first).dynamicMap)
+}
+
+// A quarter note at each of `marks`, which is a level, other mark or words, or nothing.
+internal func dynamicQuarters(_ marks: [String]) -> [String] {
+    marks.flatMap { mark -> [String] in
+        var kinds: [String] = []
+
+        if let words = DynamicWords(mark) {
+            kinds = (words.level == nil ? [] : ["<dynamics><\(mark.prefix(1))/></dynamics>"]) + ["<words>\(words.text)</words>"]
+        } else if !mark.isEmpty {
+            kinds = ["<dynamics><\(mark)/></dynamics>"]
+        }
+
+        return kinds.map { musicXMLDirection($0) } + [musicXMLNote("C")]
+    }
+}
+
+// A `<direction>` of `kind`, with an `<offset>` unless it's 0.
+internal func musicXMLDirection(_ kind: String,
+                                _ offset: Double = 0) -> String {
+    "<direction><direction-type>\(kind)</direction-type>" + (offset == 0 ? "" : "<offset>\(offset)</offset>") + "</direction>"
+}
+
+// Where `DirectionPlacer` puts the last direction of a measure of `items`, of four divisions
+// each quarter, when it's written at `time`; both in whole notes.
+internal func placedDirectionTime(_ items: [String],
+                                  writtenAt time: Number) throws -> Number {
+    let score = try parseMusicXMLScore(musicXMLDocument([items]))
+    let measureItems = score.parts[0].measures[0].items
+    let direction = try #require(directions(in: score).last)
+
+    return MusicXML.Importer.DirectionPlacer(measureItems).place(direction,
+                                                                 writtenAt: MusicXML.Duration(numberValue: time),
+                                                                 divisions: 4).numberValue
+}
+
+// A change written in `words`.
+internal func wordsEvent(_ words: String,
+                         _ direction: DynamicEvent.Direction,
+                         _ time: Number,
+                         staff: UInt? = nil) -> DynamicEvent {
+    DynamicEvent(beatTime: BeatTime(time), kind: .words(words, direction: direction), staff: staff)
+}
+
+// The ramps among the shapes of `dynamicMap`.
+internal func dynamicRamps(_ dynamicMap: DynamicMap<BeatTime>) -> [DynamicShape.Ramp] {
+    DynamicShape.shapes(of: dynamicMap).compactMap {
+        guard case let .ramp(ramp) = $0
+        else { return nil }
+
+        return ramp
+    }
 }

@@ -18,7 +18,8 @@ extension ExportSpellerGroupTests {
                       ("a rest cut at the edge, ending in plain time", "1/12 r11/12", frac(1, 4), true, 0),
                       ("a rest cut at the edge, ending outside it", "1/12 r1/4 1/6", frac(1, 4), true, 1),
                       ("a span that would be plain", "1/8 1/24 1/24 1/24", frac(1, 4), true, 1),
-                      ("notes all too short for a beat", "1/24 1/24 1/24 1/24 1/24 1/24", frac(1, 4), true, 1),
+                      ("a sextuplet", "1/24 1/24 1/24 1/24 1/24 1/24", frac(1, 4), true, 0),
+                      ("notes all too short for a beat", "1/48 1/48 1/48 1/48 1/48 1/48 1/48 1/48 1/48 1/48 1/48 1/48", frac(1, 4), true, 1),
                       ("a note too short across beats", "1/6 1/6 1/12 1/12", frac(1, 2), false, 1)])
     func cost_countsWhatLooksUnnatural(name: String,
                                        lengths: String,

@@ -66,6 +66,19 @@ extension ExportBeamerTests {
         #expect(try exportBeams("4/4", "1/8 1/8 1/8 1/8 1/8", isPickup: true) == "- b c c e")
     }
 
+    // Only across a rest inside a beat, and no longer than the notes beside it.
+    @Test(arguments: [("1/4", "1/8 r1/16 1/16", "b - e<"),
+                      ("1/4", "1/16 r1/16 1/16 1/16", "bb - cc ee"),
+                      ("1/4", "1/16 r1/8 1/16", "- - -"),
+                      ("1/4", "r1/16 1/16 1/16 r1/16", "- bb ee -"),
+                      ("6/8", "1/8 r1/8 1/8 3/8", "b - e -"),
+                      ("4/4", "1/8 1/8 r1/8 1/8 1/2", "b e - - -")])
+    func beamed_rest_isJoinedAcrossInsideABeat(meter: String,
+                                               lengths: String,
+                                               expected: String) throws {
+        #expect(try exportBeams(meter, lengths) == expected)
+    }
+
     // Only the first beam crosses the middle of the beat.
     @Test(arguments: [("1/4", "1/32 1/32 1/32 1/32 1/32 1/32 1/32 1/32", "bbb ccc ccc cee cbb ccc ccc eee"),
                       ("1/4", "1/16 1/16 1/32 1/32 1/32 1/32", "bb cc ccb ccc ccc eee"),

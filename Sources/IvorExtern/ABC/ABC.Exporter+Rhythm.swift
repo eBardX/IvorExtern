@@ -24,10 +24,19 @@ extension ABC.Exporter {
                 || (!piece.slice.isTwoNoteTremolo && piece.noteValue.map { convertToFlagCount($0) == 0 } ?? false)
         }
 
-        return Set(zip(pieces, pieces.dropFirst()).compactMap { previous, piece in
-            let isJoined = piece.beams.first == .continue || piece.beams.first == .end
+        var isInBeam = false
 
-            guard !isJoined,
+        return Set(zip(pieces, pieces.dropFirst()).compactMap { previous, piece in
+            //
+            // A rest inside a beam has none of its own, and leaves it open.
+            //
+            if let beam = previous.beams.first {
+                isInBeam = beam == .begin || beam == .continue
+            } else if !previous.slice.tones.isEmpty {
+                isInBeam = false
+            }
+
+            guard !isInBeam,
                   !barTimes.contains(piece.slice.start),
                   !endsBeams(previous),
                   !endsBeams(piece)

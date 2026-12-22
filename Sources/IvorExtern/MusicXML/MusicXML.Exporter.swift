@@ -32,7 +32,7 @@ extension MusicXML {
 
         private enum DynamicAnnotation {
             case mark(time: BeatTime, dynamic: Dynamic, mark: String?)
-            case ramp(start: BeatTime, startDynamic: Dynamic, end: BeatTime, endDynamic: Dynamic, kind: MXLWedge.Kind)
+            case ramp(DynamicShape.Ramp)
         }
 
         // One part of the work, ready to be written once the divisions are
@@ -46,16 +46,6 @@ extension MusicXML {
             fileprivate let layout: ExportLayout
             fileprivate let part: IvorModel.Part<BeatTime, IvorTuning.Pitch>
             fileprivate var voices: [VoiceFrame]
-        }
-
-        private struct Ramp {
-
-            // MARK: Fileprivate Instance Properties
-
-            fileprivate let end: BeatTime
-            fileprivate let endDynamic: Dynamic
-            fileprivate let kind: MXLWedge.Kind
-            fileprivate let startDynamic: Dynamic
         }
 
         // One voice of a part: what's written in it, in time order, and the
@@ -251,8 +241,8 @@ extension MusicXML.Exporter {
             case let .mark(time, _, _):
                 times.insert(time)
 
-            case let .ramp(start, _, end, _, _):
-                times.formUnion([start, end])
+            case let .ramp(ramp):
+                times.formUnion([ramp.start, ramp.end])
             }
         }
 
@@ -260,19 +250,15 @@ extension MusicXML.Exporter {
     }
 
     // A dynamic map's shapes as annotations: a mark as a `<dynamics>` mark,
-    // and a ramp as a `<wedge>`.
+    // and a ramp as a `<wedge>`, or as its words.
     private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<BeatTime>) -> [DynamicAnnotation] {
         DynamicShape.shapes(of: dynamicMap).map {
             switch $0 {
             case let .mark(time, dynamic, mark):
                 .mark(time: time, dynamic: dynamic, mark: mark)
 
-            case let .ramp(start, startDynamic, end, endDynamic):
-                .ramp(start: start,
-                      startDynamic: startDynamic,
-                      end: end,
-                      endDynamic: endDynamic,
-                      kind: endDynamic > startDynamic ? .crescendo : .diminuendo)
+            case let .ramp(ramp):
+                .ramp(ramp)
             }
         }
     }
@@ -319,11 +305,11 @@ extension MusicXML.Exporter {
         var chunks: [(start: BeatTime, items: [MXLMusicItem])] = []
         var tempoIndex = 0
         var directionIndex = 0
-        var ramps: [BeatTime: Ramp] = [:]
+        var ramps: [BeatTime: DynamicShape.Ramp] = [:]
 
         for annotation in annotations {
-            if case let .ramp(start, startDynamic, end, endDynamic, kind) = annotation {
-                ramps[start] = Ramp(end: end, endDynamic: endDynamic, kind: kind, startDynamic: startDynamic)
+            if case let .ramp(ramp) = annotation {
+                ramps[ramp.start] = ramp
             }
         }
 
@@ -383,7 +369,7 @@ extension MusicXML.Exporter {
                                             directions: [(BeatTime, MXLDirection)],
                                             directionIndex: inout Int,
                                             annotations: [DynamicAnnotation],
-                                            ramps: [BeatTime: Ramp]) -> [MXLMusicItem] {
+                                            ramps: [BeatTime: DynamicShape.Ramp]) -> [MXLMusicItem] {
         var items: [MXLMusicItem] = []
 
         while tempoIndex < tempos.count, tempos[tempoIndex].0 <= start {
@@ -409,18 +395,19 @@ extension MusicXML.Exporter {
         }
 
         //
-        // A wedge stops before the next one starts, since they share a number, and the level
-        // where they meet is written once.
+        // A wedge stops before the next one starts, since they share a number.
+        // Words have no stop.
         //
-        let endingRamp = ramps.values.first { $0.end == start }
-
-        if let endingRamp {
-            items.append(_makeWedgeDirection(kind: .stop, dynamic: endingRamp.endDynamic))
+        if let endingRamp = ramps.values.first(where: { $0.end == start }) {
+            items += _makeRampItems(dynamic: endingRamp.endMark,
+                                    content: endingRamp.words == nil ? .wedge(MXLWedge(kind: .stop)) : nil)
         }
 
         if let ramp = ramps[start] {
-            items.append(_makeWedgeDirection(kind: ramp.kind,
-                                             dynamic: ramp.startDynamic == endingRamp?.endDynamic ? nil : ramp.startDynamic))
+            let wedge = MXLWedge(kind: ramp.direction == .crescendo ? .crescendo : .diminuendo)
+
+            items += _makeRampItems(dynamic: ramp.startMark,
+                                    content: ramp.words.map { .words(MXLFormattedTextID(value: $0)) } ?? .wedge(wedge))
         }
 
         return items
@@ -473,6 +460,23 @@ extension MusicXML.Exporter {
                                 barKeys: partFrame.keys.barKeys,
                                 barTransposes: partFrame.keys.barTransposes,
                                 writer: firstWriter)
+    }
+
+    // The level at one end of a ramp and what's written there, in one
+    // `<direction>`, if there's either.
+    private static func _makeRampItems(dynamic: Dynamic?,
+                                       content: MXLDirection.Kind.Content?) -> [MXLMusicItem] {
+        var kinds: [MXLDirection.Kind] = []
+
+        if let item = dynamic.flatMap({ convertToMusicXMLDynamics($0) }) {
+            kinds.append(MXLDirection.Kind(content: .dynamics([MXLDynamics(items: [item])])))
+        }
+
+        if let content {
+            kinds.append(MXLDirection.Kind(content: content))
+        }
+
+        return kinds.isEmpty ? [] : [.direction(MXLDirection(kind: kinds))]
     }
 
     // The voices of `partFrame`, which has none yet, as its layout divides
@@ -537,19 +541,6 @@ extension MusicXML.Exporter {
                               sliceStarts: Set(slices.map(\.start)),
                               tempos: tempos)
         }
-    }
-
-    private static func _makeWedgeDirection(kind: MXLWedge.Kind,
-                                            dynamic: Dynamic?) -> MXLMusicItem {
-        var kinds: [MXLDirection.Kind] = []
-
-        if let item = dynamic.flatMap({ convertToMusicXMLDynamics($0) }) {
-            kinds.append(MXLDirection.Kind(content: .dynamics([MXLDynamics(items: [item])])))
-        }
-
-        kinds.append(MXLDirection.Kind(content: .wedge(MXLWedge(kind: kind))))
-
-        return .direction(MXLDirection(kind: kinds))
     }
 
     // The tempo map's entries, as the time and tempo of each.

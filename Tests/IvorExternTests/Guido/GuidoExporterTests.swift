@@ -426,7 +426,7 @@ extension GuidoExporterTests {
     func export_bFlatClarinet_writesTranspAndConcertPitch() throws {
         let text = try writeGuido(transposingWork([(0, .clarinetInBFlat)], keys: [], pitches: [.c4]))
 
-        #expect(text.contains("\\instrument<\"Clarinet in B♭\",\"B&\",MIDI=71> c1*1/4"))
+        #expect(text.contains("\\instrument<\"Clarinet in B♭\",\"B&\",MIDI=71,color=\"0x00000000\"> c1*1/4"))
     }
 
     @Test(arguments: [(InstrumentCatalog.Entry.clarinetInA, "A"),
@@ -1022,6 +1022,18 @@ extension GuidoExporterTests {
         #expect(instruments(in: score).map(\.instrumentName) == ["Flauto 1"])
     }
 
+    // The second voice is only there for the held C, so its rests aren't drawn.
+    @Test
+    func write_laterVoice_hidesItsRests() throws {
+        let abc = "X:1\nT:T\nM:4/4\nL:1/4\nK:C\nc4|[C-E]2[CG]2|z2 c2|]\n"
+        let gmn = try writeGuido(readABC(abc))
+
+        #expect(gmn.matches(of: /empty\*1(?!\/)/).count == 2)
+        #expect(gmn.matches(of: /_\*/).count == 1)
+        #expect(try guidoNotes(gmn).map(\.duration) == onlyABCPart(abc).mergedNoteTable.map(\.duration))
+        #expect(try guidoNotes(gmn).map(\.attack) == onlyABCPart(abc).mergedNoteTable.map(\.attack))
+    }
+
     @Test
     func write_multipleWorks_throwsMultipleWorksNotSupported() {
         let works = [standardBeatWork(parts: []), standardBeatWork(parts: [])]
@@ -1029,6 +1041,18 @@ extension GuidoExporterTests {
         #expect(throws: Guido.Error.self) {
             try Guido.Exporter().write(works: works, as: .gmn)
         }
+    }
+
+    // One name is beside each staff: the part's, or if it has none, its instrument's.
+    @Test
+    func write_names_showsOnePerStaff() throws {
+        let named = try writeGuido(readABC("X:1\nT:T\nM:4/4\nL:1/4\nV:1 name=\"Solo\"\nK:C\n%%MIDI program 40\n[V:1] c4|[C-E]2[CG]2|]\n"))
+        let unnamed = try writeGuido(readABC("X:1\nT:T\nM:4/4\nL:1/4\nK:C\n%%MIDI program 40\nc4|[C-E]2[CG]2|]\n"))
+
+        #expect(named.matches(of: /autopos="on"/).count == 1)
+        #expect(named.contains("\\instrument<\"Solo\",autopos=\"on\">"))
+        #expect(unnamed.matches(of: /autopos="on"/).count == 1)
+        #expect(unnamed.contains("autopos=\"on\",MIDI=40>"))
     }
 
     @Test

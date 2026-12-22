@@ -16,9 +16,11 @@ extension Guido.Exporter {
     // that returns to it), the program it sounds as, 0–127 (see
     // `Instrument.generalMIDIProgram`), and its transposition as `transp`, where Guido can
     // write it (see `soundingPitchClass(_:)`). Guido has no bank. Pitches stay at concert
-    // pitch, since guidolib transposes them for display itself.
+    // pitch, since guidolib transposes them for display itself. One at the start shows its name
+    // beside the staff if `showsFirst`, and otherwise hides it; a later one shows where it falls.
     internal static func instrumentDirectives(_ instrumentTable: InstrumentTable<BeatTime>,
-                                              work: Work) -> [(BeatTime, GMNTag)] {
+                                              work: Work,
+                                              showsFirst: Bool) -> [(BeatTime, GMNTag)] {
         var directives: [(BeatTime, GMNTag)] = []
 
         for entry in instrumentTable {
@@ -27,7 +29,11 @@ extension Guido.Exporter {
 
             let transp = instrument.profile.transposition.flatMap(soundingPitchClass).map(convertToGuidoTransp)
 
-            directives.append((entry.time, .instrument(GMNInstrument(name: instrument.name, transp: transp, midi: midi))))
+            let tag = entry.time == .zero
+                ? makeGuidoStaffName(instrument.name, transp: transp, midi: midi, isShown: showsFirst)
+                : GMNInstrument(name: instrument.name, transp: transp, midi: midi)
+
+            directives.append((entry.time, .instrument(tag)))
         }
 
         return directives

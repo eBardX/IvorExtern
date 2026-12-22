@@ -329,7 +329,28 @@ extension GuidoImporterTests {
         #expect(notes.map(\.duration) == [dur(1, 2)])
     }
 
+    // Each is tied notes of a quarter each, then a C that isn't tied to them.
+    @Test(arguments: [(#"[ \tieBegin c1/4 c \tieEnd c ]"#, 2),
+                      (#"[ \tieBegin:1 c1/4 | c \tieEnd:1 c ]"#, 2),
+                      (#"[ \tieBegin:1 c1/4 \tieBegin:2 c \tieEnd:1 | c \tieEnd:2 c ]"#, 3),
+                      (#"[ \tieBegin:1 c1/4 \tuplet<"3">( c \tieEnd:1 c ) ]"#, 2),
+                      (#"[ \tieBegin:1 c1/4 \intens<"p"> c \tieEnd:1 c ]"#, 2),
+                      (#"[ \tieBegin:1 c1/4 c \intens<"p"> \tieEnd:1 c ]"#, 2),
+                      (#"[ \tie( c1/4 c c ) c ]"#, 3)])
+    func convert_tieBetweenTags_endsAtItsLastNote(gmn: String,
+                                                  tiedCount: Int) throws {
+        let notes = try guidoNotes(gmn)
+
+        #expect(notes.map(\.duration) == [dur(tiedCount, 4), dur(1, 4)])
+    }
+
+    @Test
+    func convert_tieBetweenTags_leavesOtherPitchesAlone() throws {
+        #expect(try guidoNotes(#"[ \tieBegin:1 c1/4 d \tieEnd:1 d ]"#).map(\.duration) == [dur(1, 4), dur(1, 4), dur(1, 4)])
+    }
+
     @Test(arguments: [#"[ { \tieBegin:1 c1/4, e } { c \tieEnd:1, g } ]"#,
+                      #"[ \tieBegin:1 { c1/4, e } { c, g } \tieEnd:1 ]"#,
                       #"[ { c1/4, e } \tieEnd { c, g } ]"#])
     func convert_tieOnOneToneOfAChord_continuesOnlyThatTone(_ gmn: String) throws {
         let work = try readGuido(gmn)

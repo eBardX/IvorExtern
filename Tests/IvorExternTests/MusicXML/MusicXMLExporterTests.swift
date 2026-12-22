@@ -342,6 +342,46 @@ extension MusicXMLExporterTests {
     }
 
     @Test
+    func convert_importedMarksThatArentTheirLevel_keepsTheMarks() throws {
+        let musicXML = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <score-partwise version="4.0">
+              <part-list>
+                <score-part id="P1"><part-name>P</part-name></score-part>
+              </part-list>
+              <part id="P1">
+                <measure number="1">
+                  <attributes><divisions>1</divisions></attributes>
+                  <direction>
+                    <direction-type><dynamics><p/></dynamics></direction-type>
+                    <sound dynamics="54"/>
+                  </direction>
+                  <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration></note>
+                  <direction>
+                    <direction-type><dynamics><f/></dynamics></direction-type>
+                    <sound dynamics="98"/>
+                  </direction>
+                  <note><pitch><step>D</step><octave>4</octave></pitch><duration>1</duration></note>
+                  <direction>
+                    <direction-type><dynamics><sf/></dynamics></direction-type>
+                    <sound dynamics="112"/>
+                  </direction>
+                  <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration></note>
+                  <direction><direction-type><dynamics><fp/></dynamics></direction-type></direction>
+                  <note><pitch><step>F</step><octave>4</octave></pitch><duration>1</duration></note>
+                </measure>
+              </part>
+            </score-partwise>
+            """
+        let wrapper = FileWrapper(regularFileWithContents: Data(musicXML.utf8))
+        let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
+        let work = try #require(works.first)
+        let score = try MusicXML.Exporter().convert(work)
+
+        #expect(dynamicsItems(in: score) == [.p, .f, .sf, .fp])
+    }
+
+    @Test
     func convert_instrumentTable_midiChannelAndBankExtras_emitMidiChannelAndBank() throws {
         var table = NoteTable<BeatTime, Pitch>()
 

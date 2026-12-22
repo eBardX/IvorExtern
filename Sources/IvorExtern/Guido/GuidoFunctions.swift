@@ -185,7 +185,7 @@ internal func convertToGuidoIntensity(_ dynamic: Dynamic) -> GMNIntensity? {
     guard let type
     else { return nil }
 
-    return GMNIntensity(type: type)
+    return makeGuidoIntensity(type)
 }
 
 // A meter as a `\meter` tag: `"C"` or `"C/"` if a `meterSymbol` extra asks

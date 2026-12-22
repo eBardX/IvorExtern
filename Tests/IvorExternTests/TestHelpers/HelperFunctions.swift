@@ -1003,8 +1003,8 @@ internal func dynamicShapeSummary(_ dynamicMap: DynamicMap<BeatTime>) -> [String
         case let .mark(time, dynamic, mark):
             "mark \(beat(time)) \(name(dynamic))" + (mark.map { " \($0)" } ?? "")
 
-        case let .ramp(start, startDynamic, end, endDynamic):
-            "ramp \(beat(start)) \(name(startDynamic)) \(beat(end)) \(name(endDynamic))"
+        case let .ramp(ramp):
+            "ramp \(beat(ramp.start)) \(ramp.startMark.map(name) ?? "-") \(beat(ramp.end)) \(ramp.endMark.map(name) ?? "-")"
         }
     }
 }

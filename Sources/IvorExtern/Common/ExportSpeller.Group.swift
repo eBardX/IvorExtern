@@ -37,6 +37,10 @@ extension ExportSpeller {
             guard NoteValue.tupletNumbers.contains(number)
             else { return nil }
 
+            if Self._isSextuplet(clipped, number: number, window: window, isWithinBeat: isWithinBeat) {
+                number = 6
+            }
+
             let normalNumber = NoteValue.tupletDenominator(number)
             var values: [[NoteValue]] = []
 
@@ -57,7 +61,7 @@ extension ExportSpeller {
 
             self.cost = Self._cost(clipped: clipped,
                                    cutSpans: cuts.map(\.0),
-                                   hasOwnNumber: parts.contains(number),
+                                   hasOwnNumber: parts.contains(number) || number == 6,
                                    unit: (window.end - window.start) / Number(number),
                                    window: window,
                                    isWithinBeat: isWithinBeat)
@@ -115,6 +119,22 @@ extension ExportSpeller.Group {
             : clipped.contains { $0.length < unit }
 
         return cutCost + plainCost + (isTooWide ? 1 : 0) + (hasOwnNumber ? 0 : 2)
+    }
+
+    // Whether `clipped` are six equal notes and rests filling a quarter note or less of a beat, which are
+    // written as one sextuplet rather than two triplets. In a longer beat, such as a half, they're
+    // read as a triplet to each quarter.
+    private static func _isSextuplet(_ clipped: [ExportSpeller.Span],
+                                     number: Int,
+                                     window: ExportBeatGrid.Window,
+                                     isWithinBeat: Bool) -> Bool {
+        let length = window.end - window.start
+
+        return isWithinBeat
+            && number == 3
+            && clipped.count == 6
+            && length <= Number(numerator: 1, denominator: 4)
+            && clipped.allSatisfy { $0.length * 6 == length }
     }
 }
 

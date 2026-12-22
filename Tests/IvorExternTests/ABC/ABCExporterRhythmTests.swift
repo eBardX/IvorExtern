@@ -26,6 +26,14 @@ extension ABCExporterRhythmTests {
         #expect(ABC.Exporter.beamBreakTimes([], barTimes: []).isEmpty)
     }
 
+    // ABC joins the notes on each side of a rest, unless there's a space.
+    @Test
+    func beamBreakTimes_leaveARestInsideABeamAlone() throws {
+        let pieces = try exportBarPieces("2/4", "1/8 r1/16 1/16 1/16 1/16 1/8")
+
+        #expect(ABC.Exporter.beamBreakTimes(pieces, barTimes: []) == [beat(1, 4)])
+    }
+
     // A dynamic mark in the middle of a tied note leaves the tie and its slur alone.
     @Test
     func read_markInsideATiedNote_keepsItsSlurEnd() throws {

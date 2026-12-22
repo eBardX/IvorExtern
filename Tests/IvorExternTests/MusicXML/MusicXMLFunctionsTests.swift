@@ -157,24 +157,6 @@ extension MusicXMLFunctionsTests {
     }
 
     @Test
-    func convertToMusicXMLDynamics_mark_fixedCases_matchIgnoringCase() {
-        let marks: [(String, MXLDynamics.Item)] = [("FZ", .fz),
-                                                   ("rf", .rf),
-                                                   ("rfz", .rfz),
-                                                   ("sf", .sf),
-                                                   ("SFZ", .sfz)]
-
-        for (mark, item) in marks {
-            #expect(convertToMusicXMLDynamics(mark: mark) == item)
-        }
-    }
-
-    @Test
-    func convertToMusicXMLDynamics_mark_otherText_becomesOtherDynamics() {
-        #expect(convertToMusicXMLDynamics(mark: "subito") == .otherDynamics(MXLOtherText(value: "subito")))
-    }
-
-    @Test
     func convertToMusicXMLNotationItems_noPayload_dropsPayloadExtras() {
         #expect(convertToMusicXMLNotationItems([.articulation, .fingering]).isEmpty)
     }

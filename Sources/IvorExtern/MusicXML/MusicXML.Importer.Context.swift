@@ -100,6 +100,7 @@ extension MusicXML.Importer {
         internal var clefs: [UInt: MXLClef.Content] = [:]
         internal var cursor: MusicXML.Duration = .zero
         internal var directionDynamicEvents: [DynamicEvent] = []
+        internal var directionPlacer = MusicXML.Importer.DirectionPlacer([])
         internal var graceRuns: [String?: GraceRun] = [:]
         internal var harpMuffleEvents: [(beatTime: BeatTime, muffle: HarpMuffle)] = []
         internal var harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)] = []

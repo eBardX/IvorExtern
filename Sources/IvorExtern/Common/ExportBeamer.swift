@@ -15,7 +15,8 @@ internal import XestiNumbers
 // - Between 32nds or shorter notes, only the first beam crosses from one eighth of a beat to the
 //   next, unless they're in a tuplet or the beat isn't a whole number of eighths.
 // - A tuplet longer than a beat is joined as a whole.
-// - A rest, a longer note and a two-note tremolo each end a beam.
+// - A longer note and a two-note tremolo each end a beam. So does a rest, unless it's between two
+//   notes of one beat and no longer than either, as in an eighth, a 16th rest and a 16th.
 //
 // Free meter has no beats, so its notes aren't joined.
 //
@@ -46,21 +47,29 @@ extension ExportBeamer {
             guard let start = starts[first]
             else { first = end; continue }
 
-            while end < pieces.count, starts[end] == start {
+            var indices = [first]
+
+            while end < pieces.count {
+                if starts[end] == start {
+                    indices.append(end)
+                } else if !_isInnerRest(end, in: pieces, starts: starts, spans: spans, grid: grid) {
+                    break
+                }
+
                 end += 1
             }
 
-            let stems = (first..<end).map { index in
+            let stems = zip([nil] + indices, indices).map { previousIndex, index in
                 let piece = pieces[index]
                 let position = grid.position(of: piece.slice.start) - start
                 let length = piece.slice.end.numberValue - piece.slice.start.numberValue
 
                 return Stem(flagCount: _flagCount(piece),
-                            breaksInnerBeams: index > first && _breaksInnerBeams(between: pieces[index - 1], and: piece, in: grid),
+                            breaksInnerBeams: previousIndex.map { _breaksInnerBeams(between: pieces[$0], and: piece, in: grid) } ?? false,
                             pointsForward: (position / (length * 2)).isInteger)
             }
 
-            for (index, beams) in zip(first..<end, beams(joining: stems)) {
+            for (index, beams) in zip(indices, beams(joining: stems)) {
                 result[index].beams = beams
             }
 
@@ -172,6 +181,30 @@ extension ExportBeamer {
         }
 
         return isPlain ? first : inner
+    }
+
+    // Whether the piece at `index` is a rest that the notes on either side of it are joined across.
+    private static func _isInnerRest(_ index: Int,
+                                     in pieces: [ExportPiece],
+                                     starts: [Number?],
+                                     spans: [[Number]],
+                                     grid: ExportBeatGrid) -> Bool {
+        func beatStart(_ index: Int) -> Number? {
+            let position = grid.position(of: pieces[index].slice.start)
+
+            return _span(at: position, in: spans)?.last { $0 <= position }
+        }
+
+        guard index > 0,
+              index + 1 < pieces.count,
+              pieces[index].slice.tones.isEmpty,
+              let noteValue = pieces[index].noteValue,
+              starts[index - 1] != nil,
+              starts[index - 1] == starts[index + 1],
+              beatStart(index - 1) == beatStart(index + 1)
+        else { return false }
+
+        return convertToFlagCount(noteValue) >= max(_flagCount(pieces[index - 1]), _flagCount(pieces[index + 1]))
     }
 
     // Beats joined up to a quarter. One eighth or less left at the end joins the last.

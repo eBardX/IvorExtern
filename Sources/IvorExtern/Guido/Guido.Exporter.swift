@@ -25,7 +25,7 @@ extension Guido {
 
         private enum DynamicAnnotation {
             case mark(time: BeatTime, dynamic: Dynamic, mark: String?)
-            case ramp(start: BeatTime, startDynamic: Dynamic, end: BeatTime, endDynamic: Dynamic, direction: GMNDynamicRamp.Direction)
+            case ramp(start: BeatTime, startMark: Dynamic?, end: BeatTime, endMark: Dynamic?, direction: GMNDynamicRamp.Direction)
         }
 
         private struct Ramp {
@@ -34,8 +34,8 @@ extension Guido {
 
             fileprivate let direction: GMNDynamicRamp.Direction
             fileprivate let end: BeatTime
-            fileprivate let endDynamic: Dynamic
-            fileprivate let startDynamic: Dynamic
+            fileprivate let endMark: Dynamic?
+            fileprivate let startMark: Dynamic?
         }
     }
 }
@@ -116,7 +116,7 @@ extension Guido.Exporter {
     private static func _convert(work: Work,
                                  workIndex: Int?,
                                  warnings: WarningCollector) throws(Guido.Error) -> Guido.Score {
-        guard case let .standardBeat(unstatedParts, tempoMap, meterTable, keyTable) = work.content.cases
+        guard case let .standardBeat(unstatedParts, tempoMap, meterTable, _) = work.content.cases
         else {
             guard work.pitchNotation == .standard
             else { throw Guido.Error.unsupportedPitchNotation(work.pitchNotation) }
@@ -128,13 +128,14 @@ extension Guido.Exporter {
 
         let bars = exportBars(meterTable,
                               through: work.beatTimeRange?.upperBound ?? .zero)
-        let voiceGroups = parts.map { ExportLayout(part: $0, in: work).voiceParts(of: $0) }
+        let layouts = parts.map { ExportLayout(part: $0, in: work) }
+        let voiceGroups = zip(layouts, parts).map { $0.voiceParts(of: $1) }
         let voices = try _makeBody(work: work,
                                    voiceGroups: voiceGroups,
+                                   layouts: layouts,
                                    leadTags: layoutTags(parts: parts, in: work),
                                    bars: bars,
                                    tempoMap: tempoMap,
-                                   keyTable: keyTable,
                                    warnings: warnings,
                                    workIndex: workIndex)
 
@@ -149,12 +150,12 @@ extension Guido.Exporter {
             case let .mark(time, dynamic, mark):
                 .mark(time: time, dynamic: dynamic, mark: mark)
 
-            case let .ramp(start, startDynamic, end, endDynamic):
-                .ramp(start: start,
-                      startDynamic: startDynamic,
-                      end: end,
-                      endDynamic: endDynamic,
-                      direction: endDynamic > startDynamic ? .crescendo : .diminuendo)
+            case let .ramp(ramp):
+                .ramp(start: ramp.start,
+                      startMark: ramp.startMark,
+                      end: ramp.end,
+                      endMark: ramp.endMark,
+                      direction: ramp.direction == .crescendo ? .crescendo : .diminuendo)
             }
         }
     }
@@ -215,7 +216,7 @@ extension Guido.Exporter {
         else { return nil }
 
         if let mark {
-            return GMNIntensity(type: mark)
+            return makeGuidoIntensity(mark)
         }
 
         return convertToGuidoIntensity(dynamic)
@@ -244,21 +245,26 @@ extension Guido.Exporter {
     // `exportBars(_:through:)`) and its `leadTags` (see `_layoutTags`), and
     // writes every key, though the importer reads only the first voice's.
     // `voiceGroups` are each part's voices to write (see
-    // `ExportLayout.voiceParts(of:)`).
+    // `ExportLayout.voiceParts(of:)`), and `layouts` each part's layout.
     private static func _makeBody(work: Work,
                                   voiceGroups: [[Part<BeatTime, Pitch>]],
+                                  layouts: [ExportLayout],
                                   leadTags: [[GMNTag]],
                                   bars: [ExportBar],
                                   tempoMap: TempoMap,
-                                  keyTable: KeyTable<BeatTime>,
                                   warnings: WarningCollector,
                                   workIndex: Int?) throws(Guido.Error) -> [Guido.Voice] {
         let firstMeter = bars.first.map { convertToGuidoMeter($0.meter, $0.extras) } ?? GMNMeter(type: "4/4")
         let parts = voiceGroups.flatMap(\.self)
         let sharedRolls = RollKey.sharedRolls(inGroups: voiceGroups)
+        let hidesRests = layouts.flatMap(\.voices).map(\.hidesRests)
+        let stems = layouts.flatMap { stemDirectives($0, bars: bars) }
+        let isFirstOfPart = voiceGroups.flatMap { $0.indices.map { $0 == 0 } }
         var voices: [Guido.Voice] = []
 
         for index in parts.indices {
+            let isNamed = !parts[index].name.isEmpty
+                && !isFallbackPartName(parts[index].name, index: index, count: parts.count)
             var symbols: [GMNSymbol] = leadTags[index].map { .tag($0) } + [.tag(.meter(firstMeter))]
 
             if index == 0 {
@@ -276,10 +282,10 @@ extension Guido.Exporter {
             // when there's nothing to preserve. Neither does a positional
             // "Voice N" fallback name: re-import regenerates it from
             // position, whereas writing it would come back as a spurious
-            // "Voice N" instrument.
-            if !parts[index].name.isEmpty,
-               !isFallbackPartName(parts[index].name, index: index, count: parts.count) {
-                symbols.append(.tag(.instrument(GMNInstrument(name: parts[index].name))))
+            // "Voice N" instrument. It's the name shown beside the staff,
+            // unless an earlier voice on the staff shows its own.
+            if isNamed {
+                symbols.append(.tag(.instrument(makeGuidoStaffName(parts[index].name, isShown: !hidesRests[index]))))
             }
 
             // Tempo is score-wide, not per-voice, but `Guido.Importer`
@@ -287,7 +293,10 @@ extension Guido.Exporter {
             // (`contexts.flatMap(\.tempoEvents)`) — writing it into every
             // voice would multiply each entry once per part. Only the first
             // voice carries it.
-            symbols += try _makePartBody(part: parts[index],
+            symbols += try _makePartBody(voice: VoiceFrame(hidesRests: hidesRests[index],
+                                                           part: parts[index],
+                                                           showsInstrument: isFirstOfPart[index] && !isNamed,
+                                                           stemDirectives: stems[index]),
                                          work: work,
                                          partIndex: index,
                                          bars: bars,
@@ -303,24 +312,16 @@ extension Guido.Exporter {
     }
 
     // Lays one part's notes onto the work's bars (see
-    // `exportBars(_:through:)`): each of `slices` is one piece (see
-    // `ExportSpeller`), a note, chord or rest, and every bar sums to its
+    // `exportBars(_:through:)`): each of `pieces` is a note, chord or
+    // rest, and every bar sums to its
     // actual length, so a pickup or a short bar is written short. A note or
-    // chord whose every tone continues into the next piece (across a
-    // barline, say) is tied by a bare `\tieEnd` marker after it. When only
-    // some tones continue, each is tied on its own, guidolib's way:
-    // `{ \tieBegin:1 c, e } { c \tieEnd:1, g }`, an ident per open tie. A bar whose meter is written (other than the first,
+    // chord that continues into the next piece (across a barline, say) is
+    // tied to it (see `TieWriter`). A bar whose meter is written (other than the first,
     // whose `\meter` opens the voice) starts with a `\meter` tag, and a key
     // signature is a `\key` tag at its own time.
     //
-    // `Guido.Importer.Walker._handleTag` flushes the pending note and clears
-    // the tie-armed flag on every tag other than `\tieEnd`, `\bar`, `\meter`
-    // and `\key`, so a directive or mark can never appear between two segments
-    // of the same tied note without breaking the tie. A segment boundary
-    // with nothing but a barline (and perhaps a meter), or nothing at
-    // all, is where a tie continues; any other boundary has no tied note
-    // across it.
-    private static func _makeChunks(slices: [ExportSlice],
+    // A sextuplet is one chunk (see `SextupletWriter`).
+    private static func _makeChunks(pieces: [ExportPiece],
                                     directives: [(BeatTime, GMNTag)],
                                     tempos: [(BeatTime, GMNTag)],
                                     annotations: [DynamicAnnotation],
@@ -331,9 +332,12 @@ extension Guido.Exporter {
         var chunks: [(start: BeatTime, symbols: [GMNSymbol])] = []
         var directiveIndex = 0
         var tempoIndex = 0
-        var tieIdents: [Int: GMNTag.Ident] = [:]
+        var tieWriter = TieWriter()
 
-        for slice in slices {
+        var sextuplets = SextupletWriter(rampEdges: _rampEdges(annotations))
+
+        for (index, piece) in pieces.enumerated() {
+            let slice = piece.slice
             let start = slice.start
             let end = slice.end
             var symbols: [GMNSymbol] = meterTags[start].map { [.tag(.meter($0))] } ?? []
@@ -356,39 +360,35 @@ extension Guido.Exporter {
                 }
             }
 
+            sextuplets.begin(at: index, of: pieces, after: &symbols)
+
             let segmentDuration = BeatDuration(end.numberValue - start.numberValue)
 
             if slice.tones.isEmpty {
-                symbols += try writer.wrapRest(_makeRestSymbols(duration: segmentDuration), at: start)
+                symbols += try writer.wrapRest(makeRestSymbols(duration: segmentDuration, isHidden: writer.hidesRests), at: start)
             } else {
                 symbols += try _segmentSymbols(slice: slice,
                                                duration: segmentDuration,
-                                               tieIdents: &tieIdents,
+                                               tieWriter: &tieWriter,
                                                writer: &writer)
             }
 
-            if slice.isWhollyTied {
-                symbols.append(.tag(.tie(GMNTie(span: .end).require())))
-            }
+            guard var chunk = sextuplets.chunk(of: piece, symbols)
+            else { continue }
 
             if barTimes.contains(end) {
-                symbols.append(writer.barLineSymbol(GMNBarLine(kind: .single), at: end))
+                chunk.symbols.append(writer.barLineSymbol(GMNBarLine(kind: .single), at: end))
             }
 
-            chunks.append((start, symbols))
+            chunks.append(chunk)
         }
 
-        // A ramp that ends with the music ends after its last note.
-        let trailing = tempos[tempoIndex...]
-
-        if let last = chunks.indices.last, case .tempoChange = trailing.first?.1 {
-            chunks[last].symbols += trailing.map { .tag($0.1) }
-        }
+        appendTrailingTempos(tempos[tempoIndex...], to: &chunks)
 
         return chunks
     }
 
-    private static func _makePartBody(part: Part<BeatTime, Pitch>,
+    private static func _makePartBody(voice: VoiceFrame,
                                       work: Work,
                                       partIndex: Int,
                                       bars: [ExportBar],
@@ -396,10 +396,13 @@ extension Guido.Exporter {
                                       sharedRolls: [RollKey: Int],
                                       warnings: WarningCollector,
                                       workIndex: Int?) throws(Guido.Error) -> [GMNSymbol] {
+        let part = voice.part
         let keyTable = work.beatKeyTable ?? KeyTable()
         let tones = ExportTone.tones(of: part.mergedNoteTable)
         let directives = (instrumentDirectives(part.instrumentTable,
-                                               work: work)
+                                               work: work,
+                                               showsFirst: voice.showsInstrument)
+            + voice.stemDirectives
             + _pedalDirectives(part.pedals[.sustain])
             + harpDirectives(part, keyTimes: keyTable.map(\.time)))
             .enumerated()
@@ -432,12 +435,13 @@ extension Guido.Exporter {
                                         at: sortedBoundaries)
         var writer = OrnamentWriter(markTable: part.markTable,
                                     partIndex: partIndex,
+                                    hidesRests: voice.hidesRests,
                                     sharedRolls: sharedRolls,
                                     sliceStarts: Set(slices.map(\.start)),
                                     barTimes: barTimes.union([endTime]),
                                     warnings: warnings,
                                     workIndex: workIndex)
-        let chunks = try _makeChunks(slices: ExportSpeller.pieces(of: slices, in: bars).map(\.slice),
+        let chunks = try _makeChunks(pieces: ExportSpeller.pieces(of: slices, in: bars),
                                      directives: directives,
                                      tempos: tempos,
                                      annotations: annotations,
@@ -451,58 +455,6 @@ extension Guido.Exporter {
         body.append(writer.barLineSymbol(GMNBarLine(kind: .final), at: endTime))
 
         return body
-    }
-
-    private static func _makeRestSymbols(duration: BeatDuration) throws(Guido.Error) -> [GMNSymbol] {
-        guard let length = convertToGuidoDuration(duration)
-        else { throw Guido.Error.unrepresentableDuration("\(duration)") }
-
-        return [.rest(GMNRest(duration: length))]
-    }
-
-    // A tone in `beginIdents` gets a `\tieBegin` before it, and one in
-    // `endIdents` a `\tieEnd` after it, both keyed by the tone's index; only
-    // a chord segment can hold them, so a lone tone with either is written
-    // as a one-tone chord.
-    private static func _makeSymbols(tones: [ExportTone],
-                                     duration: BeatDuration,
-                                     beginIdents: [Int: GMNTag.Ident],
-                                     endIdents: [Int: GMNTag.Ident]) throws(Guido.Error) -> [GMNSymbol] {
-        guard let length = convertToGuidoDuration(duration)
-        else { throw Guido.Error.unrepresentableDuration("\(duration)") }
-
-        if tones.count == 1, beginIdents.isEmpty, endIdents.isEmpty {
-            let pitch = try convertToGuidoPitch(tones[0].pitch)
-
-            return [.note(GMNNote(pitch: pitch, duration: length))]
-        }
-
-        var segments: [GMNChord.Segment] = []
-
-        for tone in tones {
-            let gPitch = try convertToGuidoPitch(tone.pitch)
-            var symbols: [GMNSymbol] = []
-
-            if let ident = beginIdents[tone.index] {
-                symbols.append(.tag(.tie(GMNTie(ident: ident, span: .begin).require())))
-            }
-
-            symbols.append(.note(GMNNote(pitch: gPitch, duration: length)))
-
-            if let ident = endIdents[tone.index] {
-                symbols.append(.tag(.tie(GMNTie(ident: ident, span: .end).require())))
-            }
-
-            guard let segment = GMNChord.Segment(symbols: symbols)
-            else { throw Guido.Error.unrepresentableDuration("\(duration)") }
-
-            segments.append(segment)
-        }
-
-        guard let chord = GMNChord(segments: segments)
-        else { throw Guido.Error.unrepresentableDuration("\(duration)") }
-
-        return [.chord(chord)]
     }
 
     // Guido has only the damper pedal, so only the sustain table is written,
@@ -525,48 +477,32 @@ extension Guido.Exporter {
         return directives
     }
 
+    private static func _rampEdges(_ annotations: [DynamicAnnotation]) -> Set<BeatTime> {
+        Set(annotations.flatMap { annotation -> [BeatTime] in
+            guard case let .ramp(start, _, end, _, _) = annotation
+            else { return [] }
+
+            return [start, end]
+        })
+    }
+
     // One slice's own symbols: articulation-wrapped note/chord symbols,
     // with a leading `\slurBegin:n` from the tones attacked there and a
-    // trailing `\slurEnd:n` from the tones released there. `tieIdents`
-    // holds the ident of each tone tied on its own (see
-    // `_makePartBody(part:work:partIndex:bars:tempoMap:sharedRolls:warnings:workIndex:)`), by the tone's index:
-    // this closes the ones tied into `slice`, and opens one for each tone
-    // that continues past it, unless every tone does.
+    // trailing `\slurEnd:n` from the tones released there.
     private static func _segmentSymbols(slice: ExportSlice,
                                         duration: BeatDuration,
-                                        tieIdents: inout [Int: GMNTag.Ident],
+                                        tieWriter: inout TieWriter,
                                         writer: inout OrnamentWriter) throws(Guido.Error) -> [GMNSymbol] {
-        var endIdents: [Int: GMNTag.Ident] = [:]
-        var beginIdents: [Int: GMNTag.Ident] = [:]
-
-        for tone in slice.tones {
-            if let ident = tieIdents.removeValue(forKey: tone.index) {
-                endIdents[tone.index] = ident
-            }
-        }
-
-        if !slice.isWhollyTied {
-            var usedIdents = Set(tieIdents.values.map(\.uintValue)).union(endIdents.values.map(\.uintValue))
-
-            for tone in slice.tones where slice.continues(tone) {
-                let uintValue = (1...).first { !usedIdents.contains($0) } ?? 1
-                let ident = GMNTag.Ident(uintValue: uintValue).require()
-
-                usedIdents.insert(uintValue)
-                beginIdents[tone.index] = ident
-                tieIdents[tone.index] = ident
-            }
-        }
-
+        let ties = tieWriter.advance(to: slice)
         var symbols: [GMNSymbol] = []
         let twoNoteTremolo = try writer.twoNoteTremoloSymbols(slice, duration: duration)
         var noteSymbols: [GMNSymbol] = if let twoNoteTremolo {
             twoNoteTremolo
         } else {
-            try _makeSymbols(tones: slice.tones,
-                             duration: duration,
-                             beginIdents: beginIdents,
-                             endIdents: endIdents)
+            try makeSymbols(tones: slice.tones,
+                            duration: duration,
+                            beginIdents: ties.toneBegins,
+                            endIdents: ties.toneEnds)
         }
         let attackedTones = slice.attackedTones
         let releasedTones = slice.releasedTones
@@ -582,7 +518,7 @@ extension Guido.Exporter {
             symbols += try writer.graceSymbols(attackedTones)
         }
 
-        symbols += noteSymbols
+        symbols += makeTieSymbols(ties.wholeBegin, .begin) + noteSymbols + makeTieSymbols(ties.wholeEnd, .end)
 
         if !releasedTones.isEmpty {
             symbols += _trailingSlurEndSymbols(releasedTones.map(\.extras))
@@ -639,25 +575,24 @@ extension Guido.Exporter {
     // run — per the module-wide rule that Guido dynamic ramps are
     // body-scoping, not flat markers. A hairpin alone carries no target
     // level (`GMNDynamicRamp` has only a direction), so an explicit
-    // `\intensity` mark is nested at each end, inside the ramp's own span,
-    // where reimport takes them as the levels it starts from and ends at. The
-    // level where one ramp ends and the next starts is written once.
+    // `\intensity` mark is nested at each end that has a level to write,
+    // inside the ramp's own span, where reimport takes them as the levels it
+    // starts from and ends at.
     private static func _wrapDynamicRamps(chunks: [(start: BeatTime, symbols: [GMNSymbol])],
                                           annotations: [DynamicAnnotation]) -> [GMNSymbol] {
         var rampsByStart: [BeatTime: Ramp] = [:]
 
         for annotation in annotations {
-            if case let .ramp(start, startDynamic, end, endDynamic, direction) = annotation {
+            if case let .ramp(start, startMark, end, endMark, direction) = annotation {
                 rampsByStart[start] = Ramp(direction: direction,
                                            end: end,
-                                           endDynamic: endDynamic,
-                                           startDynamic: startDynamic)
+                                           endMark: endMark,
+                                           startMark: startMark)
             }
         }
 
         var symbols: [GMNSymbol] = []
         var index = 0
-        var lastRamp: Ramp?
 
         while index < chunks.count {
             let chunk = chunks[index]
@@ -671,8 +606,7 @@ extension Guido.Exporter {
 
             var body: [GMNSymbol] = []
 
-            if lastRamp?.end != chunk.start || lastRamp?.endDynamic != ramp.startDynamic,
-               let startMark = convertToGuidoIntensity(ramp.startDynamic) {
+            if let startMark = ramp.startMark.flatMap({ convertToGuidoIntensity($0) }) {
                 body.append(.tag(.intensity(startMark)))
             }
 
@@ -681,14 +615,13 @@ extension Guido.Exporter {
                 index += 1
             }
 
-            if let endMark = convertToGuidoIntensity(ramp.endDynamic) {
+            if let endMark = ramp.endMark.flatMap({ convertToGuidoIntensity($0) }) {
                 body.append(.tag(.intensity(endMark)))
             }
 
-            let dynamicRamp = GMNDynamicRamp(direction: ramp.direction, body: body).require()
+            let dynamicRamp = makeGuidoDynamicRamp(ramp.direction, body: body)
 
             symbols.append(.tag(.dynamicRamp(dynamicRamp)))
-            lastRamp = ramp
         }
 
         return symbols

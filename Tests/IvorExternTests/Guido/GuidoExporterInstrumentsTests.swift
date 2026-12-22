@@ -19,7 +19,7 @@ extension GuidoExporterInstrumentsTests {
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Flute 1", program: 74))
 
-        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork())
+        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork(), showsFirst: true)
 
         guard case let .instrument(instrument) = try #require(directives.first).1
         else { Issue.record("Expected an instrument tag"); return }
@@ -38,14 +38,14 @@ extension GuidoExporterInstrumentsTests {
         instrumentTable.insert(time: beat(1),
                                instrumentID: instrumentID("Oboe 1", program: 69))
 
-        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork())
+        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork(), showsFirst: true)
 
         #expect(directives.map(\.0) == [.zero, beat(1)])
     }
 
     @Test
     func instrumentDirectives_emptyTable_writesNothing() {
-        #expect(Guido.Exporter.instrumentDirectives(InstrumentTable<BeatTime>(), work: testWork()).isEmpty)
+        #expect(Guido.Exporter.instrumentDirectives(InstrumentTable<BeatTime>(), work: testWork(), showsFirst: true).isEmpty)
     }
 
     @Test
@@ -55,7 +55,7 @@ extension GuidoExporterInstrumentsTests {
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Violin"))
 
-        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork())
+        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork(), showsFirst: true)
 
         guard case let .instrument(instrument) = try #require(directives.first).1
         else { Issue.record("Expected an instrument tag"); return }
@@ -69,7 +69,7 @@ extension GuidoExporterInstrumentsTests {
 
         instrumentTable.insert(time: .zero, instrumentID: nil)
 
-        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork())
+        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork(), showsFirst: true)
 
         guard case let .instrument(instrument) = try #require(directives.first).1
         else { Issue.record("Expected an instrument tag"); return }
@@ -85,7 +85,7 @@ extension GuidoExporterInstrumentsTests {
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Theremin Ensemble"))
 
-        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork())
+        let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork(), showsFirst: true)
 
         guard case let .instrument(instrument) = try #require(directives.first).1
         else { Issue.record("Expected an instrument tag"); return }

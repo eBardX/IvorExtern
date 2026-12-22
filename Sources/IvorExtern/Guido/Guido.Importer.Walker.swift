@@ -423,6 +423,7 @@ extension Guido.Importer.Walker {
         // a tie it interrupts, but leaves the pending note pending, so that a
         // figure before a rest can still follow it.
         case let .grace(grace):
+            context.isPendingInTie = false
             context.pendingTiedIndices = []
             context.tieArmed = false
 
@@ -517,8 +518,8 @@ extension Guido.Importer.Walker {
         case let .tempoChange(change):
             try _handleTempoChange(change, &context, &inProgressVariableNames)
 
-        case let .tie(tie) where tie.span == .end:
-            context.tieArmed = true
+        case let .tie(tie):
+            try _handleTie(tie, &context, &inProgressVariableNames)
 
         // Every other bodied tag (`\beam`, `\tuplet`, `\lyrics`, `\harmony`,
         // and the rest) is a transparent wrapper around the notes it covers
@@ -564,6 +565,21 @@ extension Guido.Importer.Walker {
             Self._closeTempoChange(change,
                                    start: start,
                                    &context)
+        }
+    }
+
+    // Ties each note between `\tieBegin` and `\tieEnd`, or in the body of a `\tie`, to the next.
+    private func _handleTie(_ tie: GMNTie,
+                            _ context: inout Guido.Importer.Context,
+                            _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
+        if tie.span != .end {
+            context.openTies.append(tie.ident)
+        }
+
+        try _walk(tie.body, &context, &inProgressVariableNames)
+
+        if tie.span != .begin {
+            context.endTie(tie.ident)
         }
     }
 

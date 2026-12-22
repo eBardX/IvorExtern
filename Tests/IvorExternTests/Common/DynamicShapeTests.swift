@@ -24,6 +24,17 @@ extension DynamicShapeTests {
     }
 
     @Test
+    func shapes_levelMarkExtra_isDroppedOnceTheLevelIsANamedOne() {
+        var dynamicMap = DynamicMap<BeatTime>()
+
+        dynamicMap.insert(time: .zero,
+                          dynamic: .f,
+                          extras: Extras(elements: [Extra(name: Extra.dynamicMark.name, values: [.string("p")])]))
+
+        #expect(dynamicShapeSummary(dynamicMap) == ["mark 0 f"])
+    }
+
+    @Test
     func shapes_loneEntry_isMark() {
         #expect(dynamicShapeSummary(makeDynamicMap([(0, .p)])) == ["mark 0 p"])
     }
@@ -43,7 +54,7 @@ extension DynamicShapeTests {
 
     @Test
     func shapes_rampAfterARamp_isARamp() {
-        #expect(dynamicShapeSummary(makeDynamicMap([(0, .p), (4, .f), (8, .p)])) == ["ramp 0 p 4 f", "ramp 4 f 8 p"])
+        #expect(dynamicShapeSummary(makeDynamicMap([(0, .p), (4, .f), (8, .p)])) == ["ramp 0 p 4 f", "ramp 4 - 8 p"])
     }
 
     @Test
@@ -58,7 +69,7 @@ extension DynamicShapeTests {
 
     @Test
     func shapes_rampAfterLeadingEntry_staysRamp() {
-        #expect(dynamicShapeSummary(makeDynamicMap([(0, .p), (0, .p), (4, .p), (8, .f)])) == ["mark 0 p", "ramp 4 p 8 f"])
+        #expect(dynamicShapeSummary(makeDynamicMap([(0, .p), (0, .p), (4, .p), (8, .f)])) == ["mark 0 p", "ramp 4 - 8 f"])
     }
 
     @Test

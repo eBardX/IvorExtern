@@ -167,6 +167,26 @@ extension DynamicMapBuilderTests {
     }
 
     @Test
+    func dynamicMap_markWithText_keepsTheLevelAndTheText() throws {
+        let level = try #require(Dynamic(numberValue: Number(numerator: 38, denominator: 100)))
+        let dynamicMap = DynamicMapBuilder.dynamicMap(of: [markEvent(0, .f),
+                                                           DynamicEvent(beatTime: BeatTime(1), kind: .mark(level, text: "p"))])
+
+        #expect(dynamicMap.map(\.dynamic) == [.f, .f, level])
+        #expect(dynamicMap.map { stringValue($0.extras, .dynamicMark) } == [nil, nil, "p"])
+    }
+
+    @Test
+    func dynamicMap_markWithTextTwiceAtOnce_endsWithTheText() throws {
+        let level = try #require(Dynamic(numberValue: Number(numerator: 69, denominator: 100)))
+        let event = DynamicEvent(beatTime: BeatTime(1), kind: .mark(level, text: "f"))
+        let dynamicMap = DynamicMapBuilder.dynamicMap(of: [markEvent(0, .p), event, event])
+
+        #expect(dynamicMap.map(\.dynamic) == [.p, .p, level])
+        #expect(dynamicMap.last.flatMap { stringValue($0.extras, .dynamicMark) } == "f")
+    }
+
+    @Test
     func dynamicMap_textAtTheStop_isNotTheTarget() {
         let entries = builtDynamicLevels([markEvent(0, .p),
                                           DynamicEvent(beatTime: BeatTime(1), kind: .text("sfz")),
@@ -299,5 +319,16 @@ extension DynamicMapBuilderTests {
     func roundTrip_rampAfterAStep_keepsItsLevels(_ format: HairpinFormat) throws {
         #expect(try hairpinRoundTrip(format, [(0, .mf), (Number(0.5), .mf), (Number(0.5), .p), (1, .f)]) == ["0 mf", "2 mf", "2 p", "4 f"])
         #expect(try hairpinRoundTrip(format, [(0, .p), (Number(0.5), .f), (Number(0.5), .p), (1, .f)]) == ["0 p", "2 f", "2 p", "4 f"])
+    }
+
+    // The last mark is written though the hairpin has reached its level already.
+    @Test
+    func shapes_ofBareHairpins_haveOnlyTheMarksGiven() {
+        #expect(dynamicShapeSummary(DynamicMapBuilder.dynamicMap(of: [markEvent(0, .p),
+                                                                      hairpinEvent(.crescendo, 0, 4),
+                                                                      markEvent(8, .mf)])) == ["ramp 0 p 4 -", "mark 8 mf"])
+        #expect(dynamicShapeSummary(DynamicMapBuilder.dynamicMap(of: [markEvent(0, .p),
+                                                                      hairpinEvent(.crescendo, 4, 8)])) == ["mark 0 p", "ramp 4 - 8 -"])
+        #expect(dynamicShapeSummary(DynamicMapBuilder.dynamicMap(of: [hairpinEvent(.crescendo, 4, 8)])) == ["ramp 4 - 8 -"])
     }
 }

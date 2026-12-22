@@ -293,7 +293,7 @@ extension MusicXMLImporterWalkerTests {
     }
 
     @Test
-    func walk_directionSoundDynamics_takesPrecedenceOverNotatedMark() throws {
+    func walk_directionSoundDynamics_takesPrecedenceOverNotatedMark_keepingItsText() throws {
         let musicXML = """
             <?xml version="1.0" encoding="UTF-8"?>
             <score-partwise version="4.0">
@@ -321,7 +321,9 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
 
         #expect(results.first?.directionDynamicEvents.count == 1)
-        #expect(results.first?.directionDynamicEvents.first?.kind == Dynamic(numberValue: Number(numerator: 81, denominator: 127)).map { .mark($0) })
+        let level = try #require(Dynamic(numberValue: Number(numerator: 81, denominator: 127)))
+
+        #expect(results.first?.directionDynamicEvents.first?.kind == .mark(level, text: "pp"))
     }
 
     @Test

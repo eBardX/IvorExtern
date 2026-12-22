@@ -15,7 +15,8 @@ internal import XestiTools
 // ties onto it, since a tied pair collapses into a single table entry with
 // summed duration rather than two. `heldTies` holds each flushed tone tied
 // to whatever follows — every tone of a note or chord a bare `\tieEnd`
-// follows, or one chord tone a `\tieBegin` marks (the indices in
+// follows, or that's inside an open `\tieBegin` … `\tieEnd` or `\tie( … )`
+// (`openTies`, `isPendingInTie`) and isn't its last, or one chord tone a `\tieBegin` marks (the indices in
 // `pendingTiedIndices`) — not yet in `noteTable`: the next note or chord
 // continues it with a tone of the same pitch, or it ends where it was
 // written (see `HeldTies`). `tempoEvents` collects every `\tempo`
@@ -80,6 +81,7 @@ extension Guido.Importer {
         internal var heldTies = HeldTies()
         internal var instrumentEvents: [(beatTime: BeatTime, tag: GMNInstrument)] = []
         internal var instrumentName: String?
+        internal var isPendingInTie = false
         internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
         internal var lastDuration: Guido.Duration = Self.defaultDuration
         internal var lastEvent: (attack: BeatTime, duration: BeatDuration)?
@@ -88,6 +90,7 @@ extension Guido.Importer {
         internal var meter: Meter?
         internal var nextArpeggioGroup: UInt = 1
         internal var noteTable: NoteTable<BeatTime, Pitch> = NoteTable()
+        internal var openTies: [GMNTag.Ident?] = []
         internal var pendingDynamicRamps: [GMNTag.Ident?: (beatTime: BeatTime, direction: GMNDynamicRamp.Direction)] = [:]
         internal var pendingNote: Guido.Importer.PendingNote?
         internal var pendingNoteExtras: [Extra] = []
@@ -134,7 +137,7 @@ extension Guido.Importer.Context {
                                        tiedIndices: Set<Int> = [],
                                        attack: BeatTime,
                                        ornaments: Guido.Importer.Ornaments = .init()) throws(Guido.Error) {
-        if tieArmed,
+        if tieArmed || isPendingInTie,
            var pending = pendingNote,
            Self._pitchesMatch(pending.notes, notes) {
             var later = ornaments
@@ -169,8 +172,28 @@ extension Guido.Importer.Context {
                          duration: pending.notes.map { convertToBeatDuration($0.duration) }.max() ?? .zero)
         }
 
+        isPendingInTie = !openTies.isEmpty
         pendingTiedIndices = tiedIndices
         tieArmed = false
+    }
+
+    // Ends the open tie with the ident `ident`, whose last note is the one
+    // before this; it's still tied if it's inside another. With no such tie,
+    // that note is tied to whatever follows.
+    internal mutating func endTie(_ ident: GMNTag.Ident?) {
+        guard let index = openTies.lastIndex(of: ident)
+        else { tieArmed = true; return }
+
+        openTies.remove(at: index)
+
+        guard openTies.isEmpty
+        else { return }
+
+        if pendingNote == nil {
+            heldTies.end(in: &noteTable)
+        }
+
+        isPendingInTie = false
     }
 
     // Each tone is tied on its own (see `heldTies`): all of them by a bare
@@ -201,13 +224,14 @@ extension Guido.Importer.Context {
             tones.append(HeldTies.Tone(attack: pending.attack,
                                        duration: convertToBeatDuration(note.duration),
                                        extras: extras,
-                                       isTied: tieArmed || pendingTiedIndices.contains(index),
+                                       isTied: tieArmed || isPendingInTie || pendingTiedIndices.contains(index),
                                        ornamentation: pending.ornaments.ornamentation(pitch: pitch,
                                                                                       isLowest: index == lowestIndex),
                                        pitch: pitch))
         }
 
         heldTies.commit(tones, into: &noteTable)
+        isPendingInTie = false
         pendingNote = nil
         pendingTiedIndices = []
     }

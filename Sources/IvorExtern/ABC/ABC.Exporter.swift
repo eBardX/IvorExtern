@@ -141,19 +141,16 @@ extension ABC.Exporter {
 
     // A dynamic map's shapes as decoration placements: a mark as a single
     // decoration, and a ramp as a `!crescendo(!`/`!crescendo)!` (or
-    // diminuendo) hairpin pair spanning it, with the level at each end, since
-    // a hairpin alone carries none. The level at its start is left out where
-    // it's the last one written. Only the ten standard levels
+    // diminuendo) hairpin pair spanning it, with the level at each end that
+    // has one to write, since a hairpin alone carries none. Only the ten standard levels
     // convert to a decoration name (see `convertToABCDecorationName(_:)`);
     // anything else is silently dropped rather than rounded to the nearest
     // one.
     private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<BeatTime>) -> [BeatTime: [ABCDecoration.Name]] {
         var annotations: [BeatTime: [ABCDecoration.Name]] = [:]
-        var writtenLevel: Dynamic?
 
-        func write(_ dynamic: Dynamic, at time: BeatTime) {
-            annotations[time, default: []] += [convertToABCDecorationName(dynamic)].compactMap(\.self)
-            writtenLevel = dynamic
+        func write(_ dynamic: Dynamic?, at time: BeatTime) {
+            annotations[time, default: []] += [dynamic.flatMap { convertToABCDecorationName($0) }].compactMap(\.self)
         }
 
         for shape in DynamicShape.shapes(of: dynamicMap) {
@@ -165,16 +162,13 @@ extension ABC.Exporter {
                     write(dynamic, at: time)
                 }
 
-            case let .ramp(start, startDynamic, end, endDynamic):
-                let direction = endDynamic > startDynamic ? "crescendo" : "diminuendo"
+            case let .ramp(ramp):
+                let name = ramp.direction == .crescendo ? "crescendo" : "diminuendo"
 
-                if startDynamic != writtenLevel {
-                    write(startDynamic, at: start)
-                }
-
-                annotations[start, default: []] += [ABCDecoration.Name(stringValue: direction + "(")].compactMap(\.self)
-                annotations[end, default: []] += [ABCDecoration.Name(stringValue: direction + ")")].compactMap(\.self)
-                write(endDynamic, at: end)
+                write(ramp.startMark, at: ramp.start)
+                annotations[ramp.start, default: []] += [ABCDecoration.Name(stringValue: name + "(")].compactMap(\.self)
+                annotations[ramp.end, default: []] += [ABCDecoration.Name(stringValue: name + ")")].compactMap(\.self)
+                write(ramp.endMark, at: ramp.end)
             }
         }
 

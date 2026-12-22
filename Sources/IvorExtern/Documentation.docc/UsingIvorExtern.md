@@ -109,7 +109,7 @@ lines (a piano’s second staff tries the second clef first), as the clef would
 show them, or failing that the one that keeps the most; an instrument with no
 clefs gets a treble or bass clef from the notes. Where independent lines overlap within a
 strand, each is written as a voice of its own, up to four on a staff, and the
-later voices’ rests are hidden in MusicXML and ABC. So are those of a strand
+later voices’ rests are hidden in MusicXML, ABC and Guido. So are those of a strand
 imported from a staff’s later voice. A passage stays in one voice,
 as tied chords, if it needs more voices than that, or if a slur would cross from
 one voice to another.
@@ -246,8 +246,9 @@ to an eighth. The beats are the meter’s, so 2+2+3/8 shows its three, and a fre
 meter has none. A simple syncopation (eighth, quarter, eighth) isn’t split.
 
 Notes that share a tuplet are found together and written as one: with a bracket
-in MusicXML, as `(3:2:3` in ABC, and as fractions in Guido. Nested tuplets aren’t
-recognized, and each of their notes keeps a ratio of its own.
+in MusicXML, as `(3:2:3` in ABC, and as fractions in Guido, where a sextuplet
+also gets a `\tuplet` tag. Nested tuplets aren’t recognized, and each of their notes
+keeps a ratio of its own.
 
 Notes shorter than a quarter are beamed by the meter’s beats in MusicXML and ABC.
 Plain eighths are joined across half a 4/4 bar, or all of a 2/4 or 3/4 one. 5/8 is
@@ -255,8 +256,9 @@ beamed as 2+3 and 7/8 as 2+2+3; a meter written in groups, such as 3+2+2/8, keep
 its own. With ``ExportOptions/beamsEighthsInPairs``, plain eighths are instead
 joined a quarter at a time, as in many vocal scores; beats that aren’t whole
 quarters, such as 6/8’s, keep their groupings. In MusicXML, only the first beam of
-a run of 32nds crosses from one eighth to the next. A rest ends a beam, and free
-meter has none. Guido is written without beams, since its renderer adds them by
+a run of 32nds crosses from one eighth to the next. A rest ends a beam,
+unless it lies between two notes of one beat and is no longer than either. Free
+meter has no beams. Guido is written without beams, since its renderer adds them by
 the beat.
 
 A length that no note value fits, such as 1/17, is written in MusicXML with its

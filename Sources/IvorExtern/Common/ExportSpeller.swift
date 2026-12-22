@@ -8,7 +8,7 @@ internal import XestiNumbers
 //
 // - A rest filling its bar stays whole.
 // - Notes whose times divide a beat, part of one, two beats or the bar by a tuplet number are
-//   grouped as one tuplet, and cut only at its edges.
+//   grouped as one tuplet, and cut only at its edges. Six equal ones in a quarter are a sextuplet.
 // - A note within one beat is cut only if it needs several tied values.
 // - A note starting on a beat is one value if it ends on a beat and has one dot at most, or if
 //   it's a dotted value over an undotted beat. Otherwise it's cut at a beat.

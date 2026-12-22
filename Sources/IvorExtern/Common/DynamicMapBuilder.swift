@@ -22,6 +22,13 @@ private import XestiTools
 // At one beat, hairpins end first, then marks take effect, then hairpins start, whatever order
 // the file has them in: files put a mark on either side of the hairpin it goes with.
 //
+// A change written in words is a hairpin that ends at the next level, hairpin or words on its
+// staff. A mark that names no level doesn't end it, or stop a hairpin: it's entered at the level
+// the hairpin has reached by then. Words where there's a hairpin already say nothing more.
+//
+// A level that a hairpin starts from or ends at with no mark to say so is entered with an empty
+// `dynamicMark`, so that an exporter needn't write a mark the score never had.
+//
 // The level in force is tracked per staff, a staff with no level of its own having the one
 // marked for no staff in particular, and only marks on a hairpin's own staff can be its target.
 internal struct DynamicMapBuilder {
@@ -29,7 +36,7 @@ internal struct DynamicMapBuilder {
     // MARK: Internal Initializers
 
     internal init(events: [DynamicEvent]) {
-        self.events = events
+        self.events = Self.resolvingWords(events)
     }
 
     // MARK: Private Instance Properties
@@ -38,6 +45,7 @@ internal struct DynamicMapBuilder {
 
     private var dynamicMap = DynamicMap<BeatTime>()
     private var hairpins: [Hairpin] = []
+    private var innerTexts: [(time: BeatTime, text: String)] = []
     private var lastLevel: Dynamic = DynamicMap<BeatTime>.defaultDynamic
     private var levels: [UInt?: Dynamic] = [:]
 }
@@ -47,6 +55,19 @@ internal struct DynamicMapBuilder {
 extension DynamicMapBuilder {
 
     // MARK: Internal Type Methods
+
+    // Where a hairpin from `level` ends with no mark to say. A level already beyond the last
+    // standard one in its direction stays where it is.
+    internal static func bareTarget(from level: Dynamic,
+                                    direction: DynamicEvent.Direction) -> Dynamic {
+        switch direction {
+        case .crescendo:
+            scale.first { _decibels(from: level, to: $0) >= minimumChange } ?? max(level, .ffff)
+
+        case .diminuendo:
+            scale.last { _decibels(from: $0, to: level) >= minimumChange } ?? min(level, .pppp)
+        }
+    }
 
     internal static func dynamicMap(of events: [DynamicEvent]) -> DynamicMap<BeatTime> {
         var builder = Self(events: events)
@@ -66,19 +87,6 @@ extension DynamicMapBuilder {
     private static let scale: [Dynamic] = [.pppp, .ppp, .pp, .p, .mp, .mf, .f, .ff, .fff, .ffff]
 
     // MARK: Private Type Methods
-
-    // Where a hairpin from `level` ends with no mark to say. A level already beyond the last
-    // standard one in its direction stays where it is.
-    private static func _bareTarget(from level: Dynamic,
-                                    direction: DynamicEvent.Direction) -> Dynamic {
-        switch direction {
-        case .crescendo:
-            scale.first { _decibels(from: level, to: $0) >= minimumChange } ?? max(level, .ffff)
-
-        case .diminuendo:
-            scale.last { _decibels(from: $0, to: level) >= minimumChange } ?? min(level, .pppp)
-        }
-    }
 
     // As velocity and expression are played: 40·log₁₀ of the ratio between the levels.
     private static func _decibels(from start: Dynamic,
@@ -100,6 +108,11 @@ extension DynamicMapBuilder {
         }
     }
 
+    private static func _markExtras(_ text: String) -> Extras {
+        Extras(elements: [Extra(name: Extra.dynamicMark.name,
+                                values: [.string(text)])])
+    }
+
     // MARK: Private Instance Methods
 
     private mutating func _build() -> DynamicMap<BeatTime> {
@@ -108,7 +121,7 @@ extension DynamicMapBuilder {
         for event in events {
             times.insert(event.beatTime)
 
-            if case let .hairpin(_, end) = event.kind {
+            if case let .hairpin(_, end, _) = event.kind {
                 times.insert(end)
             }
         }
@@ -124,19 +137,30 @@ extension DynamicMapBuilder {
             events.forEach { _startHairpin($0) }
         }
 
+        for (time, text) in innerTexts {
+            _insert(dynamicMap[time],
+                    at: time,
+                    extras: Self._markExtras(text))
+        }
+
         return dynamicMap
     }
 
     // Every target is worked out before any is in force, so that a hairpin written twice, once
     // for each of two voices, isn't climbed twice.
     private mutating func _endHairpins(at time: BeatTime) {
-        let ended = hairpins.filter { $0.end == time }.map { (staff: $0.staff, target: _target(of: $0)) }
+        let ended = hairpins.filter { $0.end == time }.map { (hairpin: $0, mark: _targetMark(of: $0)) }
 
         hairpins.removeAll { $0.end == time }
 
-        for (staff, target) in ended {
-            _insert(target, at: time)
-            levels[staff] = target
+        for (hairpin, mark) in ended {
+            let target = mark ?? Self.bareTarget(from: hairpin.level, direction: hairpin.direction)
+
+            _insert(target,
+                    at: time,
+                    extras: mark == nil ? Self._markExtras("") : nil)
+
+            levels[hairpin.staff] = target
         }
     }
 
@@ -162,11 +186,14 @@ extension DynamicMapBuilder {
 
     private mutating func _mark(_ event: DynamicEvent) {
         switch event.kind {
-        case .hairpin:
+        case .hairpin,
+             .words:
             break
 
-        case let .mark(dynamic):
-            _step(to: dynamic, at: event.beatTime)
+        case let .mark(dynamic, text):
+            _step(to: dynamic,
+                  at: event.beatTime,
+                  extras: text.map(Self._markExtras))
 
             levels[event.staff] = dynamic
 
@@ -175,15 +202,18 @@ extension DynamicMapBuilder {
             }
 
         case let .text(text):
-            _insert(lastLevel,
-                    at: event.beatTime,
-                    extras: Extras(elements: [Extra(name: Extra.dynamicMark.name,
-                                                    values: [.string(text)])]))
+            if hairpins.isEmpty {
+                _insert(lastLevel,
+                        at: event.beatTime,
+                        extras: Self._markExtras(text))
+            } else {
+                innerTexts.append((event.beatTime, text))
+            }
         }
     }
 
     private mutating func _startHairpin(_ event: DynamicEvent) {
-        guard case let .hairpin(direction, end) = event.kind,
+        guard case let .hairpin(direction, end, words) = event.kind,
               end > event.beatTime
         else { return }
 
@@ -192,7 +222,13 @@ extension DynamicMapBuilder {
         if level != lastLevel {
             _step(to: level, at: event.beatTime)
         } else if dynamicMap.last?.time != event.beatTime {
-            _insert(level, at: event.beatTime)
+            _insert(level,
+                    at: event.beatTime,
+                    extras: Self._markExtras(""))
+        }
+
+        if let words {
+            _writeWords(words)
         }
 
         hairpins.append(Hairpin(direction: direction,
@@ -202,43 +238,58 @@ extension DynamicMapBuilder {
     }
 
     // An instant change: the level before it, then the new one, so that the map doesn't glide
-    // there from the last entry.
+    // there from the last entry. An entry already there has the level before it.
     private mutating func _step(to dynamic: Dynamic,
-                                at time: BeatTime) {
-        if time != .zero {
+                                at time: BeatTime,
+                                extras: Extras? = nil) {
+        if time != .zero, dynamicMap.last?.time != time {
             _insert(lastLevel, at: time)
         }
 
-        _insert(dynamic, at: time)
+        _insert(dynamic,
+                at: time,
+                extras: extras)
     }
 
-    private func _target(of hairpin: Hairpin) -> Dynamic {
+    // The level of the mark that `hairpin` leads to, or `nil` if it's bare.
+    private func _targetMark(of hairpin: Hairpin) -> Dynamic? {
         let staffEvents = events.filter { $0.staff == hairpin.staff && $0.beatTime >= hairpin.end }
         var limit = hairpin.end + Self.reach
         var marks: [(time: BeatTime, dynamic: Dynamic)] = []
 
         for event in staffEvents {
             switch event.kind {
-            case let .hairpin(_, end):
+            case let .hairpin(_, end, _):
                 if end > event.beatTime {
                     limit = min(limit, event.beatTime)
                 }
 
-            case let .mark(dynamic):
+            case let .mark(dynamic, _):
                 marks.append((event.beatTime, dynamic))
 
-            case .text:
+            case .text,
+                 .words:
                 break
             }
         }
 
-        if let first = marks.map(\.time).min(),
-           first <= limit,
-           let mark = marks.first(where: { $0.time == first && Self._isTarget($0.dynamic, of: hairpin) }) {
-            return mark.dynamic
-        }
+        guard let first = marks.map(\.time).min(),
+              first <= limit
+        else { return nil }
 
-        return Self._bareTarget(from: hairpin.level,
-                                direction: hairpin.direction)
+        return marks.first { $0.time == first && Self._isTarget($0.dynamic, of: hairpin) }?.dynamic
+    }
+
+    // Adds the words of a hairpin that starts at the last entry to it.
+    private mutating func _writeWords(_ words: String) {
+        guard let entry = dynamicMap.last
+        else { return }
+
+        let elements = (entry.extras?.elements ?? []).filter { $0.name != Extra.dynamicWords.name }
+
+        dynamicMap.update(entryID: entry.entryID,
+                          dynamic: entry.dynamic,
+                          extras: Extras(elements: elements + [Extra(name: Extra.dynamicWords.name,
+                                                                     values: [.string(words)])]))
     }
 }

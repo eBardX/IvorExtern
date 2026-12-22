@@ -27,6 +27,7 @@ extension Guido.Exporter {
 
         internal init(markTable: MarkTable<BeatTime>,
                       partIndex: Int,
+                      hidesRests: Bool,
                       sharedRolls: [RollKey: Int],
                       sliceStarts: Set<BeatTime>,
                       barTimes: Set<BeatTime>,
@@ -35,11 +36,17 @@ extension Guido.Exporter {
             self.fermataMarks = FermataMarkPlacements(markTable,
                                                       sliceStarts: sliceStarts,
                                                       barTimes: barTimes) { warnings.add($0, workIndex: workIndex) }
+            self.hidesRests = hidesRests
             self.partIndex = partIndex
             self.sharedRolls = sharedRolls
             self.warnings = warnings
             self.workIndex = workIndex
         }
+
+        // MARK: Internal Instance Properties
+
+        // Whether the voice it writes for hides its rests.
+        internal let hidesRests: Bool
 
         // MARK: Private Instance Properties
 
