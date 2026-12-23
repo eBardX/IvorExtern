@@ -15,16 +15,16 @@ extension Guido.Exporter {
 
         // MARK: Internal Initializers
 
-        internal init(rampEdges: Set<BeatTime>) {
+        internal init(rampEdges: Set<ScoreTime>) {
             self.rampEdges = rampEdges
         }
 
         // MARK: Private Instance Properties
 
-        private let rampEdges: Set<BeatTime>
+        private let rampEdges: Set<ScoreTime>
 
         private var body: [GMNSymbol] = []
-        private var opening: (start: BeatTime, tags: [GMNSymbol])?
+        private var opening: (start: ScoreTime, tags: [GMNSymbol])?
     }
 }
 
@@ -56,7 +56,7 @@ extension Guido.Exporter.SextupletWriter {
 
     // The chunk to write once `piece` is, or `nil` partway through a sextuplet.
     internal mutating func chunk(of piece: ExportPiece,
-                                 _ symbols: [GMNSymbol]) -> (start: BeatTime, symbols: [GMNSymbol])? {
+                                 _ symbols: [GMNSymbol]) -> (start: ScoreTime, symbols: [GMNSymbol])? {
         guard let opening
         else { return (piece.slice.start, symbols) }
 

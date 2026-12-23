@@ -41,7 +41,7 @@ extension MusicXMLImporterVoicesTests {
         let work = try readMusicXMLVoices([("voice.vocals", "", ["C5", "G5"]),
                                            ("voice.vocals", "", ["E2", "C3"]),
                                            ("voice.vocals", "", ["D5", "A5"])])
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(try openingInstruments(of: work).map { $0.origin?.catalogID.stringValue } == ["soprano", "bass", "soprano"])
         #expect(parts[0].instrumentTable.instrumentIDs == parts[2].instrumentTable.instrumentIDs)
@@ -68,7 +68,7 @@ extension MusicXMLImporterVoicesTests {
         let data = try #require(file.regularFileContents)
         let text = try #require(String(data: data, encoding: .utf8))
         let back = try #require(importFormat.read(from: file).works.first)
-        let part = try #require(standardBeatParts(of: back)?.first)
+        let part = try #require(standardScoreParts(of: back)?.first)
 
         #expect(try openingInstruments(of: work).first?.origin?.catalogID.stringValue == voice.catalogID)
         #expect(!text.contains("transpose"))

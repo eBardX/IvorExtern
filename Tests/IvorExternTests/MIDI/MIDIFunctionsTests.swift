@@ -51,7 +51,7 @@ extension MIDIFunctionsTests {
 
     @Test
     func convertToMIDIEventTime_scalesByTickRate() throws {
-        let eventTime = try #require(convertToMIDIEventTime(beat(1, 2), SMFTickRate(480)))
+        let eventTime = try #require(convertToMIDIEventTime(scoreTime(1, 2), SMFTickRate(480)))
 
         // Half a whole note is two quarter notes.
         #expect(eventTime == SMFEventTime(960))
@@ -190,8 +190,8 @@ extension MIDIFunctionsTests {
     }
 
     @Test
-    func determineTimeCode_beat_readsWorkExtras() throws {
-        let work = Work(content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
+    func determineTimeCode_score_readsWorkExtras() throws {
+        let work = Work(content: .standardScore([], TempoMap(), MeterTable(), KeyTable()),
                         extras: timeCodeExtras("29.97DF", 80),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
@@ -205,10 +205,10 @@ extension MIDIFunctionsTests {
         var tempoMap = TempoMap()
         var instrumentTable = InstrumentTable<WallTime>()
 
-        tempoMap.insert(beatTime: .zero, tempo: Tempo(120), extras: timeCodeExtras("25", 40))
+        tempoMap.insert(scoreTime: .zero, tempo: Tempo(120), extras: timeCodeExtras("25", 40))
         instrumentTable.insert(time: .zero, instrumentID: vanillaID, extras: timeCodeExtras("25", 40))
 
-        #expect(determineTimeCode(Work(content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()),
+        #expect(determineTimeCode(Work(content: .keyboardScore([], tempoMap, MeterTable(), KeyTable()),
                                        instruments: testInstruments(),
                                        defaultInstrumentID: vanillaID)) == nil)
         #expect(determineTimeCode(Work(content: .keyboardWall([Part(name: "Piano", instrumentTable: instrumentTable)], KeyTable()),
@@ -218,7 +218,7 @@ extension MIDIFunctionsTests {
 
     @Test
     func determineTimeCode_none() {
-        #expect(determineTimeCode(Work(content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+        #expect(determineTimeCode(Work(content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                                        instruments: testInstruments(),
                                        defaultInstrumentID: vanillaID)) == nil)
         #expect(determineTimeCode(Work(content: .keyboardWall([Part(name: "Piano")], KeyTable()),

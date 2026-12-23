@@ -13,12 +13,12 @@ extension FileFormat {
                                         mimeTypes: ["application/vnd.recordare.musicxml+xml",   // preferred goes 1st
                                                     "application/musicxml+xml"],
                                         pitchNotations: [.standard],
-                                        timeBases: [.beat])
+                                        timeBases: [.score])
 
     internal static let mxl = Self(displayName: "Compressed MusicXML Document",
                                    filenameExtensions: ["mxl"],
                                    mimeTypes: ["application/vnd.recordare.musicxml",            // preferred goes 1st
                                                "application/musicxml+zip"],
                                    pitchNotations: [.standard],
-                                   timeBases: [.beat])
+                                   timeBases: [.score])
 }

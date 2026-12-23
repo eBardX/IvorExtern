@@ -32,7 +32,7 @@ extension ExportVoiceSplitter {
     // MARK: Internal Type Methods
 
     // The notes of each voice, from the first: at most `limit` voices, and at least one.
-    internal static func voices(of noteTable: NoteTable<BeatTime, Pitch>,
+    internal static func voices(of noteTable: NoteTable<ScoreTime, Pitch>,
                                 limit: Int) -> [Set<NoteID>] {
         let units = Unit.units(of: noteTable)
         let slurStarts = _slurStarts(units)
@@ -137,7 +137,7 @@ extension ExportVoiceSplitter {
 
         var passages: [Range<Int>] = []
         var first = 0
-        var end = BeatTime.zero
+        var end = ScoreTime.zero
         var last = 0
 
         for (index, unit) in units.enumerated() {

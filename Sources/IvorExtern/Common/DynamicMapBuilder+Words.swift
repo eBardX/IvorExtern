@@ -22,11 +22,11 @@ extension DynamicMapBuilder {
             guard !_isRedundant(event, at: index, in: events)
             else { continue }
 
-            let end = events.filter { _endsWords($0, of: event) }.map(\.beatTime).min()
+            let end = events.filter { _endsWords($0, of: event) }.map(\.scoreTime).min()
 
-            result.append(DynamicEvent(beatTime: event.beatTime,
+            result.append(DynamicEvent(scoreTime: event.scoreTime,
                                        kind: .hairpin(direction: direction,
-                                                      end: end ?? event.beatTime + unendedDuration,
+                                                      end: end ?? event.scoreTime + unendedDuration,
                                                       words: words),
                                        staff: event.staff))
         }
@@ -37,13 +37,13 @@ extension DynamicMapBuilder {
     // MARK: Private Type Properties
 
     // How long a change with nothing after it to end it lasts: a whole note.
-    private static let unendedDuration = BeatDuration(Number(1))
+    private static let unendedDuration = ScoreDuration(Number(1))
 
     // MARK: Private Type Methods
 
     private static func _endsWords(_ event: DynamicEvent,
                                    of words: DynamicEvent) -> Bool {
-        guard event.beatTime > words.beatTime,
+        guard event.scoreTime > words.scoreTime,
               event.staff == words.staff || event.staff == nil
         else { return false }
 
@@ -68,14 +68,14 @@ extension DynamicMapBuilder {
 
             return switch other.kind {
             case let .hairpin(_, end, _):
-                other.beatTime <= words.beatTime && end > words.beatTime
+                other.scoreTime <= words.scoreTime && end > words.scoreTime
 
             case .mark,
                  .text:
                 false
 
             case .words:
-                otherIndex < index && other.beatTime == words.beatTime
+                otherIndex < index && other.scoreTime == words.scoreTime
             }
         }
     }

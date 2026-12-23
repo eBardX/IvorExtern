@@ -50,13 +50,13 @@ extension FileFormatTests {
                                     filenameExtensions: ["tst"],
                                     mimeTypes: ["application/test"],
                                     pitchNotations: [.standard],
-                                    timeBases: [.beat])
+                                    timeBases: [.score])
 
         #expect(fileFormat.displayName == "Test Format")
         #expect(fileFormat.filenameExtensions == ["tst"])
         #expect(fileFormat.mimeTypes == ["application/test"])
         #expect(fileFormat.pitchNotations == [.standard])
-        #expect(fileFormat.timeBases == [.beat])
+        #expect(fileFormat.timeBases == [.score])
     }
 
     @Test

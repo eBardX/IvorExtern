@@ -15,10 +15,10 @@ struct MIDIImportTimeMapTests {
 
 extension MIDIImportTimeMapTests {
     @Test
-    func time_beatMap_metrical() {
-        let beatMap = MIDI.BeatMap(division: .metrical(SMFTickRate(480)))
+    func time_scoreMap_metrical() {
+        let scoreMap = MIDI.ScoreMap(division: .metrical(SMFTickRate(480)))
 
-        #expect(beatMap.time(at: SMFEventTime(960)) == beat(1, 2))
+        #expect(scoreMap.time(at: SMFEventTime(960)) == scoreTime(1, 2))
     }
 
     @Test
@@ -30,12 +30,12 @@ extension MIDIImportTimeMapTests {
     }
 
     @Test
-    func timeSpan_beatMap_metrical() {
-        let beatMap = MIDI.BeatMap(division: .metrical(SMFTickRate(480)))
-        let (attack, duration) = beatMap.timeSpan(at: SMFEventTime(480),
-                                                  ticks: 240)
+    func timeSpan_scoreMap_metrical() {
+        let scoreMap = MIDI.ScoreMap(division: .metrical(SMFTickRate(480)))
+        let (attack, duration) = scoreMap.timeSpan(at: SMFEventTime(480),
+                                                   ticks: 240)
 
-        #expect(attack == beat(1, 4))
+        #expect(attack == scoreTime(1, 4))
         #expect(duration == dur(1, 8))
     }
 

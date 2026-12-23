@@ -16,10 +16,10 @@ struct GuidoFunctionsTests {
 
 extension GuidoFunctionsTests {
     @Test
-    func convertToBeatDuration_fractionOfWholeNote_convertsToBeats() {
+    func convertToScoreDuration_fractionOfWholeNote_convertsToBeats() {
         let duration = Guido.Duration(numberValue: Number(numerator: 1, denominator: 2))
 
-        #expect(IvorExtern.convertToBeatDuration(duration) == dur(1, 2))
+        #expect(IvorExtern.convertToScoreDuration(duration) == dur(1, 2))
     }
 
     @Test

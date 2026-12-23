@@ -17,7 +17,7 @@ struct MusicXMLPedalFunctionsTests {
 extension MusicXMLPedalFunctionsTests {
     @Test
     func makeMusicXMLPedalDirections_atOneTime_sustainThenSostenutoThenSoft() {
-        let table = beatSustainTable([(0, .down)])
+        let table = scoreSustainTable([(0, .down)])
         let directions = makeMusicXMLPedalDirections([.soft: table, .sostenuto: table, .sustain: table])
 
         #expect(directions.map(\.0) == [0, 0, 0])
@@ -27,7 +27,7 @@ extension MusicXMLPedalFunctionsTests {
 
     @Test
     func makeMusicXMLPedalDirections_droppedPedals_writeNothing() {
-        let table = beatSustainTable([(0, .down)])
+        let table = scoreSustainTable([(0, .down)])
 
         #expect(makeMusicXMLPedalDirections([.legato: table, .portamento: table]).isEmpty)
         #expect(makeMusicXMLPedalDirections([:]).isEmpty)
@@ -36,7 +36,7 @@ extension MusicXMLPedalFunctionsTests {
     @Test
     func makeMusicXMLPedalDirections_hidden_writesSoundAlone() {
         let half = Pedal.Level(Number(numerator: 1, denominator: 2))
-        let table = beatSustainTable([(0, .down), (1, .up), (1, .down), (2, half), (3, .up)])
+        let table = scoreSustainTable([(0, .down), (1, .up), (1, .down), (2, half), (3, .up)])
         let directions = makeMusicXMLPedalDirections([.sustain: table],
                                                      hidden: [.sustain])
 
@@ -48,7 +48,7 @@ extension MusicXMLPedalFunctionsTests {
     @Test
     func makeMusicXMLPedalDirections_partialLevels_writeSoundOnEntryAndExit() {
         let half = Pedal.Level(Number(numerator: 1, denominator: 2))
-        let directions = makeMusicXMLPedalDirections([.sustain: beatSustainTable([(0, .down), (1, half), (2, .down), (3, .up)])])
+        let directions = makeMusicXMLPedalDirections([.sustain: scoreSustainTable([(0, .down), (1, half), (2, .down), (3, .up)])])
 
         #expect(directions.map(\.0) == [0, 1, 2, 3])
         #expect(directions.map { $0.1.sound?.damperPedal } == [nil, .number(50), .yes, nil])
@@ -58,7 +58,7 @@ extension MusicXMLPedalFunctionsTests {
     @Test
     func makeMusicXMLPedalDirections_partialSostenuto_writesItsOwnSound() {
         let half = Pedal.Level(Number(numerator: 1, denominator: 2))
-        let directions = makeMusicXMLPedalDirections([.sostenuto: beatSustainTable([(0, half), (1, .up)])])
+        let directions = makeMusicXMLPedalDirections([.sostenuto: scoreSustainTable([(0, half), (1, .up)])])
 
         #expect(directions.first?.1.sound?.sostenutoPedal == .number(50))
         #expect(directions.allSatisfy { $0.1.sound?.damperPedal == nil })
@@ -66,7 +66,7 @@ extension MusicXMLPedalFunctionsTests {
 
     @Test
     func makeMusicXMLPedalDirections_softRepedal_writesUpThenDown() {
-        let directions = makeMusicXMLPedalDirections([.soft: beatSustainTable([(0, .down), (1, .up), (1, .down)])])
+        let directions = makeMusicXMLPedalDirections([.soft: scoreSustainTable([(0, .down), (1, .up), (1, .down)])])
 
         #expect(directions.map(\.0) == [0, 1, 1])
         #expect(directions.map { $0.1.sound?.softPedal } == [.yes, .no, .yes])
@@ -74,15 +74,15 @@ extension MusicXMLPedalFunctionsTests {
 
     @Test
     func makeMusicXMLPedalDirections_unchangedLevel_writesNothing() {
-        let directions = makeMusicXMLPedalDirections([.sustain: beatSustainTable([(0, .down), (1, .down)])])
+        let directions = makeMusicXMLPedalDirections([.sustain: scoreSustainTable([(0, .down), (1, .down)])])
 
         #expect(directions.count == 1)
     }
 
     @Test
     func repeatedPedals_hidesTablesAnEarlierPartShows() {
-        let sustain = beatSustainTable([(0, .down), (2, .up)])
-        let other = beatSustainTable([(0, .down), (3, .up)])
+        let sustain = scoreSustainTable([(0, .down), (2, .up)])
+        let other = scoreSustainTable([(0, .down), (3, .up)])
         let hidden = repeatedPedals([[.sustain: sustain],
                                      [.sostenuto: sustain, .sustain: sustain],
                                      [.soft: sustain, .sustain: other],

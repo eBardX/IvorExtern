@@ -74,12 +74,12 @@ extension Guido.Importer.Walker {
     // figure before it follows the pending note, a fermata on it is a part
     // mark over it, and every other ornament tag waiting for the next note
     // is dropped.
-    internal static func placeBeforeRest(duration: BeatDuration,
+    internal static func placeBeforeRest(duration: ScoreDuration,
                                          _ context: inout Guido.Importer.Context) {
         moveGraceAfterPending(&context)
 
         if let shape = _fermataShape(in: context.activeOrnamentTags + context.stagedOrnamentTags) {
-            context.addFermataMark(at: context.currentBeatTime, span: duration, shape: shape)
+            context.addFermataMark(at: context.currentScoreTime, span: duration, shape: shape)
         }
 
         context.stagedOrnamentTags = []
@@ -132,8 +132,8 @@ extension Guido.Importer.Walker {
 
         try _collectGraceEvents(grace.body, &events, &isTied, &context, &inProgressVariableNames)
 
-        context.stagedGrace = NoteTable<BeatTime, Pitch>.GraceFigure(events: events,
-                                                                     isTiedToMainNote: isTied)
+        context.stagedGrace = NoteTable<ScoreTime, Pitch>.GraceFigure(events: events,
+                                                                      isTiedToMainNote: isTied)
     }
 
     // MARK: Private Type Properties
@@ -220,7 +220,7 @@ extension Guido.Importer.Walker {
                                       _ ornaments: inout Guido.Importer.Ornaments,
                                       _ notes: inout [Guido.Note]) {
         guard let first = notes.first,
-              let strokes = _tremoloStrokes(tremolo, written: convertToBeatDuration(first.duration))
+              let strokes = _tremoloStrokes(tremolo, written: convertToScoreDuration(first.duration))
         else { return }
 
         let wasTwoNote = ornaments.tremoloPartner != nil
@@ -333,17 +333,17 @@ extension Guido.Importer.Walker {
         return pitches
     }
 
-    private static func _rate(_ dur: Int) -> NoteTable<BeatTime, Pitch>.OrnamentExecution.Rate? {
+    private static func _rate(_ dur: Int) -> NoteTable<ScoreTime, Pitch>.OrnamentExecution.Rate? {
         guard dur > 0
         else { return nil }
 
-        return BeatDuration(numberValue: Number(numerator: 1, denominator: dur))
+        return ScoreDuration(numberValue: Number(numerator: 1, denominator: dur))
             .flatMap(PositiveDuration.init)
             .map { .noteValue($0) }
     }
 
     private static func _tremoloStrokes(_ tremolo: GMNTremolo,
-                                        written: BeatDuration) -> TremoloStrokes? {
+                                        written: ScoreDuration) -> TremoloStrokes? {
         let strokes: Int
 
         if let speed = tremolo.speed,
@@ -391,7 +391,7 @@ extension Guido.Importer.Walker {
     // Each note or chord of a `\grace` body, as one event, resolving its
     // duration and octave like any other note's.
     private func _collectGraceEvents(_ symbols: [GMNSymbol],
-                                     _ events: inout [NoteTable<BeatTime, Pitch>.GraceFigure.Event],
+                                     _ events: inout [NoteTable<ScoreTime, Pitch>.GraceFigure.Event],
                                      _ isTied: inout Bool,
                                      _ context: inout Guido.Importer.Context,
                                      _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
@@ -405,10 +405,10 @@ extension Guido.Importer.Walker {
                     try pitches.append(convertToStandardPitch(member.note.pitch))
                 }
 
-                let length = members.map { convertToBeatDuration($0.note.duration) }.max().flatMap(PositiveDuration.init)
+                let length = members.map { convertToScoreDuration($0.note.duration) }.max().flatMap(PositiveDuration.init)
 
-                if let event = NoteTable<BeatTime, Pitch>.GraceFigure.Event(pitches: Array(Set(pitches)).sorted(),
-                                                                            length: length) {
+                if let event = NoteTable<ScoreTime, Pitch>.GraceFigure.Event(pitches: Array(Set(pitches)).sorted(),
+                                                                             length: length) {
                     events.append(event)
                     isTied = members.contains(where: \.isTied)
                 }
@@ -419,8 +419,10 @@ extension Guido.Importer.Walker {
                 guard resolved.pitch.name != .empty
                 else { continue }
 
-                if let event = try NoteTable<BeatTime, Pitch>.GraceFigure.Event(pitches: [convertToStandardPitch(resolved.pitch)],
-                                                                                length: PositiveDuration(convertToBeatDuration(resolved.duration))) {
+                let length = PositiveDuration(convertToScoreDuration(resolved.duration))
+
+                if let event = try NoteTable<ScoreTime, Pitch>.GraceFigure.Event(pitches: [convertToStandardPitch(resolved.pitch)],
+                                                                                 length: length) {
                     events.append(event)
                     isTied = false
                 }

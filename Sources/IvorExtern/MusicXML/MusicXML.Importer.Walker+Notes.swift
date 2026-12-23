@@ -40,8 +40,8 @@ extension MusicXML.Importer.Walker {
     internal func insertTone(_ note: MXLNote,
                              pitch: Pitch,
                              written: MXLPitch,
-                             attack: BeatTime,
-                             duration: BeatDuration,
+                             attack: ScoreTime,
+                             duration: ScoreDuration,
                              tie: [MXLTie],
                              isChordTone: Bool,
                              _ context: inout MusicXML.Importer.Context) {
@@ -62,7 +62,7 @@ extension MusicXML.Importer.Walker {
             Self.flushPendingTremolo(voiceID: voiceID, &context)
         }
 
-        var graceBefore: NoteTable<BeatTime, Pitch>.GraceFigure?
+        var graceBefore: NoteTable<ScoreTime, Pitch>.GraceFigure?
 
         if !isChordTone,
            let run = context.graceRuns.removeValue(forKey: voiceID),
@@ -117,8 +117,8 @@ extension MusicXML.Importer.Walker {
     // shared by every voice of the part. A `<non-arpeggiate>` bracket is
     // dropped, reported once per attack.
     private static func _arpeggio(_ marks: MusicXML.Importer.NoteMarks,
-                                  attack: BeatTime,
-                                  _ context: inout MusicXML.Importer.Context) -> NoteTable<BeatTime, Pitch>.Arpeggio? {
+                                  attack: ScoreTime,
+                                  _ context: inout MusicXML.Importer.Context) -> NoteTable<ScoreTime, Pitch>.Arpeggio? {
         if marks.hasNonArpeggiate,
            context.nonArpeggiateAttacks.insert(attack).inserted {
             context.report(.droppedNonArpeggiate)
@@ -152,12 +152,12 @@ extension MusicXML.Importer.Walker {
     // figure before it breaks the tie instead: the figure stays before it,
     // and it's attacked again.
     private static func _insert(_ pitch: Pitch,
-                                attack: BeatTime,
-                                duration: BeatDuration,
+                                attack: ScoreTime,
+                                duration: ScoreDuration,
                                 tie: [MXLTie],
                                 voiceID: String?,
                                 extras: Extras?,
-                                ornamentation: NoteTable<BeatTime, Pitch>.Ornamentation?,
+                                ornamentation: NoteTable<ScoreTime, Pitch>.Ornamentation?,
                                 _ context: inout MusicXML.Importer.Context) -> MusicXML.Importer.ToneRef {
         let hasStart = tie.contains { $0.kind == .start }
         let hasStop = tie.contains { $0.kind == .stop }
@@ -198,16 +198,16 @@ extension MusicXML.Importer.Walker {
     // stops it: as long as both, with the second as its partner.
     private static func _joinTwoNoteTremolo(_ pending: MusicXML.Importer.PendingTremolo,
                                             partner: Pitch,
-                                            duration: BeatDuration,
+                                            duration: ScoreDuration,
                                             voiceID: String?,
                                             _ context: inout MusicXML.Importer.Context) {
         let total = pending.duration + duration
         let old = pending.ornamentation
-        let ornamentation = NoteTable<BeatTime, Pitch>.Ornamentation(graceBefore: old?.graceBefore,
-                                                                     ornament: .init(sign: .tremolo(.measured(pending.strokes)),
-                                                                                     partner: .pitches([partner])),
-                                                                     arpeggio: old?.arpeggio,
-                                                                     fermata: old?.fermata)
+        let ornamentation = NoteTable<ScoreTime, Pitch>.Ornamentation(graceBefore: old?.graceBefore,
+                                                                      ornament: .init(sign: .tremolo(.measured(pending.strokes)),
+                                                                                      partner: .pitches([partner])),
+                                                                      arpeggio: old?.arpeggio,
+                                                                      fermata: old?.fermata)
         let noteID = context.noteTables[voiceID, default: NoteTable()].insertImported(attack: pending.attack,
                                                                                       duration: total,
                                                                                       pitch: pending.pitch,
@@ -246,9 +246,9 @@ extension MusicXML.Importer.Walker {
     // note's flags or beams.
     private static func _ornament(_ marks: MusicXML.Importer.NoteMarks,
                                   note: MXLNote,
-                                  duration: BeatDuration,
+                                  duration: ScoreDuration,
                                   voiceID: String?,
-                                  _ context: inout MusicXML.Importer.Context) -> NoteTable<BeatTime, Pitch>.Ornament? {
+                                  _ context: inout MusicXML.Importer.Context) -> NoteTable<ScoreTime, Pitch>.Ornament? {
         var ornament = marks.ornament
 
         if let tremolo = marks.tremolo {
@@ -271,7 +271,7 @@ extension MusicXML.Importer.Walker {
         // A wavy line continues its trill over the notes after it, without the first note's
         // written partner, which belongs to that note's pitch.
         //
-        let open = (context.wavyLines[voiceID]?.min { $0.key < $1.key }?.value).flatMap { trill -> NoteTable<BeatTime, Pitch>.Ornament? in
+        let open = (context.wavyLines[voiceID]?.min { $0.key < $1.key }?.value).flatMap { trill -> NoteTable<ScoreTime, Pitch>.Ornament? in
             guard case let .step(side, _) = trill.partner
             else { return trill }
 
@@ -314,7 +314,7 @@ extension MusicXML.Importer.Walker {
     // else `written`.
     private static func _strokes(_ tremolo: MXLTremolo,
                                  note: MXLNote,
-                                 written: BeatDuration) -> TremoloStrokes? {
+                                 written: ScoreDuration) -> TremoloStrokes? {
         let flags = note.kind.map { convertToFlagCount(kind: $0.value) } ?? convertToFlagCount(written)
 
         return TremoloStrokes(uintValue: min(8, max(1, tremolo.value.uintValue + flags)))
@@ -323,7 +323,7 @@ extension MusicXML.Importer.Walker {
     // Takes the open tie of `pitch` that a tone at `attack` continues: the
     // first that ends there, or else the latest.
     private static func _takePendingTie(_ pitch: Pitch,
-                                        at attack: BeatTime,
+                                        at attack: ScoreTime,
                                         voiceID: String?,
                                         _ context: inout MusicXML.Importer.Context) -> MusicXML.Importer.PendingTie? {
         guard let entries = context.pendingTies[voiceID]?[pitch],

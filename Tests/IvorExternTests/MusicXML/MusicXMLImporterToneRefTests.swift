@@ -14,7 +14,7 @@ struct MusicXMLImporterToneRefTests {
 extension MusicXMLImporterToneRefTests {
     @Test
     func inserted_carriesItsNoteID() {
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
         let noteID = noteTable.insert(attack: .zero, duration: dur(1), pitch: "C4")
         let ref = MusicXML.Importer.ToneRef.inserted(noteID)
 

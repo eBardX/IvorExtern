@@ -18,9 +18,9 @@ extension MusicXML.Exporter {
     // `directionTimes`, exactly on an integer division, as the least common
     // multiple of their rational denominators — capped at `maxDivisions`, past which
     // `convertToMusicXMLDivisions(_:_:)` rounds instead.
-    internal static func makeDivisions(parts: [Part<BeatTime, Pitch>],
+    internal static func makeDivisions(parts: [Part<ScoreTime, Pitch>],
                                        pieces: [ExportPiece],
-                                       directionTimes: [BeatTime] = [],
+                                       directionTimes: [ScoreTime] = [],
                                        tempoMap: TempoMap,
                                        bars: [ExportBar]) -> Int {
         var result = Number(1)
@@ -69,7 +69,7 @@ extension MusicXML.Exporter {
         }
 
         for entry in tempoMap {
-            fold(entry.beatTime.numberValue)
+            fold(entry.scoreTime.numberValue)
         }
 
         for bar in bars {

@@ -21,12 +21,12 @@ extension Guido.Importer {
         internal var arpeggio: ArpeggioGroup?
         internal var arpeggioDirection: ArpeggioDirection?
         internal var fermata: FermataShape?
-        internal var graceAfter: NoteTable<BeatTime, Pitch>.GraceFigure?
-        internal var graceBefore: NoteTable<BeatTime, Pitch>.GraceFigure?
+        internal var graceAfter: NoteTable<ScoreTime, Pitch>.GraceFigure?
+        internal var graceBefore: NoteTable<ScoreTime, Pitch>.GraceFigure?
         internal var isArpeggiated = false
-        internal var ornamentExecution: NoteTable<BeatTime, Pitch>.OrnamentExecution?
+        internal var ornamentExecution: NoteTable<ScoreTime, Pitch>.OrnamentExecution?
         internal var ornamentSide: PartnerSide = .above
-        internal var ornamentSign: NoteTable<BeatTime, Pitch>.Ornament.Sign?
+        internal var ornamentSign: NoteTable<ScoreTime, Pitch>.Ornament.Sign?
         internal var tremoloPartner: [Pitch]?
         internal var writtenPartner: PitchClass?
     }
@@ -76,8 +76,8 @@ extension Guido.Importer.Ornaments {
     // on that side.
     //
     internal func ornamentation(pitch: Pitch,
-                                isLowest: Bool) -> NoteTable<BeatTime, Pitch>.Ornamentation? {
-        var ornament: NoteTable<BeatTime, Pitch>.Ornament?
+                                isLowest: Bool) -> NoteTable<ScoreTime, Pitch>.Ornamentation? {
+        var ornament: NoteTable<ScoreTime, Pitch>.Ornament?
 
         if let sign = ornamentSign {
             if case .tremolo = sign {
@@ -93,11 +93,11 @@ extension Guido.Importer.Ornaments {
             }
         }
 
-        let ornamentation = NoteTable<BeatTime, Pitch>.Ornamentation(graceBefore: isLowest ? graceBefore : nil,
-                                                                     graceAfter: isLowest ? graceAfter : nil,
-                                                                     ornament: ornament,
-                                                                     arpeggio: arpeggio.map { .init(group: $0, direction: arpeggioDirection) },
-                                                                     fermata: fermata.map { Fermata(shape: $0) })
+        let ornamentation = NoteTable<ScoreTime, Pitch>.Ornamentation(graceBefore: isLowest ? graceBefore : nil,
+                                                                      graceAfter: isLowest ? graceAfter : nil,
+                                                                      ornament: ornament,
+                                                                      arpeggio: arpeggio.map { .init(group: $0, direction: arpeggioDirection) },
+                                                                      fermata: fermata.map { Fermata(shape: $0) })
 
         return ornamentation.isEmpty ? nil : ornamentation
     }

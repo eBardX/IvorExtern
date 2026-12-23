@@ -18,7 +18,7 @@ extension ABCExporterWrittenPieceTests {
         let writtenPieces = ABC.Exporter.writtenPieces(pieces, directiveTimes: []) { _ in }
 
         #expect(writtenPieces.map(\.duration) == [dur(1, 4), dur(1, 4)])
-        #expect(writtenPieces.map(\.slice.end) == [beat(1, 2), beat(1)])
+        #expect(writtenPieces.map(\.slice.end) == [scoreTime(1, 2), scoreTime(1)])
     }
 
     @Test

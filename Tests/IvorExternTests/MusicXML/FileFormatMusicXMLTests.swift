@@ -34,7 +34,7 @@ extension FileFormatMusicXMLTests {
 
     @Test
     func musicXML_timeBases() {
-        #expect(FileFormat.musicXML.timeBases == [.beat])
+        #expect(FileFormat.musicXML.timeBases == [.score])
     }
 
     @Test
@@ -60,6 +60,6 @@ extension FileFormatMusicXMLTests {
 
     @Test
     func mxl_timeBases() {
-        #expect(FileFormat.mxl.timeBases == [.beat])
+        #expect(FileFormat.mxl.timeBases == [.score])
     }
 }

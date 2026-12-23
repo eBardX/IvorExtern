@@ -12,16 +12,16 @@ struct GuidoImporterTempoEventTests {
 extension GuidoImporterTempoEventTests {
     @Test
     func init_storesValues() {
-        let event = Guido.Importer.TempoEvent(beatTime: beat(1, 4), tempo: tempo("1/4=80"), text: "Meno")
+        let event = Guido.Importer.TempoEvent(scoreTime: scoreTime(1, 4), tempo: tempo("1/4=80"), text: "Meno")
 
-        #expect(event.beatTime == beat(1, 4))
+        #expect(event.scoreTime == scoreTime(1, 4))
         #expect(event.tempo == tempo("1/4=80"))
         #expect(event.text == "Meno")
     }
 
     @Test
     func init_wordsAlone_haveNoTempo() {
-        let event = Guido.Importer.TempoEvent(beatTime: .zero, tempo: nil, text: "a tempo")
+        let event = Guido.Importer.TempoEvent(scoreTime: .zero, tempo: nil, text: "a tempo")
 
         #expect(event.tempo == nil)
         #expect(event.text == "a tempo")

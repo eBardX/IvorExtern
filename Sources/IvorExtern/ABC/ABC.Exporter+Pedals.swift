@@ -12,8 +12,8 @@ extension ABC.Exporter {
 
     // A part's harp pedals and muffles, which ABC has no sign for, as text
     // (see `makeHarpTextAnnotations(pedals:muffles:keyTimes:)`).
-    internal static func harpAnnotations(_ part: Part<BeatTime, Pitch>,
-                                         keyTable: KeyTable<BeatTime>) -> [(time: BeatTime, lines: [String])] {
+    internal static func harpAnnotations(_ part: Part<ScoreTime, Pitch>,
+                                         keyTable: KeyTable<ScoreTime>) -> [(time: ScoreTime, lines: [String])] {
         makeHarpTextAnnotations(pedals: part.harpPedals,
                                 muffles: part.harpMuffles,
                                 keyTimes: keyTable.map(\.time))
@@ -21,8 +21,8 @@ extension ABC.Exporter {
 
     // The `harpAnnotations` from `index` on at or before `start`, written
     // below the staff, one annotation per line; `index` moves past them.
-    internal static func harpAnnotationSymbols(_ harpAnnotations: [(time: BeatTime, lines: [String])],
-                                               through start: BeatTime,
+    internal static func harpAnnotationSymbols(_ harpAnnotations: [(time: ScoreTime, lines: [String])],
+                                               through start: ScoreTime,
                                                index: inout Int) -> [ABCSymbol] {
         var symbols: [ABCSymbol] = []
 
@@ -42,8 +42,8 @@ extension ABC.Exporter {
     // goes down, `!ped-up!` where it comes up, and `!ped-up!!ped!` for a
     // re-pedal. ABC has no other pedal, so the other tables are dropped, and
     // so is a change after the last note, since there is no note to carry it.
-    internal static func pedalDecorations(_ table: PedalTable<BeatTime>?) -> [(BeatTime, ABCDecoration)] {
-        var decorations: [(BeatTime, ABCDecoration)] = []
+    internal static func pedalDecorations(_ table: PedalTable<ScoreTime>?) -> [(ScoreTime, ABCDecoration)] {
+        var decorations: [(ScoreTime, ABCDecoration)] = []
         var previous: Pedal.Level = .up
 
         for (time, levels) in groupedByTime(table ?? PedalTable()) {
@@ -62,8 +62,8 @@ extension ABC.Exporter {
 
     // The `decorations` from `index` on at or before `start`; `index` moves
     // past them.
-    internal static func pedalSymbols(_ decorations: [(BeatTime, ABCDecoration)],
-                                      through start: BeatTime,
+    internal static func pedalSymbols(_ decorations: [(ScoreTime, ABCDecoration)],
+                                      through start: ScoreTime,
                                       index: inout Int) -> [ABCSymbol] {
         let symbols = decorations[index...].prefix { $0.0 <= start }.map { ABCSymbol.decoration($0.1) }
 

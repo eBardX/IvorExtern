@@ -67,12 +67,12 @@ extension ExportBeatGrid {
         edges.contains(position)
     }
 
-    internal func position(of time: BeatTime) -> Number {
+    internal func position(of time: ScoreTime) -> Number {
         time.numberValue - barStart + start
     }
 
-    internal func time(at position: Number) -> BeatTime {
-        BeatTime(position - start + barStart)
+    internal func time(at position: Number) -> ScoreTime {
+        ScoreTime(position - start + barStart)
     }
 
     // The spans a tuplet around `position` might fill, most natural first: its
@@ -124,7 +124,7 @@ extension ExportBeatGrid {
     }
 
     private static func _isSingleValue(_ length: Number) -> Bool {
-        let values = BeatDuration(numberValue: length).flatMap(NoteValue.decompose)
+        let values = ScoreDuration(numberValue: length).flatMap(NoteValue.decompose)
 
         return values?.count == 1 && values?.first?.tuplet == nil
     }

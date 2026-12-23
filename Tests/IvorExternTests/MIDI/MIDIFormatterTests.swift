@@ -46,18 +46,18 @@ extension MIDIFormatterTests {
 
     @Test
     func format_roundTrip_preservesNoteCount() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
-        table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: NoteNumber(62))
-        table.insert(attack: BeatTime(2), duration: BeatDuration(1), pitch: NoteNumber(64))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(1), pitch: NoteNumber(62))
+        table.insert(attack: ScoreTime(2), duration: ScoreDuration(1), pitch: NoteNumber(64))
 
         let part = Part(name: "RoundTrip", noteTable: table)
         let original = Work(name: "RT",
-                            content: .keyboardBeat([part],
-                                                   TempoMap(),
-                                                   MeterTable(),
-                                                   KeyTable()),
+                            content: .keyboardScore([part],
+                                                    TempoMap(),
+                                                    MeterTable(),
+                                                    KeyTable()),
                             instruments: testInstruments(),
                             defaultInstrumentID: vanillaID)
 
@@ -67,7 +67,7 @@ extension MIDIFormatterTests {
         let parsedSequence = try MIDI.Parser().parse(data)
         let recovered = try MIDI.Importer().convert(parsedSequence)
 
-        guard case let .keyboardBeat(recoveredParts, _, _, _) = recovered.content.cases
+        guard case let .keyboardScore(recoveredParts, _, _, _) = recovered.content.cases
         else { Issue.record("Unexpected content type"); return }
 
         var totalNotes = 0

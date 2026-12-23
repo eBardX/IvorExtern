@@ -18,7 +18,7 @@ extension MusicXML.Exporter {
 
         internal let bars: [ExportBar]
         internal let divisions: Int
-        internal let keyTimes: [BeatTime]
+        internal let keyTimes: [ScoreTime]
         internal let tempoMap: TempoMap
     }
 }

@@ -31,7 +31,7 @@ extension MusicXMLImporterNoteMarksTests {
     @Test
     func mutation_updatesValues() throws {
         var marks = MusicXML.Importer.NoteMarks()
-        let trill = try #require(BeatNotes.Ornament(sign: .trill, partner: .step(.above, written: nil)))
+        let trill = try #require(ScoreNotes.Ornament(sign: .trill, partner: .step(.above, written: nil)))
 
         marks.arpeggioDirection = .up
         marks.arpeggioNumber = 2

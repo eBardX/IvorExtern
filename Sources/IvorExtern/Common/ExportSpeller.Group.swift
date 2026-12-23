@@ -45,7 +45,7 @@ extension ExportSpeller {
             var values: [[NoteValue]] = []
 
             for span in clipped {
-                guard let written = BeatDuration(numberValue: span.length * Number(numerator: number, denominator: normalNumber)),
+                guard let written = ScoreDuration(numberValue: span.length * Number(numerator: number, denominator: normalNumber)),
                       let untupled = NoteValue.decompose(written),
                       untupled.allSatisfy({ $0.tuplet == nil }),
                       !span.isIndivisible || untupled.count == 1

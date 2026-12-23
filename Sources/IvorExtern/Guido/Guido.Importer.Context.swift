@@ -74,32 +74,32 @@ extension Guido.Importer {
 
         internal var accolades: [GMNAccolade] = []
         internal var activeOrnamentTags: [GMNTag] = []
-        internal var barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)] = []
+        internal var barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)] = []
         internal var clefs: [Int?: String] = [:]
-        internal var currentBeatTime: BeatTime = .zero
+        internal var currentScoreTime: ScoreTime = .zero
         internal var dynamicEvents: [DynamicEvent] = []
         internal var heldTies = HeldTies()
-        internal var instrumentEvents: [(beatTime: BeatTime, tag: GMNInstrument)] = []
+        internal var instrumentEvents: [(scoreTime: ScoreTime, tag: GMNInstrument)] = []
         internal var instrumentName: String?
         internal var isPendingInTie = false
-        internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
+        internal var keyEvents: [(scoreTime: ScoreTime, key: Key)] = []
         internal var lastDuration: Guido.Duration = Self.defaultDuration
-        internal var lastEvent: (attack: BeatTime, duration: BeatDuration)?
+        internal var lastEvent: (attack: ScoreTime, duration: ScoreDuration)?
         internal var lastOctave: GMNPitch.Octave = Self.defaultOctave
-        internal var markTable = MarkTable<BeatTime>()
+        internal var markTable = MarkTable<ScoreTime>()
         internal var meter: Meter?
         internal var nextArpeggioGroup: UInt = 1
-        internal var noteTable: NoteTable<BeatTime, Pitch> = NoteTable()
+        internal var noteTable: NoteTable<ScoreTime, Pitch> = NoteTable()
         internal var openTies: [GMNTag.Ident?] = []
-        internal var pendingDynamicRamps: [GMNTag.Ident?: (beatTime: BeatTime, direction: GMNDynamicRamp.Direction)] = [:]
+        internal var pendingDynamicRamps: [GMNTag.Ident?: (scoreTime: ScoreTime, direction: GMNDynamicRamp.Direction)] = [:]
         internal var pendingNote: Guido.Importer.PendingNote?
         internal var pendingNoteExtras: [Extra] = []
-        internal var pendingTempoChanges: [GMNTag.Ident?: (beatTime: BeatTime, tag: GMNTempoChange)] = [:]
+        internal var pendingTempoChanges: [GMNTag.Ident?: (scoreTime: ScoreTime, tag: GMNTempoChange)] = [:]
         internal var pendingTiedIndices: Set<Int> = []
-        internal var staffChanges: [(beatTime: BeatTime, staff: Int)] = []
-        internal var stagedGrace: NoteTable<BeatTime, Pitch>.GraceFigure?
+        internal var staffChanges: [(scoreTime: ScoreTime, staff: Int)] = []
+        internal var stagedGrace: NoteTable<ScoreTime, Pitch>.GraceFigure?
         internal var stagedOrnamentTags: [GMNTag] = []
-        internal var sustainTable: PedalTable<BeatTime> = PedalTable()
+        internal var sustainTable: PedalTable<ScoreTime> = PedalTable()
         internal var tempoChanges: [Guido.Importer.TempoChange] = []
         internal var tempoEvents: [Guido.Importer.TempoEvent] = []
         internal var tieArmed = false
@@ -114,8 +114,8 @@ extension Guido.Importer.Context {
     // MARK: Internal Instance Methods
 
     // A fermata mark over `span` from `attack`; nothing for an empty span.
-    internal mutating func addFermataMark(at attack: BeatTime,
-                                          span: BeatDuration,
+    internal mutating func addFermataMark(at attack: ScoreTime,
+                                          span: ScoreDuration,
                                           shape: FermataShape) {
         guard let span = PositiveDuration(span)
         else { return }
@@ -124,8 +124,8 @@ extension Guido.Importer.Context {
                          mark: .fermata(Fermata(shape: shape), span: span))
     }
 
-    internal mutating func advance(_ duration: BeatDuration) {
-        currentBeatTime += duration
+    internal mutating func advance(_ duration: ScoreDuration) {
+        currentScoreTime += duration
     }
 
     // `tiedIndices` are the tones of `notes` a `\tieBegin` marks as tied to
@@ -135,7 +135,7 @@ extension Guido.Importer.Context {
     // with a new arpeggio group if it's rolled.
     internal mutating func considerTie(_ notes: [Guido.Note],
                                        tiedIndices: Set<Int> = [],
-                                       attack: BeatTime,
+                                       attack: ScoreTime,
                                        ornaments: Guido.Importer.Ornaments = .init()) throws(Guido.Error) {
         if tieArmed || isPendingInTie,
            var pending = pendingNote,
@@ -169,7 +169,7 @@ extension Guido.Importer.Context {
 
         if let pending = pendingNote {
             lastEvent = (attack: pending.attack,
-                         duration: pending.notes.map { convertToBeatDuration($0.duration) }.max() ?? .zero)
+                         duration: pending.notes.map { convertToScoreDuration($0.duration) }.max() ?? .zero)
         }
 
         isPendingInTie = !openTies.isEmpty
@@ -222,7 +222,7 @@ extension Guido.Importer.Context {
             else { continue }
 
             tones.append(HeldTies.Tone(attack: pending.attack,
-                                       duration: convertToBeatDuration(note.duration),
+                                       duration: convertToScoreDuration(note.duration),
                                        extras: extras,
                                        isTied: tieArmed || isPendingInTie || pendingTiedIndices.contains(index),
                                        ornamentation: pending.ornaments.ornamentation(pitch: pitch,
@@ -257,7 +257,7 @@ extension Guido.Importer.Context {
         guard let key = convertToKey(gmnKey)
         else { return }
 
-        keyEvents.append((beatTime: currentBeatTime,
+        keyEvents.append((scoreTime: currentScoreTime,
                           key: key))
     }
 
@@ -269,7 +269,7 @@ extension Guido.Importer.Context {
 
         self.meter = converted
 
-        barlines.append((currentBeatTime, converted, convertToMeterExtras(meter)))
+        barlines.append((currentScoreTime, converted, convertToMeterExtras(meter)))
     }
 
     // MARK: Private Type Properties

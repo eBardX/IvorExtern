@@ -10,7 +10,7 @@ internal import XestiNumbers
 // that undotted value, or `nil` if it's neither. Exporters whose tempo
 // marks name a single note value (MusicXML's `<metronome>`) write a unit
 // like this as is, and restate any other tempo in quarter notes.
-internal func plainOrDottedNoteValue(_ unit: BeatDuration) -> (base: Number, dots: UInt)? {
+internal func plainOrDottedNoteValue(_ unit: ScoreDuration) -> (base: Number, dots: UInt)? {
     let value = unit.numberValue
 
     guard value.isRational,

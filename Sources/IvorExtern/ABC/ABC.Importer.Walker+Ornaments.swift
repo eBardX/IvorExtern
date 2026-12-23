@@ -12,8 +12,8 @@ extension ABC.Importer.Walker {
 
     // MARK: Internal Type Methods
 
-    internal static func addFermataMark(at attack: BeatTime,
-                                        span: BeatDuration,
+    internal static func addFermataMark(at attack: ScoreTime,
+                                        span: ScoreDuration,
                                         _ context: inout ABC.Importer.Context) {
         guard let span = PositiveDuration(span)
         else { return }
@@ -37,7 +37,7 @@ extension ABC.Importer.Walker {
 
         if let pending = context.pendingEvent {
             try addFermataMark(at: pending.attack,
-                               span: convertToBeatDuration(rhythm.advanceDuration(pending.event)),
+                               span: convertToScoreDuration(rhythm.advanceDuration(pending.event)),
                                &context)
         } else if let last = context.lastEvent {
             addFermataMark(at: last.attack, span: last.duration, &context)
@@ -173,7 +173,7 @@ extension ABC.Importer.Walker {
     internal func handleGraceNotes(_ graceNotes: ABCGraceNotes,
                                    _ context: inout ABC.Importer.Context) throws(ABC.Error) {
         let unit = Number(numerator: 1, denominator: graceNotes.elements.count == 1 ? 8 : 16)
-        var events: [NoteTable<BeatTime, Pitch>.GraceFigure.Event] = []
+        var events: [NoteTable<ScoreTime, Pitch>.GraceFigure.Event] = []
 
         for element in graceNotes.elements {
             var pitches: [Pitch] = []
@@ -193,10 +193,10 @@ extension ABC.Importer.Walker {
                 Number(numerator: note.length.numerator, denominator: note.length.denominator)
             }
 
-            let length = BeatDuration(numberValue: unit * written).flatMap(PositiveDuration.init)
+            let length = ScoreDuration(numberValue: unit * written).flatMap(PositiveDuration.init)
 
-            if let event = NoteTable<BeatTime, Pitch>.GraceFigure.Event(pitches: Array(Set(pitches)).sorted(),
-                                                                        length: length) {
+            if let event = NoteTable<ScoreTime, Pitch>.GraceFigure.Event(pitches: Array(Set(pitches)).sorted(),
+                                                                         length: length) {
                 events.append(event)
             }
         }
@@ -212,8 +212,8 @@ extension ABC.Importer.Walker {
             false
         }
 
-        context.stagedOrnaments.graceBefore = NoteTable<BeatTime, Pitch>.GraceFigure(events: events,
-                                                                                     isSlashed: graceNotes.isSlashed,
-                                                                                     isTiedToMainNote: isTied)
+        context.stagedOrnaments.graceBefore = NoteTable<ScoreTime, Pitch>.GraceFigure(events: events,
+                                                                                      isSlashed: graceNotes.isSlashed,
+                                                                                      isTiedToMainNote: isTied)
     }
 }

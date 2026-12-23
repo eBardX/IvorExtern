@@ -18,7 +18,7 @@ extension ABC.Exporter {
     // nothing between them, even across a rest. A longer note ends a beam by itself, and so does
     // a bar line, so neither needs one.
     internal static func beamBreakTimes(_ pieces: [ExportPiece],
-                                        barTimes: Set<BeatTime>) -> Set<BeatTime> {
+                                        barTimes: Set<ScoreTime>) -> Set<ScoreTime> {
         func endsBeams(_ piece: ExportPiece) -> Bool {
             piece.isBarRest
                 || (!piece.slice.isTwoNoteTremolo && piece.noteValue.map { convertToFlagCount($0) == 0 } ?? false)
@@ -61,7 +61,7 @@ extension ABC.Exporter {
     // makes up for the one before, so the error doesn't add up.
     //
     internal static func writtenPieces(_ pieces: [ExportPiece],
-                                       directiveTimes: [BeatTime],
+                                       directiveTimes: [ScoreTime],
                                        report: (ExternWarning.Kind) -> Void) -> [WrittenPiece] {
         var writtenPieces: [WrittenPiece] = []
         var position = pieces.first?.slice.start.numberValue ?? 0
@@ -115,7 +115,7 @@ extension ABC.Exporter {
         guard number == 1 || tuplet != nil
         else { return nil }
 
-        return WrittenPiece(duration: BeatDuration(duration),
+        return WrittenPiece(duration: ScoreDuration(duration),
                             length: length,
                             slice: slice,
                             tuplet: tuplet)
@@ -167,7 +167,7 @@ extension ABC.Exporter {
     // The tuplet that starts with the first of `pieces`, or `nil` if none does, or if one marker
     // can't write it.
     private static func _writtenGroup(_ pieces: ArraySlice<ExportPiece>,
-                                      directiveTimes: [BeatTime]) -> [WrittenPiece]? {
+                                      directiveTimes: [ScoreTime]) -> [WrittenPiece]? {
         guard let first = pieces.first,
               let place = first.tuplet,
               place.isFirst
@@ -190,7 +190,7 @@ extension ABC.Exporter {
             guard let length = _length(duration, number: place.number)
             else { return nil }
 
-            writtenPieces.append(WrittenPiece(duration: BeatDuration(duration),
+            writtenPieces.append(WrittenPiece(duration: ScoreDuration(duration),
                                               length: length,
                                               slice: slice,
                                               tuplet: writtenPieces.isEmpty ? tuplet : nil))
@@ -235,7 +235,7 @@ extension ABC.Exporter {
             report(.roundedNoteLength)
         }
 
-        let writtenPiece = _exactPiece(slice, rounded) ?? WrittenPiece(duration: BeatDuration(rounded),
+        let writtenPiece = _exactPiece(slice, rounded) ?? WrittenPiece(duration: ScoreDuration(rounded),
                                                                        length: nil,
                                                                        slice: slice,
                                                                        tuplet: nil)

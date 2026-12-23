@@ -6,7 +6,7 @@ internal import XestiNumbers
 // A resolved duration, expressed as a fraction of a whole note. Deliberately
 // a distinct wrapper around `Number` rather than a bare alias — `Number`
 // itself conforms to `ExpressibleByIntegerLiteral`, and Guido's `Duration`
-// already demonstrated that an integer-literal `convertToBeatDuration`
+// already demonstrated that an integer-literal `convertToScoreDuration`
 // call site elsewhere in the module becomes ambiguous the moment two
 // formats' overloads both resolve through `ExpressibleByIntegerLiteral`
 // types.

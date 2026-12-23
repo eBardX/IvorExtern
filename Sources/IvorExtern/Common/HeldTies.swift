@@ -32,7 +32,7 @@ extension HeldTies {
     // A tone tied to whatever follows is held in turn; any other goes into
     // `noteTable`. Every tie the note or chord doesn't continue ends.
     internal mutating func commit(_ newTones: [Tone],
-                                  into noteTable: inout NoteTable<BeatTime, Pitch>) {
+                                  into noteTable: inout NoteTable<ScoreTime, Pitch>) {
         var heldTones: [Tone] = []
 
         for newTone in newTones {
@@ -63,7 +63,7 @@ extension HeldTies {
     }
 
     // Ends every held tie where it was written.
-    internal mutating func end(in noteTable: inout NoteTable<BeatTime, Pitch>) {
+    internal mutating func end(in noteTable: inout NoteTable<ScoreTime, Pitch>) {
         for tone in tones {
             tone.insert(into: &noteTable)
         }

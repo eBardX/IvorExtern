@@ -24,7 +24,7 @@ extension MusicXMLImporterTests {
         let work = try musicXMLImportedTransposingWork(partName: "Clarinet in B♭",
                                                        attributes: "<transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose>",
                                                        notes: [("D", 4)])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let instrument = work.instrument(in: part, at: .zero)
 
         #expect(part.strands[0].noteTable.map(\.startPitch) == [.c4])
@@ -40,7 +40,7 @@ extension MusicXMLImporterTests {
                                                        notes: [("C", 4)],
                                                        isConcertScore: true,
                                                        warnings: warnings)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(part.strands[0].noteTable.map(\.startPitch) == [.c4])
         #expect(work.instrument(in: part, at: .zero).profile.transposition == nil)
@@ -55,7 +55,7 @@ extension MusicXMLImporterTests {
                                         + "</part-transpose></for-part>",
                                                        notes: [("C", 4)],
                                                        isConcertScore: true)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let instrument = work.instrument(in: part, at: .zero)
 
         #expect(part.strands[0].noteTable.map(\.startPitch) == [.c4])
@@ -68,7 +68,7 @@ extension MusicXMLImporterTests {
         let work = try musicXMLImportedTransposingWork(partName: "Solo",
                                                        instrumentSound: "brass.trumpet.c",
                                                        notes: [("C", 4)])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "trumpet-in-c")
     }
@@ -80,7 +80,7 @@ extension MusicXMLImporterTests {
                                                        instrumentSound: "Not A Sound",
                                                        notes: [("C", 4)],
                                                        warnings: warnings)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).profile.soundID == nil)
         #expect(warnings.warnings.map(\.kind) == [.droppedInstrumentSound])
@@ -91,7 +91,7 @@ extension MusicXMLImporterTests {
         let work = try musicXMLImportedTransposingWork(partName: "Bass",
                                                        instrumentSound: "strings.contrabass",
                                                        notes: [("C", 3)])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "double-bass")
     }
@@ -104,7 +104,7 @@ extension MusicXMLImporterTests {
                                                        notes: [("D", 4)],
                                                        secondMeasure: (attributes: inA,
                                                                        note: ("E", 4)))
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let ids = part.instrumentTable.map { work.resolvedInstrumentID($0.instrumentID) }
 
         #expect(part.strands[0].noteTable.map(\.startPitch) == [.c4, "C#4"])
@@ -114,7 +114,7 @@ extension MusicXMLImporterTests {
     @Test
     func import_noTranspose_doesNotFilter() throws {
         let work = try musicXMLImportedTransposingWork(partName: "Clarinet", notes: [("C", 4)])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
     }
@@ -124,7 +124,7 @@ extension MusicXMLImporterTests {
         let work = try musicXMLImportedTransposingWork(partName: "Trumpet",
                                                        attributes: "<transpose><diatonic>0</diatonic><chromatic>0</chromatic></transpose>",
                                                        notes: [("C", 4)])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "trumpet-in-c")
     }
@@ -159,7 +159,7 @@ extension MusicXMLImporterTests {
                                                  "<pedal type=\"change\"/>",
                                                  "<pedal type=\"stop\"/>"])
 
-        #expect(pedals[.sustain]?.map(\.time) == [beat(0), beat(1, 4), beat(1, 4), beat(1, 2)])
+        #expect(pedals[.sustain]?.map(\.time) == [scoreTime(0), scoreTime(1, 4), scoreTime(1, 4), scoreTime(1, 2)])
         #expect(pedals[.sustain]?.map(\.level) == [.down, .up, .down, .up])
     }
 
@@ -223,8 +223,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(parts.first?.dynamicMap[.zero] == .mf)
     }
@@ -286,7 +286,7 @@ extension MusicXMLImporterTests {
 
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(notes(in: parts[0]).map(\.pitch) == ["C5", "D5"])
     }
@@ -336,7 +336,7 @@ extension MusicXMLImporterTests {
 
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         // The stray stop closes a first ending of its own, so the repeat
         // returns once, skips it, and takes the second ending.
@@ -348,7 +348,7 @@ extension MusicXMLImporterTests {
         let piano = try onlyMusicXMLPart(Fixtures.fermataBothStavesMusicXML)
 
         #expect(piano.markTable.count == 1)
-        #expect(piano.markTable.map(\.time) == [beat(1, 2)])
+        #expect(piano.markTable.map(\.time) == [scoreTime(1, 2)])
     }
 
     @Test
@@ -388,7 +388,7 @@ extension MusicXMLImporterTests {
                                              wordsDirectionXML("F♯"),
                                              quarterNoteXML])
 
-        #expect(part.harpMuffles.map(\.time) == [.zero, beat(1, 4)])
+        #expect(part.harpMuffles.map(\.time) == [.zero, scoreTime(1, 4)])
         #expect(part.harpMuffles.map(\.muffle.description) == ["D3 A3", "all"])
         #expect(harpPedalSummary(part.harpPedals) == ["0 ---|----", "0 1/4 ---|-v--"])
     }
@@ -492,9 +492,9 @@ extension MusicXMLImporterTests {
                                                  "<pedal type=\"stop\" number=\"1\"/>",
                                                  "<pedal type=\"stop\" number=\"2\"/>"])
 
-        #expect(pedals[.sustain]?.map(\.time) == [beat(0), beat(1, 2)])
+        #expect(pedals[.sustain]?.map(\.time) == [scoreTime(0), scoreTime(1, 2)])
         #expect(pedals[.sustain]?.map(\.level) == [.down, .up])
-        #expect(pedals[.sostenuto]?.map(\.time) == [beat(1, 4), beat(3, 4)])
+        #expect(pedals[.sostenuto]?.map(\.time) == [scoreTime(1, 4), scoreTime(3, 4)])
         #expect(pedals[.sostenuto]?.map(\.level) == [.down, .up])
     }
 
@@ -507,7 +507,7 @@ extension MusicXMLImporterTests {
             </measure></part>
             """)
         let (work, _) = try readMusicXMLWithWarnings(score, options: shawmLibraryOptions())
-        let instrumentID = try #require(standardBeatParts(of: work)?.first?.instrumentTable.first?.instrumentID)
+        let instrumentID = try #require(standardScoreParts(of: work)?.first?.instrumentTable.first?.instrumentID)
 
         #expect(work.instruments[instrumentID]?.name == "Shawm 2")
         #expect(work.instruments[instrumentID]?.profile.family == .brass)
@@ -526,7 +526,7 @@ extension MusicXMLImporterTests {
             </measure></part>
             """)
         let (work, _) = try readMusicXMLWithWarnings(score, options: shawmLibraryOptions())
-        let instrumentID = try #require(standardBeatParts(of: work)?.first?.instrumentTable.first?.instrumentID)
+        let instrumentID = try #require(standardScoreParts(of: work)?.first?.instrumentTable.first?.instrumentID)
 
         #expect(work.instruments[instrumentID]?.name == "Shawm")
         #expect(work.instruments[instrumentID]?.profile.defaultProgram?.program == 69)
@@ -596,8 +596,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(tempoMap[.zero] == Tempo(96))
     }
@@ -628,8 +628,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         let foundChannel = intValue(parts.first?.extras, .midiChannel)
         let foundBank = try work.instrument(in: #require(parts.first), at: .zero).profile.defaultProgram?.bank
@@ -662,8 +662,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(parts.first?.instrumentTable.isEmpty == true)
         #expect(intValue(parts.first?.extras, .midiChannel) == 5)
@@ -703,8 +703,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(parts.map(\.name) == ["Voice 1", "Cello", "Voice 3"])
     }
@@ -763,7 +763,7 @@ extension MusicXMLImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(musicXML.utf8))
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.map(\.name) == ["Piano"])
         #expect(parts[0].strands.count == 2)
@@ -775,7 +775,7 @@ extension MusicXMLImporterTests {
         #expect(voice1Notes[0].attack == .zero)
         #expect(voice1Notes[0].duration == dur(1, 2))
         #expect(Set(voice1Notes[0..<2].map(\.pitch)) == ["C5", "E5"])
-        #expect(voice1Notes[2].attack == beat(1, 2))
+        #expect(voice1Notes[2].attack == scoreTime(1, 2))
         #expect(voice1Notes[2].pitch == "D5")
 
         let voice2Notes = notes(in: Part(name: "", noteTable: parts[0].strands[1].noteTable))
@@ -845,8 +845,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         //
         // The note's own `dynamics="90"` (a full default-forte velocity)
@@ -947,8 +947,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(parts.map(\.name) == ["Horns in F (1, 2)", "Horns in F (3, 4)", "Tuba"])
     }
@@ -998,8 +998,8 @@ extension MusicXMLImporterTests {
         let (played, _) = try readMusicXMLWithWarnings(musicXML)
         let (written, _) = try readMusicXMLWithWarnings(musicXML, options: ImportOptions(playsRepeats: false))
 
-        #expect(try #require(standardBeatParts(of: played)?.first).mergedNoteTable.count == 4)
-        #expect(try #require(standardBeatParts(of: written)?.first).mergedNoteTable.count == 2)
+        #expect(try #require(standardScoreParts(of: played)?.first).mergedNoteTable.count == 4)
+        #expect(try #require(standardScoreParts(of: written)?.first).mergedNoteTable.count == 2)
     }
 
     @Test
@@ -1043,8 +1043,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
     }
@@ -1059,7 +1059,7 @@ extension MusicXMLImporterTests {
                                   <instrument-abbreviation>Fl. 1</instrument-abbreviation>
                                 </score-instrument>
                              """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let entry = try #require(part.instrumentTable.first)
 
         #expect(entry.extras == nil)
@@ -1077,7 +1077,7 @@ extension MusicXMLImporterTests {
                                   <instrument-sound>brass.trumpet</instrument-sound>
                                 </score-instrument>
                              """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let entry = try #require(part.instrumentTable.first)
 
         #expect(instrument(entry.instrumentID, in: work).origin?.catalogID == InstrumentCatalog.Entry.trumpetInC.catalogID)
@@ -1094,7 +1094,7 @@ extension MusicXMLImporterTests {
                                         </score-instrument>
                                         <midi-instrument id="P1-I1"><midi-bank>131</midi-bank><midi-program>49</midi-program></midi-instrument>
                                         """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero) == testInstrument("Strings 1", shortName: "Str. 1", program: 49, bank: 130))
     }
@@ -1109,7 +1109,7 @@ extension MusicXMLImporterTests {
             #"<part-name>\#(part.name)</part-name><score-instrument id="P\#(index + 1)-I1">"#
                 + "<instrument-name>\(part.instrument)</instrument-name></score-instrument>"
         })
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let matches = parts.map { part in
             part.instrumentTable.first.flatMap { instrument($0.instrumentID, in: work).origin?.catalogID.stringValue }
         }
@@ -1150,8 +1150,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(!(parts.first?.panMap.isEmpty ?? true))
         #expect(parts.first?.panMap[.zero] == .center)
@@ -1170,7 +1170,7 @@ extension MusicXMLImporterTests {
             <midi-instrument id="I1"><midi-program>73</midi-program></midi-instrument>
             """
         let work = try readMusicXMLScoreParts([flute, flute, piccolo])
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let instrumentIDs = parts.map { $0.instrumentTable[.zero] }
 
         #expect(instrumentIDs[0] != nil)
@@ -1206,7 +1206,7 @@ extension MusicXMLImporterTests {
 
         #expect(pedals[.sustain]?.map(\.level) == [.down, .up])
         #expect(pedals[.soft]?.map(\.level) == [Pedal.Level(Number(numerator: 1, denominator: 2))])
-        #expect(pedals[.sostenuto]?.map(\.time) == [beat(1, 4)])
+        #expect(pedals[.sostenuto]?.map(\.time) == [scoreTime(1, 4)])
     }
 
     @Test
@@ -1235,7 +1235,7 @@ extension MusicXMLImporterTests {
             """
         let wrapper = FileWrapper(regularFileWithContents: Data(musicXML.utf8))
         let work = try #require(MusicXML.Importer().read(from: wrapper, as: .musicXML).first)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         var dynamicVelocities: [Int?] = []
 
         for entry in part.dynamicMap {
@@ -1282,8 +1282,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(!(parts.first?.panMap.isEmpty ?? true))
     }
@@ -1317,8 +1317,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(!tempoMap.isEmpty)
     }
@@ -1367,7 +1367,7 @@ extension MusicXMLImporterTests {
             """
         let wrapper = FileWrapper(regularFileWithContents: Data(musicXML.utf8))
         let work = try #require(MusicXML.Importer().read(from: wrapper, as: .musicXML).first)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         var velocities: [Int?] = []
 
         for note in part.mergedNoteTable {
@@ -1406,7 +1406,7 @@ extension MusicXMLImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(musicXML.utf8))
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         // P2's voices are strands of one part, which is named by its
         // position in the work.
@@ -1446,7 +1446,7 @@ extension MusicXMLImporterTests {
 
         #expect(parts.count == 1)
         #expect(parts.first?.strands.count == 2)
-        #expect(parts.first?.pedals[.sustain]?.map(\.time) == [beat(0), beat(1, 4)])
+        #expect(parts.first?.pedals[.sustain]?.map(\.time) == [scoreTime(0), scoreTime(1, 4)])
         #expect(parts.first?.pedals[.sustain]?.map(\.level) == [.down, .up])
     }
 
@@ -1477,8 +1477,8 @@ extension MusicXMLImporterTests {
         let works = try MusicXML.Importer().read(from: wrapper, as: .musicXML)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         let dynamicMap = try #require(parts.first?.dynamicMap)
 
@@ -1489,9 +1489,9 @@ extension MusicXMLImporterTests {
         // through.
         //
         #expect(dynamicMap[.zero] == .f)
-        #expect(dynamicMap[BeatTime(2)] == .mp)
-        #expect(dynamicMap[BeatTime(1)] != .f)
-        #expect(dynamicMap[beat(1, 4)] != .mp)
+        #expect(dynamicMap[ScoreTime(2)] == .mp)
+        #expect(dynamicMap[ScoreTime(1)] != .f)
+        #expect(dynamicMap[scoreTime(1, 4)] != .mp)
     }
 
     @Test

@@ -15,11 +15,11 @@ extension HeldTies {
 
         // MARK: Internal Initializers
 
-        internal init(attack: BeatTime,
-                      duration: BeatDuration,
+        internal init(attack: ScoreTime,
+                      duration: ScoreDuration,
                       extras: Extras?,
                       isTied: Bool,
-                      ornamentation: NoteTable<BeatTime, Pitch>.Ornamentation? = nil,
+                      ornamentation: NoteTable<ScoreTime, Pitch>.Ornamentation? = nil,
                       pitch: Pitch) {
             self.attack = attack
             self.duration = duration
@@ -31,12 +31,12 @@ extension HeldTies {
 
         // MARK: Internal Instance Properties
 
-        internal let attack: BeatTime
-        internal let duration: BeatDuration
+        internal let attack: ScoreTime
+        internal let duration: ScoreDuration
         internal let extras: Extras?
         internal let isTied: Bool
         internal let pitch: Pitch
-        internal var ornamentation: NoteTable<BeatTime, Pitch>.Ornamentation?
+        internal var ornamentation: NoteTable<ScoreTime, Pitch>.Ornamentation?
     }
 }
 
@@ -46,7 +46,7 @@ extension HeldTies.Tone {
 
     // MARK: Internal Instance Methods
 
-    internal func insert(into noteTable: inout NoteTable<BeatTime, Pitch>) {
+    internal func insert(into noteTable: inout NoteTable<ScoreTime, Pitch>) {
         noteTable.insertImported(attack: attack,
                                  duration: duration,
                                  pitch: pitch,

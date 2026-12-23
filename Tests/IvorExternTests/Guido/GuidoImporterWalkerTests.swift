@@ -125,7 +125,7 @@ extension GuidoImporterWalkerTests {
         }
 
         #expect(count == 2)
-        #expect(context.currentBeatTime == beat(1, 2))
+        #expect(context.currentScoreTime == scoreTime(1, 2))
     }
 
     @Test
@@ -175,7 +175,7 @@ extension GuidoImporterWalkerTests {
 
         let context = try walker.walk(voice)
 
-        #expect(context.dynamicEvents == [DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 4)))])
+        #expect(context.dynamicEvents == [DynamicEvent(scoreTime: .zero, kind: .hairpin(direction: .crescendo, end: scoreTime(1, 4)))])
     }
 
     @Test
@@ -190,8 +190,8 @@ extension GuidoImporterWalkerTests {
 
         let context = try walker.walk(voice)
 
-        #expect(context.dynamicEvents == [DynamicEvent(beatTime: .zero, kind: .mark(.p)),
-                                          DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 4)))])
+        #expect(context.dynamicEvents == [DynamicEvent(scoreTime: .zero, kind: .mark(.p)),
+                                          DynamicEvent(scoreTime: .zero, kind: .hairpin(direction: .crescendo, end: scoreTime(1, 4)))])
     }
 
     @Test
@@ -200,7 +200,7 @@ extension GuidoImporterWalkerTests {
         let cue = try GMNCue(body: [.note(makeGMNNote())])
         let context = try walkGMN([.note(makeGMNNote()), .tag(.tie(tie)), .tag(.cue(cue)), .note(makeGMNNote())])
 
-        #expect(context.noteTable.map(\.attack) == [.zero, beat(1, 4)])
+        #expect(context.noteTable.map(\.attack) == [.zero, scoreTime(1, 4)])
     }
 
     @Test
@@ -213,7 +213,7 @@ extension GuidoImporterWalkerTests {
 
         let context = try walker.walk(voice)
 
-        #expect(context.currentBeatTime == beat(3, 8))
+        #expect(context.currentScoreTime == scoreTime(3, 8))
     }
 
     @Test
@@ -225,30 +225,30 @@ extension GuidoImporterWalkerTests {
 
         #expect(context.noteTable.isEmpty)
         #expect(context.tempoEvents.isEmpty)
-        #expect(context.currentBeatTime == .zero)
+        #expect(context.currentScoreTime == .zero)
     }
 
     @Test
     func walk_fermataTag_onABarLine_staysOffTheNextNote() throws {
         let work = try readGuido(#"[ c1/4 d e f \fermata(\bar) g ]"#)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let notes = Array(part.mergedNoteTable)
 
         #expect(notes.count == 5)
         #expect(notes[4].ornamentation?.fermata == nil)
-        #expect(part.markTable.map(\.time) == [beat(3, 4)])
+        #expect(part.markTable.map(\.time) == [scoreTime(3, 4)])
         #expect(try part.markTable.map(\.mark) == [.fermata(Fermata(), span: #require(PositiveDuration(dur(1, 4))))])
     }
 
     @Test
     func walk_fermataTag_onARest_staysOffTheNextNote() throws {
         let work = try readGuido(#"[ c1/4 \fermata(_/4) d e ]"#)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let notes = Array(part.mergedNoteTable)
 
         #expect(notes.count == 3)
         #expect(notes[1].ornamentation?.fermata == nil)
-        #expect(part.markTable.map(\.time) == [beat(1, 4)])
+        #expect(part.markTable.map(\.time) == [scoreTime(1, 4)])
         #expect(try part.markTable.map(\.mark) == [.fermata(Fermata(), span: #require(PositiveDuration(dur(1, 4))))])
     }
 
@@ -266,7 +266,7 @@ extension GuidoImporterWalkerTests {
         let grace = try GMNGrace(body: [.note(makeGMNNote())])
         let context = try walkGMN([.note(makeGMNNote()), .tag(.tie(tie)), .tag(.grace(grace)), .note(makeGMNNote())])
 
-        #expect(context.noteTable.map(\.attack) == [.zero, beat(1, 4)])
+        #expect(context.noteTable.map(\.attack) == [.zero, scoreTime(1, 4)])
         #expect(context.noteTable.map { $0.ornamentation?.graceBefore?.pitches } == [nil, [.c4]])
     }
 
@@ -279,7 +279,7 @@ extension GuidoImporterWalkerTests {
         let context = try walker.walk(voice)
 
         #expect(context.instrumentEvents.count == 1)
-        #expect(context.instrumentEvents.first?.beatTime == .zero)
+        #expect(context.instrumentEvents.first?.scoreTime == .zero)
         #expect(context.instrumentEvents.first?.tag == instrument)
     }
 
@@ -292,7 +292,7 @@ extension GuidoImporterWalkerTests {
         let context = try walker.walk(voice)
 
         #expect(context.dynamicEvents.count == 1)
-        #expect(context.dynamicEvents.first?.beatTime == .zero)
+        #expect(context.dynamicEvents.first?.scoreTime == .zero)
         #expect(context.dynamicEvents.first?.kind == .mark(.ff))
     }
 
@@ -305,7 +305,7 @@ extension GuidoImporterWalkerTests {
         let context = try walker.walk(voice)
 
         #expect(context.dynamicEvents.count == 1)
-        #expect(context.dynamicEvents.first?.beatTime == .zero)
+        #expect(context.dynamicEvents.first?.scoreTime == .zero)
         #expect(context.dynamicEvents.first?.kind == .text("cresc."))
     }
 
@@ -325,7 +325,7 @@ extension GuidoImporterWalkerTests {
         let context = try walkGMN([.note(makeGMNNote(name: .empty))])
 
         #expect(context.noteTable.map(\.attack).isEmpty)
-        #expect(context.currentBeatTime == beat(1, 4))
+        #expect(context.currentScoreTime == scoreTime(1, 4))
     }
 
     @Test
@@ -348,7 +348,7 @@ extension GuidoImporterWalkerTests {
         }
 
         #expect(count == 1)
-        #expect(context.currentBeatTime == beat(1, 4))
+        #expect(context.currentScoreTime == scoreTime(1, 4))
     }
 
     @Test
@@ -400,7 +400,7 @@ extension GuidoImporterWalkerTests {
 
     @Test
     func walk_ornamentTag_trillAndMordent_becomeOrnaments() throws {
-        let kinds: [(GMNOrnament.Kind, BeatNotes.Ornament.Sign)] = [(.mordent, .mordent), (.trill, .trill)]
+        let kinds: [(GMNOrnament.Kind, ScoreNotes.Ornament.Sign)] = [(.mordent, .mordent), (.trill, .trill)]
 
         for (kind, sign) in kinds {
             let ornament = try #require(GMNOrnament(kind: kind, body: [.note(makeGMNNote())]))
@@ -435,7 +435,7 @@ extension GuidoImporterWalkerTests {
 
         let context = try walker.walk(voice)
 
-        #expect(context.sustainTable.map(\.time) == [beat(0), beat(1, 4)])
+        #expect(context.sustainTable.map(\.time) == [scoreTime(0), scoreTime(1, 4)])
         #expect(context.sustainTable.map(\.level) == [.down, .up])
     }
 
@@ -448,7 +448,7 @@ extension GuidoImporterWalkerTests {
         let context = try walker.walk(voice)
 
         #expect(context.noteTable.isEmpty)
-        #expect(context.currentBeatTime == beat(1, 4))
+        #expect(context.currentScoreTime == scoreTime(1, 4))
     }
 
     @Test
@@ -499,7 +499,7 @@ extension GuidoImporterWalkerTests {
         let context = try walker.walk(voice)
 
         #expect(context.tempoEvents.count == 1)
-        #expect(context.tempoEvents.first?.beatTime == .zero)
+        #expect(context.tempoEvents.first?.scoreTime == .zero)
         #expect(context.tempoEvents.first?.tempo == Tempo(120))
     }
 
@@ -565,7 +565,7 @@ extension GuidoImporterWalkerTests {
         }
 
         #expect(count == 3)
-        #expect(context.currentBeatTime == beat(3, 4))
+        #expect(context.currentScoreTime == scoreTime(3, 4))
     }
 
     @Test
@@ -579,7 +579,7 @@ extension GuidoImporterWalkerTests {
 
         let context = try walker.walk(Guido.Voice(symbols: [.variable(name)]))
 
-        #expect(context.noteTable.map(\.attack) == [.zero, beat(1, 4)])
+        #expect(context.noteTable.map(\.attack) == [.zero, scoreTime(1, 4)])
     }
 
     @Test

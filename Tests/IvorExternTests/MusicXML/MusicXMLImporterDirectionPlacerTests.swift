@@ -19,7 +19,7 @@ extension MusicXMLImporterDirectionPlacerTests {
                                             musicXMLNote("C", duration: 16),
                                             musicXMLDirection(#"<wedge type="stop"/>"#, -10)]).dynamicMap
 
-        #expect(map.last?.time == beat(1, 1))
+        #expect(map.last?.time == scoreTime(1, 1))
     }
 
     @Test
@@ -28,7 +28,7 @@ extension MusicXMLImporterDirectionPlacerTests {
                                             musicXMLDirection("<dynamics><f/></dynamics>", 0),
                                             musicXMLNote("C")]).dynamicMap
 
-        #expect(map.last?.time == beat(1, 4))
+        #expect(map.last?.time == scoreTime(1, 4))
     }
 
     @Test
@@ -41,7 +41,7 @@ extension MusicXMLImporterDirectionPlacerTests {
                                             musicXMLDirection(#"<wedge type="stop"/>"#, -3.5)]).dynamicMap
 
         #expect(map.first?.time == .zero)
-        #expect(map.last?.time == beat(3, 4))
+        #expect(map.last?.time == scoreTime(3, 4))
     }
 
     // An `f` written after the last of four quarters of four divisions each, with an offset.
@@ -51,7 +51,7 @@ extension MusicXMLImporterDirectionPlacerTests {
         let notes = (0..<4).map { _ in musicXMLNote("C") }
         let map = try musicXMLImportedPart(notes + [musicXMLDirection("<dynamics><f/></dynamics>", offset)]).dynamicMap
 
-        #expect(map.last?.time == beat(quarter, 4))
+        #expect(map.last?.time == scoreTime(quarter, 4))
         #expect(map.last?.dynamic == .f)
     }
 
@@ -61,8 +61,8 @@ extension MusicXMLImporterDirectionPlacerTests {
         let map = try musicXMLImportedPart(notes + [musicXMLDirection("<dynamics><f/></dynamics>", -12),
                                                     musicXMLDirection("<dynamics><p/></dynamics>", -4)]).dynamicMap
 
-        #expect(map[beat(1, 4)] == .f)
-        #expect(map[beat(3, 4)] == .p)
+        #expect(map[scoreTime(1, 4)] == .f)
+        #expect(map[scoreTime(3, 4)] == .p)
     }
 
     // A chord's other tones and grace notes take no time of their own.

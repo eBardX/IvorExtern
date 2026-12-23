@@ -28,7 +28,7 @@ extension ABCImporterWalkerOrnamentsTests {
             V:2
             !arpeggio![C,E,]|
             """)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let groups = parts.map { $0.mergedNoteTable.map { $0.ornamentation?.arpeggio?.group.uintValue } }
 
         #expect(groups[0] == [1, 1, 1, 2, 2])
@@ -73,8 +73,8 @@ extension ABCImporterWalkerOrnamentsTests {
         let notes = Array(context.noteTable)
 
         #expect(notes.map { $0.ornamentation?.fermata } == Array(repeating: Fermata(), count: 4))
-        #expect(context.markTable.map(\.time) == [beatTime(frac(3, 4))])
-        #expect(context.markTable.first?.mark == .fermata(Fermata(), span: PositiveDuration(beats(frac(1, 4))).unsafelyUnwrapped))
+        #expect(context.markTable.map(\.time) == [scoreTime(frac(3, 4))])
+        #expect(context.markTable.first?.mark == .fermata(Fermata(), span: PositiveDuration(scoreDuration(frac(1, 4))).unsafelyUnwrapped))
     }
 
     @Test
@@ -125,7 +125,7 @@ extension ABCImporterWalkerOrnamentsTests {
             C-{D}C|
             """)
 
-        #expect(notes.map(\.attack) == [0, beatTime(frac(1, 4))])
+        #expect(notes.map(\.attack) == [0, scoreTime(frac(1, 4))])
         #expect(notes.last?.ornamentation?.graceBefore?.pitches == [.d4])
     }
 
@@ -170,10 +170,10 @@ extension ABCImporterWalkerOrnamentsTests {
         //
         // A lone grace note is an eighth; each of a group a sixteenth; written lengths multiply.
         //
-        #expect(figures.map { $0.events.map { $0.length?.duration } } == [[beats(frac(1, 8))],
-                                                                          [beats(frac(1, 16)), beats(frac(1, 16))],
-                                                                          [beats(frac(1, 8)), beats(frac(1, 16))],
-                                                                          [beats(frac(1, 8))]])
+        #expect(figures.map { $0.events.map { $0.length?.duration } } == [[scoreDuration(frac(1, 8))],
+                                                                          [scoreDuration(frac(1, 16)), scoreDuration(frac(1, 16))],
+                                                                          [scoreDuration(frac(1, 8)), scoreDuration(frac(1, 16))],
+                                                                          [scoreDuration(frac(1, 8))]])
         #expect(figures.map(\.isSlashed) == [false, true, false, false])
         #expect(figures.map(\.isTiedToMainNote) == [false, false, false, true])
     }
@@ -230,7 +230,7 @@ extension ABCImporterWalkerOrnamentsTests {
             """)
 
         #expect(notes.map(\.startPitch) == [.e4])
-        #expect(notes.map(\.attack) == [beat(1, 4)])
+        #expect(notes.map(\.attack) == [scoreTime(1, 4)])
         #expect(notes.first?.ornamentation == nil)
     }
 
@@ -248,10 +248,10 @@ extension ABCImporterWalkerOrnamentsTests {
         // Each half is written as a quarter of a half note's tremolo: one note, as long as the two.
         //
         #expect(notes.map(\.startPitch) == [.c4, .g4])
-        #expect(notes.first?.duration == beats(frac(1, 2)))
+        #expect(notes.first?.duration == scoreDuration(frac(1, 2)))
         #expect(ornament.sign == .tremolo(.measured(TremoloStrokes(uintValue: 2).unsafelyUnwrapped)))
         #expect(ornament.partner == .pitches([.e4]))
-        #expect(notes.last?.attack == beatTime(frac(1, 2)))
+        #expect(notes.last?.attack == scoreTime(frac(1, 2)))
     }
 
     @Test
@@ -264,7 +264,7 @@ extension ABCImporterWalkerOrnamentsTests {
             """)
 
         #expect(notes.map(\.startPitch) == [.c4, .d4, .e4])
-        #expect(notes[1].duration == beats(frac(1, 2)))
+        #expect(notes[1].duration == scoreDuration(frac(1, 2)))
         #expect(notes.map(\.ornamentation?.ornament?.sign) == [.trill, .trill, nil])
         #expect(notes[0].ornamentation?.ornament?.partner == .step(.above, written: nil))
     }

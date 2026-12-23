@@ -16,8 +16,8 @@ extension MusicXML.Importer.GraceRun {
 
         // MARK: Internal Initializers
 
-        internal init(length: PositiveDuration<BeatDuration>?,
-                      makeTime: BeatDuration?,
+        internal init(length: PositiveDuration<ScoreDuration>?,
+                      makeTime: ScoreDuration?,
                       pitches: [Pitch],
                       stealTimeFollowing: MXLPercent?,
                       stealTimePrevious: MXLPercent?) {
@@ -30,8 +30,8 @@ extension MusicXML.Importer.GraceRun {
 
         // MARK: Internal Instance Properties
 
-        internal let length: PositiveDuration<BeatDuration>?
-        internal let makeTime: BeatDuration?
+        internal let length: PositiveDuration<ScoreDuration>?
+        internal let makeTime: ScoreDuration?
         internal let stealTimeFollowing: MXLPercent?
         internal let stealTimePrevious: MXLPercent?
         internal var pitches: [Pitch]

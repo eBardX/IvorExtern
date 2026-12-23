@@ -74,7 +74,7 @@ extension ABCExporterAccidentalStateTests {
         var state = try ABC.Exporter.AccidentalState(keyTable: keyTable([(1, key(1, .major))]))
 
         _ = try state.abcPitch(for: "C#4")
-        _ = state.keyChangeSymbols(through: beat(1))
+        _ = state.keyChangeSymbols(through: scoreTime(1))
 
         #expect(try state.abcPitch(for: "F#4").accidental == .omitted)
         #expect(try state.abcPitch(for: "C#4").accidental == .sharp)
@@ -85,14 +85,14 @@ extension ABCExporterAccidentalStateTests {
         var state = try ABC.Exporter.AccidentalState(keyTable: keyTable([(0, key(0, .major)),
                                                                          (1, key(1, .major))]))
 
-        #expect(state.keyChangeSymbols(through: beat(1, 2)).isEmpty)
+        #expect(state.keyChangeSymbols(through: scoreTime(1, 2)).isEmpty)
     }
 
     @Test
     func keyChangeSymbols_entryAtZero_isNotRepeated() throws {
         var state = try ABC.Exporter.AccidentalState(keyTable: keyTable([(0, key(1, .major))]))
 
-        #expect(state.keyChangeSymbols(through: beat(4)).isEmpty)
+        #expect(state.keyChangeSymbols(through: scoreTime(4)).isEmpty)
     }
 
     @Test
@@ -103,9 +103,9 @@ extension ABCExporterAccidentalStateTests {
                                                                          (1, gMajor),
                                                                          (2, dMajor)]))
 
-        #expect(state.keyChangeSymbols(through: beat(2)) == [.inlineField(.key(convertToABCKeySignature(gMajor))),
-                                                             .inlineField(.key(convertToABCKeySignature(dMajor)))])
-        #expect(state.keyChangeSymbols(through: beat(3)).isEmpty)
+        #expect(state.keyChangeSymbols(through: scoreTime(2)) == [.inlineField(.key(convertToABCKeySignature(gMajor))),
+                                                                  .inlineField(.key(convertToABCKeySignature(dMajor)))])
+        #expect(state.keyChangeSymbols(through: scoreTime(3)).isEmpty)
     }
 
     @Test

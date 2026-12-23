@@ -33,6 +33,6 @@ extension FileFormatGuidoTests {
 
     @Test
     func gmn_timeBases() {
-        #expect(FileFormat.gmn.timeBases == [.beat])
+        #expect(FileFormat.gmn.timeBases == [.score])
     }
 }

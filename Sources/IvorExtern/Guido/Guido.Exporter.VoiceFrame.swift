@@ -16,8 +16,8 @@ extension Guido.Exporter {
         // MARK: Internal Instance Properties
 
         internal let hidesRests: Bool
-        internal let part: Part<BeatTime, Pitch>
+        internal let part: Part<ScoreTime, Pitch>
         internal let showsInstrument: Bool
-        internal let stemDirectives: [(BeatTime, GMNTag)]
+        internal let stemDirectives: [(ScoreTime, GMNTag)]
     }
 }

@@ -11,7 +11,7 @@ extension MIDI {
 
     // MARK: Internal Nested Types
 
-    // The wall-time counterpart to `MIDI.BeatMap`, for a file with a
+    // The wall-time counterpart to `MIDI.ScoreMap`, for a file with a
     // timecode division and no tempo events: a tick is a fixed fraction of a
     // second — one exact division by the frame rate and ticks per frame — so
     // an event time maps straight to a wall time, rounded to the nearest

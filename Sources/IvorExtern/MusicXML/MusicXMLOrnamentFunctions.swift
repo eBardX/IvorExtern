@@ -38,8 +38,8 @@ internal func convertToAccidental(_ value: MXLAccidentalValue) -> Pitch.Accident
 }
 
 // The written length of a note of `kind` with `dots` dots.
-internal func convertToBeatDuration(kind: MXLNoteKindValue,
-                                    dots: Int) -> BeatDuration? {
+internal func convertToScoreDuration(kind: MXLNoteKindValue,
+                                     dots: Int) -> ScoreDuration? {
     let base = _wholeNotes(kind)
     var total = base
     var addend = base
@@ -49,7 +49,7 @@ internal func convertToBeatDuration(kind: MXLNoteKindValue,
         total += addend
     }
 
-    return BeatDuration(numberValue: total)
+    return ScoreDuration(numberValue: total)
 }
 
 // The fermata shape a `<fermata>` draws: `angled` is short, `square` long,
@@ -169,9 +169,9 @@ internal func convertToMusicXMLKind(_ noteValue: NoteValue) -> MXLNote.Kind {
 }
 
 // The note type and dots (up to two) that write `duration`, if any do.
-internal func convertToMusicXMLNoteKind(_ duration: BeatDuration) -> (kind: MXLNoteKindValue, dots: Int)? {
+internal func convertToMusicXMLNoteKind(_ duration: ScoreDuration) -> (kind: MXLNoteKindValue, dots: Int)? {
     for kind in noteKinds {
-        for dots in 0...2 where convertToBeatDuration(kind: kind, dots: dots) == duration {
+        for dots in 0...2 where convertToScoreDuration(kind: kind, dots: dots) == duration {
             return (kind, dots)
         }
     }

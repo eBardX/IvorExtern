@@ -9,8 +9,8 @@ import Testing
 
 struct MusicXMLExporterMeasuresTests {
     init() {
-        self.layout = ExportLayout(part: Part(name: "", noteTable: NoteTable<BeatTime, Pitch>()),
-                                   in: standardBeatWork(parts: []))
+        self.layout = ExportLayout(part: Part(name: "", noteTable: NoteTable<ScoreTime, Pitch>()),
+                                   in: standardScoreWork(parts: []))
     }
 
     private let layout: ExportLayout
@@ -21,9 +21,9 @@ struct MusicXMLExporterMeasuresTests {
 extension MusicXMLExporterMeasuresTests {
     @Test
     func assembleMeasures_laterMeasure_opensWithAttributesOnlyWhereTheMeterIsWritten() {
-        let bars = [exportBar("4/4", start: beat(0), length: dur(1)),
-                    exportBar("4/4", start: beat(1), length: dur(1), isMeterWritten: false),
-                    exportBar("3/4", start: beat(2), length: dur(3, 4))]
+        let bars = [exportBar("4/4", start: scoreTime(0), length: dur(1)),
+                    exportBar("4/4", start: scoreTime(1), length: dur(1), isMeterWritten: false),
+                    exportBar("3/4", start: scoreTime(2), length: dur(3, 4))]
         let voiceBars = [[[mxlRestItem(divisions: 4)], [mxlRestItem(divisions: 4)], [mxlRestItem(divisions: 3)]]]
 
         let measures = MusicXML.Exporter.assembleMeasures(voiceBars: voiceBars,
@@ -40,7 +40,7 @@ extension MusicXMLExporterMeasuresTests {
 
     @Test
     func assembleMeasures_laterVoice_backsUpByTheVoiceBeforesAdvance() throws {
-        let bars = [exportBar("4/4", start: beat(0), length: dur(1))]
+        let bars = [exportBar("4/4", start: scoreTime(0), length: dur(1))]
         let first = [mxlRestItem(divisions: 2), mxlRestItem(divisions: 2, isChord: true), mxlRestItem(divisions: 2)]
         let second = [mxlRestItem(divisions: 4)]
 
@@ -75,8 +75,8 @@ extension MusicXMLExporterMeasuresTests {
 
     @Test
     func assembleMeasures_pickup_isAnImplicitMeasureZero() {
-        let bars = [exportBar("3/4", start: beat(0), length: dur(1, 4), isPickup: true),
-                    exportBar("3/4", start: beat(1, 4), length: dur(3, 4), isMeterWritten: false)]
+        let bars = [exportBar("3/4", start: scoreTime(0), length: dur(1, 4), isPickup: true),
+                    exportBar("3/4", start: scoreTime(1, 4), length: dur(3, 4), isMeterWritten: false)]
 
         let measures = MusicXML.Exporter.assembleMeasures(voiceBars: [[[mxlRestItem(divisions: 1)], [mxlRestItem(divisions: 3)]]],
                                                           layout: layout,

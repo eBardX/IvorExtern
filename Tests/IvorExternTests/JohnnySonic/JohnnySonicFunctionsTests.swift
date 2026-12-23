@@ -17,17 +17,17 @@ struct JohnnySonicFunctionsTests {
 
 extension JohnnySonicFunctionsTests {
     @Test
-    func convertToBeatDuration() {
-        let result = IvorExtern.convertToBeatDuration(2)
+    func convertToScoreDuration() {
+        let result = IvorExtern.convertToScoreDuration(2)
 
         #expect(result == dur(1, 2))
     }
 
     @Test
-    func convertToBeatTime() {
-        let result = IvorExtern.convertToBeatTime(2)
+    func convertToScoreTime() {
+        let result = IvorExtern.convertToScoreTime(2)
 
-        #expect(result == beat(1, 2))
+        #expect(result == scoreTime(1, 2))
     }
 
     @Test
@@ -46,7 +46,7 @@ extension JohnnySonicFunctionsTests {
 
     @Test
     func convertToJohnnySonicBeat() {
-        let result = IvorExtern.convertToJohnnySonicBeat(beat(1, 2))
+        let result = IvorExtern.convertToJohnnySonicBeat(scoreTime(1, 2))
 
         // Half a whole note is two JohnnySonic (quarter-note) beats.
         #expect(result == 2)

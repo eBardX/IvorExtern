@@ -15,7 +15,7 @@ extension HeldTiesTests {
     @Test
     func commit_tiedTone_waitsForItsContinuation() {
         var heldTies = HeldTies()
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
         heldTies.commit([heldTiesTone(0, "C4", isTied: true)], into: &noteTable)
 
@@ -29,7 +29,7 @@ extension HeldTiesTests {
     @Test
     func commit_tieNotContinued_endsWhereItWasWritten() {
         var heldTies = HeldTies()
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
         heldTies.commit([heldTiesTone(0, "C4", isTied: true), heldTiesTone(0, "E4", isTied: true)], into: &noteTable)
         heldTies.commit([heldTiesTone(1, "E4"), heldTiesTone(1, "G4")], into: &noteTable)
@@ -40,7 +40,7 @@ extension HeldTiesTests {
     @Test
     func commit_untiedTone_isNotContinued() {
         var heldTies = HeldTies()
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
         heldTies.commit([heldTiesTone(0, "C4"), heldTiesTone(0, "E4", isTied: true)], into: &noteTable)
         heldTies.commit([heldTiesTone(1, "C4"), heldTiesTone(1, "E4")], into: &noteTable)
@@ -51,7 +51,7 @@ extension HeldTiesTests {
     @Test
     func end_insertsEveryHeldTie() {
         var heldTies = HeldTies()
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
         heldTies.commit([heldTiesTone(0, "C4", isTied: true)], into: &noteTable)
         heldTies.end(in: &noteTable)

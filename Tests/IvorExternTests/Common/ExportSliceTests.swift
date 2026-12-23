@@ -51,15 +51,15 @@ extension ExportSliceTests {
 
     @Test
     func tones_areInAttackOrder() {
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
-        noteTable.insert(attack: beat(1), duration: dur(1), pitch: "E4")
+        noteTable.insert(attack: scoreTime(1), duration: dur(1), pitch: "E4")
         noteTable.insert(attack: .zero, duration: dur(1), pitch: "C4")
 
         let tones = ExportTone.tones(of: noteTable)
 
         #expect(exportTonePitches(tones) == ["C4", "E4"])
         #expect(tones.map(\.index) == [0, 1])
-        #expect(tones.map(\.end) == [beat(1), beat(2)])
+        #expect(tones.map(\.end) == [scoreTime(1), scoreTime(2)])
     }
 }

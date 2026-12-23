@@ -33,6 +33,6 @@ extension FileFormatABCTests {
 
     @Test
     func abc_timeBases() {
-        #expect(FileFormat.abc.timeBases == [.beat])
+        #expect(FileFormat.abc.timeBases == [.score])
     }
 }

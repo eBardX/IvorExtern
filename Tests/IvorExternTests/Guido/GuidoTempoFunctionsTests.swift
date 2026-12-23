@@ -46,10 +46,10 @@ extension GuidoTempoFunctionsTests {
     func roundTrip_tempoMap(entries: [(Int, String)]) throws {
         let tempoMap = try quarterTempoMap(entries)
         let work = Work(name: "Tempo",
-                        content: .standardBeat([Part(name: "Flute", noteTable: quarterNotes([.c4, .d4, .e4, .f4]))],
-                                               tempoMap,
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .standardScore([Part(name: "Flute", noteTable: quarterNotes([.c4, .d4, .e4, .f4]))],
+                                                tempoMap,
+                                                MeterTable(),
+                                                KeyTable()),
                         info: Work.Info())
         let gmn = try writeGuido(work)
         let back = try readGuido(gmn)

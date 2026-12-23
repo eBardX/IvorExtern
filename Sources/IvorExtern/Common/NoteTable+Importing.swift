@@ -5,7 +5,7 @@ internal import IvorTiming
 internal import IvorTuning
 internal import XestiTools
 
-extension NoteTable where TimeType == BeatTime, PitchType == Pitch {
+extension NoteTable where TimeType == ScoreTime, PitchType == Pitch {
 
     // MARK: Internal Instance Methods
 
@@ -15,8 +15,8 @@ extension NoteTable where TimeType == BeatTime, PitchType == Pitch {
     // all.
     //
     @discardableResult
-    internal mutating func insertImported(attack: BeatTime,
-                                          duration: BeatDuration,
+    internal mutating func insertImported(attack: ScoreTime,
+                                          duration: ScoreDuration,
                                           pitch: Pitch,
                                           extras: Extras?,
                                           ornamentation: Ornamentation?) -> NoteID {

@@ -45,7 +45,7 @@ extension ExportSpellerSpanTests {
     @Test
     func startsTremolo_isOnlyWhereItsNoteIsAttacked() throws {
         let span = try #require(exportSpans("1/2", ornament: measuredTremolo()).first)
-        let tiedSlice = ExportSlice(end: span.slice.end, start: beat(1, 4), tones: span.slice.tones)
+        let tiedSlice = ExportSlice(end: span.slice.end, start: scoreTime(1, 4), tones: span.slice.tones)
         let tiedSpan = ExportSpeller.Span(end: span.end, slice: tiedSlice, start: frac(1, 4))
 
         #expect(span.startsTremolo)

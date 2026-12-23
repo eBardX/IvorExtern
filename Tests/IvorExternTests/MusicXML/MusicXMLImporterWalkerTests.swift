@@ -58,7 +58,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
         let voice = try #require(results.first?.part.voices.first)
 
-        var notes: [(duration: BeatDuration, accent: Bool)] = []
+        var notes: [(duration: ScoreDuration, accent: Bool)] = []
 
         for note in voice.noteTable {
             notes.append((note.duration, hasFlag(note.extras, .accent)))
@@ -127,7 +127,7 @@ extension MusicXMLImporterWalkerTests {
         #expect(part.voices.map(\.id) == ["1", "2"])
 
         let firstVoice = try #require(part.voices.first { $0.id == "2" })
-        var attacks: [BeatTime] = []
+        var attacks: [ScoreTime] = []
 
         for note in firstVoice.noteTable {
             attacks.append(note.attack)
@@ -147,7 +147,7 @@ extension MusicXMLImporterWalkerTests {
             """)
         let voice = try #require(results.first?.part.voices.first)
 
-        #expect(voice.noteTable.map(\.attack) == [.zero, beat(1, 4)])
+        #expect(voice.noteTable.map(\.attack) == [.zero, scoreTime(1, 4)])
     }
 
     @Test
@@ -179,7 +179,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
         let voice = try #require(results.first?.part.voices.first)
 
-        var notes: [(attack: BeatTime, duration: BeatDuration)] = []
+        var notes: [(attack: ScoreTime, duration: ScoreDuration)] = []
 
         for note in voice.noteTable {
             notes.append((note.attack, note.duration))
@@ -220,7 +220,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
         let voice = try #require(results.first?.part.voices.first)
 
-        var notes: [(attack: BeatTime, pitch: Pitch)] = []
+        var notes: [(attack: ScoreTime, pitch: Pitch)] = []
 
         for note in voice.noteTable {
             notes.append((note.attack, note.startPitch))
@@ -228,7 +228,7 @@ extension MusicXMLImporterWalkerTests {
 
         // D4 never appears, but its 2-division duration still shifted C4.
         #expect(notes.count == 1)
-        #expect(notes.first?.attack == beat(1, 2))
+        #expect(notes.first?.attack == scoreTime(1, 2))
         #expect(notes.first?.pitch == "C4")
     }
 
@@ -258,7 +258,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
 
         #expect(results.first?.directionDynamicEvents.count == 1)
-        #expect(results.first?.directionDynamicEvents.first?.beatTime == .zero)
+        #expect(results.first?.directionDynamicEvents.first?.scoreTime == .zero)
         #expect(results.first?.directionDynamicEvents.first?.kind == .mark(.f))
     }
 
@@ -288,7 +288,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
 
         #expect(results.first?.directionDynamicEvents.count == 1)
-        #expect(results.first?.directionDynamicEvents.first?.beatTime == .zero)
+        #expect(results.first?.directionDynamicEvents.first?.scoreTime == .zero)
         #expect(results.first?.directionDynamicEvents.first?.kind == .text("sf"))
     }
 
@@ -409,7 +409,7 @@ extension MusicXMLImporterWalkerTests {
         let voices = try #require(results.first?.part.voices)
 
         #expect(voices.map(\.id) == ["1", "2"])
-        #expect(voices.first?.noteTable.map(\.attack) == [beat(1, 2)])
+        #expect(voices.first?.noteTable.map(\.attack) == [scoreTime(1, 2)])
     }
 
     @Test
@@ -458,7 +458,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
         let voice = try #require(results.first?.part.voices.first)
 
-        var notes: [(attack: BeatTime, pitch: Pitch)] = []
+        var notes: [(attack: ScoreTime, pitch: Pitch)] = []
 
         for note in voice.noteTable {
             notes.append((note.attack, note.startPitch))
@@ -512,7 +512,7 @@ extension MusicXMLImporterWalkerTests {
 
         // The repeated note keeps the divisions it was written in; the
         // change applies from the measure after.
-        #expect(voice.noteTable.map(\.attack) == [.zero, beat(1), beat(2)])
+        #expect(voice.noteTable.map(\.attack) == [.zero, scoreTime(1), scoreTime(2)])
         #expect(voice.noteTable.map(\.duration) == [dur(1),
                                                     dur(1),
                                                     dur(1, 8)])
@@ -551,7 +551,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
 
         #expect(results.first?.tempoEvents.count == 1)
-        #expect(results.first?.tempoEvents.first?.beatTime == .zero)
+        #expect(results.first?.tempoEvents.first?.scoreTime == .zero)
         #expect(results.first?.tempoEvents.first?.tempo == Tempo(96))
     }
 
@@ -594,7 +594,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0, 1, 2])
         let voice = try #require(results.first?.part.voices.first)
 
-        #expect(voice.noteTable.map(\.attack) == [beat(2)])
+        #expect(voice.noteTable.map(\.attack) == [scoreTime(2)])
         #expect(voice.noteTable.map(\.duration) == [dur(1, 8)])
     }
 
@@ -616,7 +616,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0, 1, 2, 3])
         let voice = try #require(results.first?.part.voices.first)
 
-        #expect(voice.noteTable.map(\.attack) == [.zero, beat(3)])
+        #expect(voice.noteTable.map(\.attack) == [.zero, scoreTime(3)])
     }
 
     @Test
@@ -645,7 +645,7 @@ extension MusicXMLImporterWalkerTests {
         let voice = try #require(results.first?.part.voices.first)
 
         #expect(voice.noteDynamicEvents.count == 1)
-        #expect(voice.noteDynamicEvents.first?.beatTime == .zero)
+        #expect(voice.noteDynamicEvents.first?.scoreTime == .zero)
         #expect(voice.noteDynamicEvents.first?.dynamic == Dynamic(numberValue: Number(numerator: 81, denominator: 254)))
     }
 
@@ -786,7 +786,7 @@ extension MusicXMLImporterWalkerTests {
         let events = try #require(results.first?.directionDynamicEvents)
 
         #expect(events.count == 1)
-        #expect(events.first?.beatTime == beat(1, 4))
+        #expect(events.first?.scoreTime == scoreTime(1, 4))
         #expect(events.first?.kind == Dynamic(numberValue: Number(numerator: 72, denominator: 127)).map { .mark($0) })
     }
 
@@ -818,7 +818,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
 
         #expect(results.first?.panEvents.count == 1)
-        #expect(results.first?.panEvents.first?.beatTime == .zero)
+        #expect(results.first?.panEvents.first?.scoreTime == .zero)
         #expect(results.first?.panEvents.first?.pan == Pan(horizontal: -45))
     }
 
@@ -848,7 +848,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
 
         #expect(results.first?.tempoEvents.count == 1)
-        #expect(results.first?.tempoEvents.first?.beatTime == .zero)
+        #expect(results.first?.tempoEvents.first?.scoreTime == .zero)
     }
 
     @Test
@@ -946,7 +946,7 @@ extension MusicXMLImporterWalkerTests {
         let voice = try #require(try MusicXML.Importer.Walker().walk(score,
                                                                      order: [0]).first?.part.voices.first)
 
-        var notes: [(attack: BeatTime, duration: BeatDuration)] = []
+        var notes: [(attack: ScoreTime, duration: ScoreDuration)] = []
 
         for note in voice.noteTable {
             notes.append((note.attack, note.duration))
@@ -1116,7 +1116,7 @@ extension MusicXMLImporterWalkerTests {
             """)
         let voice = try #require(results.first?.part.voices.first)
 
-        #expect(voice.noteTable.map(\.attack) == [beat(1, 2)])
+        #expect(voice.noteTable.map(\.attack) == [scoreTime(1, 2)])
     }
 
     @Test
@@ -1168,7 +1168,7 @@ extension MusicXMLImporterWalkerTests {
             """)
         let events = try #require(results.first?.directionDynamicEvents)
 
-        #expect(events == [DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 2)))])
+        #expect(events == [DynamicEvent(scoreTime: .zero, kind: .hairpin(direction: .crescendo, end: scoreTime(1, 2)))])
     }
 
     @Test
@@ -1198,7 +1198,7 @@ extension MusicXMLImporterWalkerTests {
                                                           order: [0])
         let events = results.first?.directionDynamicEvents ?? []
 
-        #expect(events == [DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 4)))])
+        #expect(events == [DynamicEvent(scoreTime: .zero, kind: .hairpin(direction: .crescendo, end: scoreTime(1, 4)))])
     }
 }
 

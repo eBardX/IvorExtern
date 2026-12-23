@@ -18,8 +18,8 @@ extension MIDIExportTimeMapTests {
     func eventTime_tickMap_matchesSubscript() {
         let tickMap = MIDI.TickMap(tickRate: SMFTickRate(480))
 
-        #expect(tickMap.eventTime(at: beat(1, 2)) == SMFEventTime(960))
-        #expect(tickMap.eventTime(at: BeatTime(2)) == tickMap[BeatTime(2)])
+        #expect(tickMap.eventTime(at: scoreTime(1, 2)) == SMFEventTime(960))
+        #expect(tickMap.eventTime(at: ScoreTime(2)) == tickMap[ScoreTime(2)])
     }
 
     @Test
@@ -33,10 +33,10 @@ extension MIDIExportTimeMapTests {
     @Test
     func releaseTime_tickMap_addsDuration() throws {
         let tickMap = MIDI.TickMap(tickRate: SMFTickRate(480))
-        let release = try tickMap.releaseTime(attack: BeatTime(1),
-                                              duration: BeatDuration(Number(numerator: 1, denominator: 2)))
+        let release = try tickMap.releaseTime(attack: ScoreTime(1),
+                                              duration: ScoreDuration(Number(numerator: 1, denominator: 2)))
 
-        #expect(release == BeatTime(Number(numerator: 3, denominator: 2)))
+        #expect(release == ScoreTime(Number(numerator: 3, denominator: 2)))
     }
 
     @Test
@@ -44,7 +44,7 @@ extension MIDIExportTimeMapTests {
         let tickMap = MIDI.TickMap(tickRate: SMFTickRate(480))
 
         #expect(throws: MIDI.Error.self) {
-            try tickMap.releaseTime(attack: .zero, duration: BeatDuration(0))
+            try tickMap.releaseTime(attack: .zero, duration: ScoreDuration(0))
         }
     }
 

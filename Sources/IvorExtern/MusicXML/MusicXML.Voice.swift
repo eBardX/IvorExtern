@@ -24,11 +24,11 @@ extension MusicXML {
         // MARK: Internal Initializers
 
         internal init(id: String?,
-                      noteDynamicEvents: [(beatTime: BeatTime, dynamic: Dynamic)] = [],
-                      noteTable: NoteTable<BeatTime, IvorTuning.Pitch>,
-                      markTable: MarkTable<BeatTime> = MarkTable(),
+                      noteDynamicEvents: [(scoreTime: ScoreTime, dynamic: Dynamic)] = [],
+                      noteTable: NoteTable<ScoreTime, IvorTuning.Pitch>,
+                      markTable: MarkTable<ScoreTime> = MarkTable(),
                       homeStaff: UInt = 1,
-                      instrumentEvents: [(beatTime: BeatTime, id: String?)] = []) {
+                      instrumentEvents: [(scoreTime: ScoreTime, id: String?)] = []) {
             self.homeStaff = homeStaff
             self.id = id
             self.instrumentEvents = instrumentEvents
@@ -43,10 +43,10 @@ extension MusicXML {
         // a part that never declares one.
         internal let homeStaff: UInt
         internal let id: String?
-        internal let instrumentEvents: [(beatTime: BeatTime, id: String?)]
-        internal let markTable: MarkTable<BeatTime>
-        internal let noteDynamicEvents: [(beatTime: BeatTime, dynamic: Dynamic)]
-        internal let noteTable: NoteTable<BeatTime, IvorTuning.Pitch>
+        internal let instrumentEvents: [(scoreTime: ScoreTime, id: String?)]
+        internal let markTable: MarkTable<ScoreTime>
+        internal let noteDynamicEvents: [(scoreTime: ScoreTime, dynamic: Dynamic)]
+        internal let noteTable: NoteTable<ScoreTime, IvorTuning.Pitch>
     }
 }
 

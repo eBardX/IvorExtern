@@ -18,7 +18,7 @@ struct JohnnySonicImporterTests {
 
 extension JohnnySonicImporterTests {
     @Test
-    func convert_absoluteBeatWork_stopsAtEnd() throws {
+    func convert_absoluteScoreWork_stopsAtEnd() throws {
         let before = DKMPitchesNote(startBeat: 0,
                                     duration: 1,
                                     volume: 1,
@@ -36,20 +36,20 @@ extension JohnnySonicImporterTests {
         let score = JohnnySonic.Score(commands: [.pitchesNote(before), .end, .pitchesNote(after)])
         let work = try JohnnySonic.Importer().convert(score)
 
-        guard case let .absoluteBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected absoluteBeat content"); return }
+        guard case let .absoluteScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected absoluteScore content"); return }
 
-        var attacks: [BeatTime] = []
+        var attacks: [ScoreTime] = []
 
         for note in parts[0].mergedNoteTable {
             attacks.append(note.attack)
         }
 
-        #expect(attacks == [BeatTime(0)])
+        #expect(attacks == [ScoreTime(0)])
     }
 
     @Test
-    func convert_keyboardBeatWork_instrumentTableHasOneEntryPerNote() throws {
+    func convert_keyboardScoreWork_instrumentTableHasOneEntryPerNote() throws {
         let first = DKMPitchesNote(startBeat: 2,
                                    duration: 1,
                                    volume: 1,
@@ -67,8 +67,8 @@ extension JohnnySonicImporterTests {
         let score = JohnnySonic.Score(commands: [.pitchesNote(first), .pitchesNote(second), .end])
         let work = try JohnnySonic.Importer().convert(score)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         // Every `/Pitches` line has its own instrument, read off at its own
         // start beat — this reads it per note rather than assuming the
@@ -77,13 +77,13 @@ extension JohnnySonicImporterTests {
         // effect for the leading rest.
         let instrumentTable = parts.first?.instrumentTable ?? InstrumentTable()
 
-        #expect(instrumentTable.map(\.time) == [.zero, convertToBeatTime(5)])
+        #expect(instrumentTable.map(\.time) == [.zero, convertToScoreTime(5)])
         #expect(instrumentNames(instrumentTable, in: work) == ["Piano", "Piano"])
         #expect(work.instruments.count == 2)
     }
 
     @Test
-    func convert_keyboardBeatWork_populatesInstrumentTable() throws {
+    func convert_keyboardScoreWork_populatesInstrumentTable() throws {
         let note = DKMPitchesNote(startBeat: 0,
                                   duration: 1,
                                   volume: 1,
@@ -94,8 +94,8 @@ extension JohnnySonicImporterTests {
         let score = JohnnySonic.Score(commands: [.pitchesNote(note), .end])
         let work = try JohnnySonic.Importer().convert(score)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(work.instrument(in: parts[0], at: .zero).name == "Piano")
         #expect(work.instrument(in: parts[0], at: .zero).origin?.catalogID == "piano")
@@ -103,7 +103,7 @@ extension JohnnySonicImporterTests {
     }
 
     @Test
-    func convert_keyboardBeatWork_stopsAtEnd() throws {
+    func convert_keyboardScoreWork_stopsAtEnd() throws {
         let before = DKMPitchesNote(startBeat: 0,
                                     duration: 1,
                                     volume: 1,
@@ -121,16 +121,16 @@ extension JohnnySonicImporterTests {
         let score = JohnnySonic.Score(commands: [.pitchesNote(before), .end, .pitchesNote(after)])
         let work = try JohnnySonic.Importer().convert(score)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
-        var attacks: [BeatTime] = []
+        var attacks: [ScoreTime] = []
 
         for note in parts[0].mergedNoteTable {
             attacks.append(note.attack)
         }
 
-        #expect(attacks == [BeatTime(0)])
+        #expect(attacks == [ScoreTime(0)])
     }
 
     @Test
@@ -144,7 +144,7 @@ extension JohnnySonicImporterTests {
                                   instrument: "Shawm")
         let score = JohnnySonic.Score(commands: [.pitchesNote(note), .end])
         let work = try JohnnySonic.Importer().convert(score, options: shawmLibraryOptions())
-        let part = try #require(keyboardBeatParts(of: work)?.first)
+        let part = try #require(keyboardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).name == "Shawm")
         #expect(work.instrument(in: part, at: .zero).profile.family == .brass)
@@ -164,8 +164,8 @@ extension JohnnySonicImporterTests {
         let score = JohnnySonic.Score(commands: [.pitchesNote(note), .tempoLine(first), .tempoLine(second), .end])
         let work = try JohnnySonic.Importer().convert(score)
 
-        guard case let .keyboardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         //
         // `first` leaves its trailing (one-beat-past-the-ramp) sample —
@@ -173,9 +173,9 @@ extension JohnnySonicImporterTests {
         // effect through the gap (beats 4–7), since nothing overwrites it
         // until `second` begins at beat 8.
         //
-        #expect(tempoMap[beat(3, 2)] == Tempo(105))
-        #expect(tempoMap[BeatTime(8)] == Tempo(200))
-        #expect(tempoMap[BeatTime(9)] == Tempo(200))
+        #expect(tempoMap[scoreTime(3, 2)] == Tempo(105))
+        #expect(tempoMap[ScoreTime(8)] == Tempo(200))
+        #expect(tempoMap[ScoreTime(9)] == Tempo(200))
     }
 
     @Test
@@ -189,8 +189,8 @@ extension JohnnySonicImporterTests {
                                   instrument: "Piano")
         let work = try JohnnySonic.Importer().convert(JohnnySonic.Score(commands: [.pitchesNote(note)]))
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         var noteVelocities: [Int?] = []
         var dynamicVelocities: [Int?] = []
@@ -220,14 +220,14 @@ extension JohnnySonicImporterTests {
                                                            instrument: "Piano"))
         }
         let work = try JohnnySonic.Importer().convert(JohnnySonic.Score(commands: notes))
-        let part = try #require(keyboardBeatParts(of: work)?.first)
+        let part = try #require(keyboardScoreParts(of: work)?.first)
 
-        #expect(part.dynamicMap.map(\.time) == [beat(0), beat(1), beat(1)])
-        #expect(part.dynamicMap[beat(1, 2)] == part.dynamicMap[beat(0)])
-        #expect(part.dynamicMap[BeatTime(4)] != part.dynamicMap[BeatTime(0)])
-        #expect(part.panMap.map(\.time) == [beat(0), beat(1), beat(1)])
-        #expect(part.panMap[beat(1, 2)] == part.panMap[beat(0)])
-        #expect(part.panMap[BeatTime(4)] != part.panMap[BeatTime(0)])
+        #expect(part.dynamicMap.map(\.time) == [scoreTime(0), scoreTime(1), scoreTime(1)])
+        #expect(part.dynamicMap[scoreTime(1, 2)] == part.dynamicMap[scoreTime(0)])
+        #expect(part.dynamicMap[ScoreTime(4)] != part.dynamicMap[ScoreTime(0)])
+        #expect(part.panMap.map(\.time) == [scoreTime(0), scoreTime(1), scoreTime(1)])
+        #expect(part.panMap[scoreTime(1, 2)] == part.panMap[scoreTime(0)])
+        #expect(part.panMap[ScoreTime(4)] != part.panMap[ScoreTime(0)])
     }
 
     @Test
@@ -243,8 +243,8 @@ extension JohnnySonicImporterTests {
         let score = JohnnySonic.Score(commands: [.pitchesNote(note), .end, .tempoLine(tempo)])
         let work = try JohnnySonic.Importer().convert(score)
 
-        guard case let .keyboardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(tempoMap.isEmpty)
     }
@@ -262,8 +262,8 @@ extension JohnnySonicImporterTests {
         let score = JohnnySonic.Score(commands: [.pitchesNote(note), .tempoLine(tempo), .end])
         let work = try JohnnySonic.Importer().convert(score)
 
-        guard case let .keyboardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(!tempoMap.isEmpty)
     }
@@ -287,26 +287,26 @@ extension JohnnySonicImporterTests {
         let score = JohnnySonic.Score(commands: [.pitchesNote(note), .tempoLine(ramp), .end])
         let work = try JohnnySonic.Importer().convert(score)
 
-        guard case let .keyboardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
-        #expect(tempoMap[convertToBeatTime(0.5)] == Tempo(65))
-        #expect(tempoMap[beat(1, 4)] == Tempo(75))
-        #expect(tempoMap[convertToBeatTime(2.9)] == Tempo(85))
-        #expect(tempoMap[beat(3, 4)] == Tempo(95))
+        #expect(tempoMap[convertToScoreTime(0.5)] == Tempo(65))
+        #expect(tempoMap[scoreTime(1, 4)] == Tempo(75))
+        #expect(tempoMap[convertToScoreTime(2.9)] == Tempo(85))
+        #expect(tempoMap[scoreTime(3, 4)] == Tempo(95))
     }
 
     @Test
-    func read_absoluteBeatWork_roundTrip() throws {
-        var noteTable = NoteTable<BeatTime, Frequency>()
+    func read_absoluteScoreWork_roundTrip() throws {
+        var noteTable = NoteTable<ScoreTime, Frequency>()
 
-        noteTable.insert(attack: BeatTime(0),
-                         duration: BeatDuration(2),
+        noteTable.insert(attack: ScoreTime(0),
+                         duration: ScoreDuration(2),
                          pitch: Frequency(440))
 
         let part = Part(name: "", noteTable: noteTable)
         let work = Work(name: "",
-                        content: .absoluteBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .absoluteScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
@@ -316,11 +316,11 @@ extension JohnnySonicImporterTests {
 
         #expect(read.count == 1)
 
-        if case let .absoluteBeat(parts, _, _, _) = read[0].content.cases {
+        if case let .absoluteScore(parts, _, _, _) = read[0].content.cases {
             #expect(parts.count == 1)
             #expect(!parts[0].mergedNoteTable.isEmpty)
         } else {
-            Issue.record("Expected absoluteBeat content")
+            Issue.record("Expected absoluteScore content")
         }
     }
 
@@ -344,16 +344,16 @@ extension JohnnySonicImporterTests {
     }
 
     @Test
-    func read_keyboardBeatWork_roundTrip() throws {
-        var noteTable = NoteTable<BeatTime, NoteNumber>()
+    func read_keyboardScoreWork_roundTrip() throws {
+        var noteTable = NoteTable<ScoreTime, NoteNumber>()
 
-        noteTable.insert(attack: BeatTime(0),
-                         duration: BeatDuration(2),
+        noteTable.insert(attack: ScoreTime(0),
+                         duration: ScoreDuration(2),
                          pitch: NoteNumber(60))
 
         let part = Part(name: "", noteTable: noteTable)
         let work = Work(name: "Round Trip",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
@@ -364,30 +364,30 @@ extension JohnnySonicImporterTests {
         #expect(read.count == 1)
         #expect(read[0].name == "Round Trip")
 
-        if case let .keyboardBeat(parts, _, _, _) = read[0].content.cases {
+        if case let .keyboardScore(parts, _, _, _) = read[0].content.cases {
             #expect(parts.count == 1)
             #expect(!parts[0].mergedNoteTable.isEmpty)
         } else {
-            Issue.record("Expected keyboardBeat content")
+            Issue.record("Expected keyboardScore content")
         }
     }
 
     @Test
-    func read_keyboardBeatWork_roundTrip_preservesDynamic() throws {
-        var noteTable = NoteTable<BeatTime, NoteNumber>()
+    func read_keyboardScoreWork_roundTrip_preservesDynamic() throws {
+        var noteTable = NoteTable<ScoreTime, NoteNumber>()
 
-        noteTable.insert(attack: BeatTime(0),
-                         duration: BeatDuration(1),
+        noteTable.insert(attack: ScoreTime(0),
+                         duration: ScoreDuration(1),
                          pitch: NoteNumber(60))
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        dynamicMap.insert(time: BeatTime(0),
+        dynamicMap.insert(time: ScoreTime(0),
                           dynamic: .mp)
 
         let part = Part(name: "", noteTable: noteTable, dynamicMap: dynamicMap)
         let work = Work(name: "",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
@@ -395,30 +395,30 @@ extension JohnnySonicImporterTests {
         let read = try JohnnySonic.Importer().read(from: written,
                                                    as: .dkm)
 
-        if case let .keyboardBeat(parts, _, _, _) = read[0].content.cases {
-            #expect(parts[0].dynamicMap[BeatTime(0)] == .mp)
+        if case let .keyboardScore(parts, _, _, _) = read[0].content.cases {
+            #expect(parts[0].dynamicMap[ScoreTime(0)] == .mp)
         } else {
-            Issue.record("Expected keyboardBeat content")
+            Issue.record("Expected keyboardScore content")
         }
     }
 
     @Test
-    func read_keyboardBeatWork_roundTrip_preservesPan() throws {
-        var noteTable = NoteTable<BeatTime, NoteNumber>()
+    func read_keyboardScoreWork_roundTrip_preservesPan() throws {
+        var noteTable = NoteTable<ScoreTime, NoteNumber>()
 
-        noteTable.insert(attack: BeatTime(0),
-                         duration: BeatDuration(1),
+        noteTable.insert(attack: ScoreTime(0),
+                         duration: ScoreDuration(1),
                          pitch: NoteNumber(60))
 
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0), pan: Pan(horizontal: 45))
+        panMap.insert(time: ScoreTime(0), pan: Pan(horizontal: 45))
 
         let part = Part(name: "",
                         noteTable: noteTable,
                         panMap: panMap)
         let work = Work(name: "",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
@@ -426,10 +426,10 @@ extension JohnnySonicImporterTests {
         let read = try JohnnySonic.Importer().read(from: written,
                                                    as: .dkm)
 
-        if case let .keyboardBeat(parts, _, _, _) = read[0].content.cases {
-            #expect(parts[0].panMap[BeatTime(0)] == Pan(horizontal: 45))
+        if case let .keyboardScore(parts, _, _, _) = read[0].content.cases {
+            #expect(parts[0].panMap[ScoreTime(0)] == Pan(horizontal: 45))
         } else {
-            Issue.record("Expected keyboardBeat content")
+            Issue.record("Expected keyboardScore content")
         }
     }
 
@@ -447,13 +447,13 @@ extension JohnnySonicImporterTests {
     func read_withTempoMap_preservesTempo() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: BeatTime(0),
+        tempoMap.insert(scoreTime: ScoreTime(0),
                         tempo: Tempo(120))
-        tempoMap.insert(beatTime: BeatTime(8),
+        tempoMap.insert(scoreTime: ScoreTime(8),
                         tempo: Tempo(120))
 
         let work = Work(name: "",
-                        content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()),
+                        content: .keyboardScore([], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let written = try JohnnySonic.Exporter().write(works: [work],
@@ -463,10 +463,10 @@ extension JohnnySonicImporterTests {
 
         #expect(read.count == 1)
 
-        if case let .keyboardBeat(_, readTempoMap, _, _) = read[0].content.cases {
+        if case let .keyboardScore(_, readTempoMap, _, _) = read[0].content.cases {
             #expect(!readTempoMap.isEmpty)
         } else {
-            Issue.record("Expected keyboardBeat content")
+            Issue.record("Expected keyboardScore content")
         }
     }
 

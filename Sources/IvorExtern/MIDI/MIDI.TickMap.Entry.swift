@@ -11,17 +11,17 @@ extension MIDI.TickMap {
 
         // MARK: Internal Initializers
 
-        internal init(beatTime: BeatTime,
+        internal init(scoreTime: ScoreTime,
                       seconds: Number,
                       tempo: UInt) {
-            self.beatTime = beatTime
+            self.scoreTime = scoreTime
             self.seconds = seconds
             self.tempo = tempo
         }
 
         // MARK: Internal Instance Properties
 
-        internal let beatTime: BeatTime
+        internal let scoreTime: ScoreTime
         internal let seconds: Number
         internal let tempo: UInt
     }

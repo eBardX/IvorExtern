@@ -28,14 +28,14 @@ extension ABCExporterWrittenVoiceTests {
         let voice = try writtenVoice(work)
 
         #expect(voice.firstTranspose == -2)
-        #expect(voice.laterTransposes == [BeatTime.zero + .quarter * Number(4): 0])
+        #expect(voice.laterTransposes == [ScoreTime.zero + .quarter * Number(4): 0])
         #expect(keySummary(voice.keyTable) == ["0 F# C#", "1 (no accidentals)"])
     }
 
     @Test
     func init_nonTransposing_keepsTheConcertKeys() throws {
         let work = try transposingWork([(0, .violin)], keys: [(0, 3)], pitches: [.c4])
-        let concertKeys = try #require(work.beatKeyTable)
+        let concertKeys = try #require(work.scoreKeyTable)
         let voice = try writtenVoice(work)
 
         #expect(voice.firstTranspose == nil)

@@ -14,7 +14,7 @@ struct GuidoExporterInstrumentsTests {
 extension GuidoExporterInstrumentsTests {
     @Test
     func instrumentDirectives_defaultProgram_isZeroBased() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Flute 1", program: 74))
@@ -31,26 +31,26 @@ extension GuidoExporterInstrumentsTests {
 
     @Test
     func instrumentDirectives_eachEntry_atItsTime() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Flute 1", program: 74))
-        instrumentTable.insert(time: beat(1),
+        instrumentTable.insert(time: scoreTime(1),
                                instrumentID: instrumentID("Oboe 1", program: 69))
 
         let directives = Guido.Exporter.instrumentDirectives(instrumentTable, work: testWork(), showsFirst: true)
 
-        #expect(directives.map(\.0) == [.zero, beat(1)])
+        #expect(directives.map(\.0) == [.zero, scoreTime(1)])
     }
 
     @Test
     func instrumentDirectives_emptyTable_writesNothing() {
-        #expect(Guido.Exporter.instrumentDirectives(InstrumentTable<BeatTime>(), work: testWork(), showsFirst: true).isEmpty)
+        #expect(Guido.Exporter.instrumentDirectives(InstrumentTable<ScoreTime>(), work: testWork(), showsFirst: true).isEmpty)
     }
 
     @Test
     func instrumentDirectives_nameMatch_usesTheGeneralMIDIProgram() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Violin"))
@@ -65,7 +65,7 @@ extension GuidoExporterInstrumentsTests {
 
     @Test
     func instrumentDirectives_nilEntry_namesTheWorksDefault() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero, instrumentID: nil)
 
@@ -80,7 +80,7 @@ extension GuidoExporterInstrumentsTests {
 
     @Test
     func instrumentDirectives_noProgram_hasNoMIDI() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Theremin Ensemble"))

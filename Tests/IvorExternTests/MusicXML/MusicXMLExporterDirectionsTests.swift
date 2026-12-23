@@ -17,29 +17,29 @@ struct MusicXMLExporterDirectionsTests {
 extension MusicXMLExporterDirectionsTests {
     @Test
     func makeInnerDirectionItems_dynamicsInsideANote_keepTheirTimes() throws {
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        for (time, level) in [(beat(0), 0.3), (beat(1, 4), 0.5), (beat(5, 8), 0.8)] {
+        for (time, level) in [(scoreTime(0), 0.3), (scoreTime(1, 4), 0.5), (scoreTime(5, 8), 0.8)] {
             try dynamicMap.insert(time: time, dynamic: #require(Dynamic(numberValue: Number(level))))
         }
 
-        let work = try standardBeatWork(parts: [Part(name: "P", noteTable: exportVoiceNotes("C5 0 16, C5 16 16"), dynamicMap: dynamicMap)])
+        let work = try standardScoreWork(parts: [Part(name: "P", noteTable: exportVoiceNotes("C5 0 16, C5 16 16"), dynamicMap: dynamicMap)])
         let score = try MusicXML.Exporter().convert(work)
         let readPart = try #require(musicXMLImportedParts(writeMusicXML(work)).first)
 
         #expect(mxlNoteValues(score.parts.flatMap(\.measures).flatMap(\.items)) == ["whole", "whole"])
-        #expect(readPart.dynamicMap.map(\.time) == [beat(0), beat(1, 4), beat(5, 8)])
+        #expect(readPart.dynamicMap.map(\.time) == [scoreTime(0), scoreTime(1, 4), scoreTime(5, 8)])
     }
 
     // The `<forward>` to the pedal's time adds no voice, whether or not it names its own.
     @Test(arguments: [true, false])
     func makeInnerDirectionItems_inAPartOfTwoVoices_addsNoVoice(namesVoice: Bool) throws {
-        var table = PedalTable<BeatTime>()
+        var table = PedalTable<ScoreTime>()
 
-        table.insert(time: beat(1, 2), level: .down)
+        table.insert(time: scoreTime(1, 2), level: .down)
 
         let part = try Part(name: "P", noteTable: exportVoiceNotes("C5 0 16, C4 4 12"), pedals: [.sustain: table])
-        let text = try writeMusicXML(standardBeatWork(parts: [part]))
+        let text = try writeMusicXML(standardScoreWork(parts: [part]))
         let forward = /(<forward>\s*<duration>\d+<\/duration>)\s*<voice>1<\/voice>/
 
         #expect(text.contains(forward))
@@ -47,7 +47,7 @@ extension MusicXMLExporterDirectionsTests {
         let readPart = try #require(musicXMLImportedParts(namesVoice ? text : text.replacing(forward) { $0.output.1 }).first)
 
         #expect(readPart.strands.count == 2)
-        #expect(readPart.pedals[.sustain]?.map(\.time) == [beat(1, 2)])
+        #expect(readPart.pedals[.sustain]?.map(\.time) == [scoreTime(1, 2)])
     }
 
     // The pedal comes up one tick before the bar line, during the last note or rest.
@@ -55,18 +55,18 @@ extension MusicXMLExporterDirectionsTests {
                       ("C5 0 12, C5 16 16", ["half.", "rest quarter", "whole"])])
     func makeInnerDirectionItems_pedalUpBeforeTheBarLine_cutsNothing(notes: String,
                                                                      expected: [String]) throws {
-        var table = PedalTable<BeatTime>()
+        var table = PedalTable<ScoreTime>()
 
         table.insert(time: .zero, level: .down)
-        table.insert(time: beat(1_919, 1_920), level: .up)
+        table.insert(time: scoreTime(1_919, 1_920), level: .up)
 
         let part = try Part(name: "P", noteTable: exportVoiceNotes(notes), pedals: [.sustain: table])
-        let work = standardBeatWork(parts: [part])
+        let work = standardScoreWork(parts: [part])
         let score = try MusicXML.Exporter().convert(work)
         let readPart = try #require(musicXMLImportedParts(writeMusicXML(work)).first)
 
         #expect(mxlNoteValues(score.parts.flatMap(\.measures).flatMap(\.items)) == expected)
-        #expect(readPart.pedals[.sustain]?.map(\.time) == [.zero, beat(1_919, 1_920)])
+        #expect(readPart.pedals[.sustain]?.map(\.time) == [.zero, scoreTime(1_919, 1_920)])
         expectNoteTablesMatch(readPart.mergedNoteTable, part.mergedNoteTable)
     }
 
@@ -87,11 +87,11 @@ extension MusicXMLExporterDirectionsTests {
 
     @Test
     func voiceDirections_first_carriesTheLastPanOfEachStep() throws {
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0), pan: .left)
-        panMap.insert(time: BeatTime(1), pan: .left)
-        panMap.insert(time: BeatTime(1), pan: .right)
+        panMap.insert(time: ScoreTime(0), pan: .left)
+        panMap.insert(time: ScoreTime(1), pan: .left)
+        panMap.insert(time: ScoreTime(1), pan: .right)
 
         let part = Part(name: "Flute", noteTable: quarterNotes([.c5, .d5, .e5, .f5, .g5]), panMap: panMap)
         let layout = ExportLayout(part: part, in: testWork())
@@ -104,7 +104,7 @@ extension MusicXMLExporterDirectionsTests {
                                                            keyTimes: [],
                                                            layout: layout)
 
-        #expect(directions.map(\.0) == [BeatTime(0), BeatTime(1)])
+        #expect(directions.map(\.0) == [ScoreTime(0), ScoreTime(1)])
         #expect(directions.compactMap(\.1.sound?.pan) == [-90, 90])
     }
 
@@ -116,7 +116,7 @@ extension MusicXMLExporterDirectionsTests {
         let partInstruments = MusicXML.Exporter.PartInstruments(firstID: "P1-I1",
                                                                 midiInstruments: [:],
                                                                 strandTimelines: [[(time: .zero, id: "P1-I1"),
-                                                                                   (time: BeatTime(1), id: "P1-I2")]])
+                                                                                   (time: ScoreTime(1), id: "P1-I2")]])
         let directions = MusicXML.Exporter.voiceDirections(part,
                                                            voice: voice,
                                                            isFirst: false,
@@ -125,15 +125,15 @@ extension MusicXMLExporterDirectionsTests {
                                                            keyTimes: [],
                                                            layout: layout)
 
-        #expect(directions.map(\.0) == [BeatTime(1)])
+        #expect(directions.map(\.0) == [ScoreTime(1)])
         #expect(directions.first?.1.sound?.group.first?.instrumentChange?.id == "P1-I2")
     }
 
     @Test
     func voiceDirections_notFirst_omitsThePartsDirections() throws {
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0), pan: .right)
+        panMap.insert(time: ScoreTime(0), pan: .right)
 
         let part = Part(name: "Flute", noteTable: quarterNotes([.c5]), panMap: panMap)
         let layout = ExportLayout(part: part, in: testWork())
@@ -151,10 +151,10 @@ extension MusicXMLExporterDirectionsTests {
 
     @Test
     func voiceDirections_panAndChange_areInTimeOrder() throws {
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0), pan: .left)
-        panMap.insert(time: BeatTime(2), pan: .right)
+        panMap.insert(time: ScoreTime(0), pan: .left)
+        panMap.insert(time: ScoreTime(2), pan: .right)
 
         let part = Part(name: "Flute", noteTable: quarterNotes([.c5, .d5, .e5, .f5, .g5]), panMap: panMap)
         let layout = ExportLayout(part: part, in: testWork())
@@ -162,7 +162,7 @@ extension MusicXMLExporterDirectionsTests {
         let partInstruments = MusicXML.Exporter.PartInstruments(firstID: "P1-I1",
                                                                 midiInstruments: [:],
                                                                 strandTimelines: [[(time: .zero, id: "P1-I1"),
-                                                                                   (time: BeatTime(1), id: "P1-I2")]])
+                                                                                   (time: ScoreTime(1), id: "P1-I2")]])
         let directions = MusicXML.Exporter.voiceDirections(part,
                                                            voice: voice,
                                                            isFirst: true,
@@ -171,6 +171,6 @@ extension MusicXMLExporterDirectionsTests {
                                                            keyTimes: [],
                                                            layout: layout)
 
-        #expect(directions.map(\.0) == [BeatTime(0), BeatTime(1), BeatTime(2)])
+        #expect(directions.map(\.0) == [ScoreTime(0), ScoreTime(1), ScoreTime(2)])
     }
 }

@@ -11,5 +11,5 @@ extension FileFormat {
                                    filenameExtensions: ["abc"],
                                    mimeTypes: ["text/vnd.abc"],
                                    pitchNotations: [.standard],
-                                   timeBases: [.beat])
+                                   timeBases: [.score])
 }

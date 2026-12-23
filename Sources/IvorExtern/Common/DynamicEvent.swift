@@ -9,18 +9,18 @@ internal struct DynamicEvent {
 
     // MARK: Internal Initializers
 
-    internal init(beatTime: BeatTime,
+    internal init(scoreTime: ScoreTime,
                   kind: Kind,
                   staff: UInt? = nil) {
-        self.beatTime = beatTime
         self.kind = kind
+        self.scoreTime = scoreTime
         self.staff = staff
     }
 
     // MARK: Internal Instance Properties
 
-    internal let beatTime: BeatTime
     internal let kind: Kind
+    internal let scoreTime: ScoreTime
     internal let staff: UInt?
 }
 

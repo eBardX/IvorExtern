@@ -41,9 +41,9 @@ internal func convertToMeter(_ timeSignature: MIDI.TimeSignature) -> Meter? {
                  denominator: 1 << timeSignature.denominator)
 }
 
-internal func convertToMIDIEventTime(_ beatTime: BeatTime,
+internal func convertToMIDIEventTime(_ scoreTime: ScoreTime,
                                      _ tickRate: MIDI.TickRate) -> MIDI.EventTime? {
-    MIDI.EventTime(uintValue: UInt((beatTime.doubleValue * 4 * Double(tickRate.uintValue)).rounded()))
+    MIDI.EventTime(uintValue: UInt((scoreTime.doubleValue * 4 * Double(tickRate.uintValue)).rounded()))
 }
 
 internal func convertToMIDIKeyVelocity(_ dynamic: Dynamic) -> MIDI.KeyVelocity? {

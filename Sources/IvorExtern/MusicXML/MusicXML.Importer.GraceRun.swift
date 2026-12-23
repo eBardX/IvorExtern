@@ -43,38 +43,38 @@ extension MusicXML.Importer.GraceRun {
     // tie from the last grace note ties a figure before into its main note.
     //
     internal func figure(isAfter: Bool,
-                         mainDuration: BeatDuration) -> NoteTable<BeatTime, Pitch>.GraceFigure? {
-        var figureEvents: [NoteTable<BeatTime, Pitch>.GraceFigure.Event] = []
+                         mainDuration: ScoreDuration) -> NoteTable<ScoreTime, Pitch>.GraceFigure? {
+        var figureEvents: [NoteTable<ScoreTime, Pitch>.GraceFigure.Event] = []
 
         for event in events {
             let made = event.makeTime.flatMap { Self._share(of: $0, in: mainDuration) }
             let fromMain = Self._share(isAfter ? event.stealTimePrevious : event.stealTimeFollowing) ?? made
             let fromNeighbor = Self._share(isAfter ? event.stealTimeFollowing : event.stealTimePrevious)
-            let execution = NoteTable<BeatTime, Pitch>.GraceExecution(fromPrevious: fromNeighbor, fromMain: fromMain)
+            let execution = NoteTable<ScoreTime, Pitch>.GraceExecution(fromPrevious: fromNeighbor, fromMain: fromMain)
 
-            if let figureEvent = NoteTable<BeatTime, Pitch>.GraceFigure.Event(pitches: Array(Set(event.pitches)).sorted(),
-                                                                              length: event.length,
-                                                                              execution: execution.isEmpty ? nil : execution) {
+            if let figureEvent = NoteTable<ScoreTime, Pitch>.GraceFigure.Event(pitches: Array(Set(event.pitches)).sorted(),
+                                                                               length: event.length,
+                                                                               execution: execution.isEmpty ? nil : execution) {
                 figureEvents.append(figureEvent)
             }
         }
 
-        return NoteTable<BeatTime, Pitch>.GraceFigure(events: figureEvents,
-                                                      isSlashed: isSlashed,
-                                                      isTiedToMainNote: !isAfter && isTiedForward)
+        return NoteTable<ScoreTime, Pitch>.GraceFigure(events: figureEvents,
+                                                       isSlashed: isSlashed,
+                                                       isTiedToMainNote: !isAfter && isTiedForward)
     }
 
     // MARK: Private Type Methods
 
-    private static func _share(_ percent: MXLPercent?) -> NoteTable<BeatTime, Pitch>.Amount? {
+    private static func _share(_ percent: MXLPercent?) -> NoteTable<ScoreTime, Pitch>.Amount? {
         guard let percent
         else { return nil }
 
         return Proportion(numberValue: Number(numerator: Int((percent * 100).rounded()), denominator: 10_000)).map { .share($0) }
     }
 
-    private static func _share(of duration: BeatDuration,
-                               in mainDuration: BeatDuration) -> NoteTable<BeatTime, Pitch>.Amount? {
+    private static func _share(of duration: ScoreDuration,
+                               in mainDuration: ScoreDuration) -> NoteTable<ScoreTime, Pitch>.Amount? {
         guard !mainDuration.numberValue.isZero
         else { return nil }
 

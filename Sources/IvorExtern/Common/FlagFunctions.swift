@@ -11,7 +11,7 @@ private import XestiNumbers
 // counts as its undotted base, one in a tuplet as it's written (a triplet
 // eighth has one), and one that takes several tied values as the first. A measured tremolo's strokes are its marks plus
 // these.
-internal func convertToFlagCount(_ duration: BeatDuration) -> UInt {
+internal func convertToFlagCount(_ duration: ScoreDuration) -> UInt {
     if let noteValue = NoteValue.decompose(duration)?.first {
         return convertToFlagCount(noteValue)
     }

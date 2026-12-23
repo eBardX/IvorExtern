@@ -16,10 +16,10 @@ extension MusicXML.Importer {
 
         // MARK: Internal Instance Properties
 
-        internal var attack: BeatTime
-        internal var duration: BeatDuration
+        internal var attack: ScoreTime
+        internal var duration: ScoreDuration
         internal var extras: Extras?
-        internal var ornamentation: NoteTable<BeatTime, Pitch>.Ornamentation?
+        internal var ornamentation: NoteTable<ScoreTime, Pitch>.Ornamentation?
     }
 }
 

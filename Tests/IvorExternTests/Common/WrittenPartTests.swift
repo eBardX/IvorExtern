@@ -30,7 +30,7 @@ extension WrittenPartTests {
         var work = try transposingWork([(0, entry)], keys: [(0, 0)], pitches: [.c4])
         let partID = try #require(work.partIDs.first)
 
-        try work.modifyPart(partID, as: Part<BeatTime, Pitch>.self) { part in
+        try work.modifyPart(partID, as: Part<ScoreTime, Pitch>.self) { part in
             part.modifyStrand(part.strands[0].strandID) { strand in
                 strand.extras = clef.map { Extras(elements: [Extra(name: Extra.exportClef.name, values: [.string($0)])]) }
             }
@@ -38,7 +38,7 @@ extension WrittenPartTests {
 
         work.isLocked = true
 
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let written = try WrittenPart(part, in: work)
 
         #expect(written.map.isIdentity == !transposes)
@@ -48,7 +48,7 @@ extension WrittenPartTests {
     @Test
     func init_nonTransposing_keepsThePart() throws {
         let work = try transposingWork([(0, .violin)], keys: [(0, 0)], pitches: [.c4, "F#4"])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let written = try WrittenPart(part, in: work)
 
         #expect(written.map.isIdentity)
@@ -62,14 +62,14 @@ extension WrittenPartTests {
         let clarinetID = try work.addInstrument(InstrumentCatalog.Entry.clarinetInBFlat.instrument())
         let partID = try #require(work.partIDs.first)
 
-        try work.modifyPart(partID, as: Part<BeatTime, Pitch>.self) { part in
-            var table = InstrumentTable<BeatTime>()
+        try work.modifyPart(partID, as: Part<ScoreTime, Pitch>.self) { part in
+            var table = InstrumentTable<ScoreTime>()
 
             table.insert(time: .zero, instrumentID: clarinetID)
             part.modifyStrand(part.strands[0].strandID) { $0.instrumentTable = table }
         }
 
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let written = try WrittenPart(part, in: work)
 
         #expect(written.mismatchedStrandCount == 1)
@@ -79,7 +79,7 @@ extension WrittenPartTests {
     @Test
     func init_transposing_writesEveryPitch() throws {
         let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, .g4])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let written = try WrittenPart(part, in: work)
 
         #expect(!written.map.isIdentity)
@@ -91,16 +91,16 @@ extension WrittenPartTests {
     func init_unwritableGraceNote_throwsAtItsNotesAttack() throws {
         var work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4])
         let partID = try #require(work.partIDs.first)
-        let ornamentation = try NoteTable<BeatTime, Pitch>.Ornamentation(graceBefore: graceFigure("B9"))
+        let ornamentation = try NoteTable<ScoreTime, Pitch>.Ornamentation(graceBefore: graceFigure("B9"))
 
         var noteTable = quarterNotes([.c4])
 
-        try noteTable.insert(attack: beat(1, 4), duration: .quarter, pitch: .c4, ornamentation: ornamentation)
-        try work.modifyPart(partID, as: Part<BeatTime, Pitch>.self) { part in
+        try noteTable.insert(attack: scoreTime(1, 4), duration: .quarter, pitch: .c4, ornamentation: ornamentation)
+        try work.modifyPart(partID, as: Part<ScoreTime, Pitch>.self) { part in
             part.modifyStrand(part.strands[0].strandID) { $0.noteTable = noteTable }
         }
 
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect {
             _ = try WrittenPart(part, in: work)
@@ -108,14 +108,14 @@ extension WrittenPartTests {
             guard let error = error as? WrittenPart.UnwritablePitch
             else { return false }
 
-            return error.pitch == "B9" && error.time == beat(1, 4)
+            return error.pitch == "B9" && error.time == scoreTime(1, 4)
         }
     }
 
     @Test
     func init_unwritablePitch_throws() throws {
         let work = try transposingWork([(0, .clarinetInBFlat)], keys: [(0, 0)], pitches: [.c4, "B9"])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect {
             _ = try WrittenPart(part, in: work)
@@ -123,7 +123,7 @@ extension WrittenPartTests {
             guard let error = error as? WrittenPart.UnwritablePitch
             else { return false }
 
-            return error.pitch == "B9" && error.time == BeatTime.zero + .quarter
+            return error.pitch == "B9" && error.time == ScoreTime.zero + .quarter
         }
     }
 

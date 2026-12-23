@@ -11,12 +11,12 @@ which IvorExtern drives on your behalf:
 
  Format                          | Filename extensions        | Time basis      | Pitch notation        | Built on
 :-----                           |:------------------         |:----------      |:--------------        |:--------
- ABC File                        | `abc`                      | Beat            | Standard              | IvorABC
- Guido Score File                | `gmn`                      | Beat            | Standard              | IvorGMN
- JohnnySonic Score File          | `dkm`, `johnnysonic`       | Beat            | Absolute, keyboard    | IvorDKM
- Standard MIDI File              | `mid`, `midi`, `smf`       | Beat, wall      | Keyboard              | IvorSMF
- MusicXML Document               | `musicxml`, `xml`          | Beat            | Standard              | IvorMXL
- Compressed MusicXML Document    | `mxl`                      | Beat            | Standard              | IvorMXL
+ ABC File                        | `abc`                      | Score           | Standard              | IvorABC
+ Guido Score File                | `gmn`                      | Score           | Standard              | IvorGMN
+ JohnnySonic Score File          | `dkm`, `johnnysonic`       | Score           | Absolute, keyboard    | IvorDKM
+ Standard MIDI File              | `mid`, `midi`, `smf`       | Score, wall     | Keyboard              | IvorSMF
+ MusicXML Document               | `musicxml`, `xml`          | Score           | Standard              | IvorMXL
+ Compressed MusicXML Document    | `mxl`                      | Score           | Standard              | IvorMXL
 
 The core types are ``ImportFileFormat`` and ``ExportFileFormat``, which read
 and write files, and ``WorkPerformance``, which turns a work into timed MIDI
@@ -213,10 +213,10 @@ one that doesn’t fit:
 
 ```swift
 let midi = ExportFileFormat.exportFileFormat(for: "mid")!
-var work = works[0]                        // beat time, standard pitch
+var work = works[0]                        // score time, standard pitch
 
 if !midi.canWrite(work) {
-    work = try work.convert(timeBasis: .beat, pitchNotation: .keyboard)!
+    work = try work.convert(timeBasis: .score, pitchNotation: .keyboard)!
 }
 
 let file = try midi.write(works: [work]).file   // a FileWrapper
@@ -232,7 +232,7 @@ tremolos and rolls become the notes that sound, and its fermatas and caesuras
 become time; ``ExportOptions/fermataMode`` says how, slowing the tempo over
 each hold by default. A Standard MIDI File also marks each fermata with a
 marker meta event, in every mode. The ``MIDIExportOptions`` of a Standard MIDI
-File give the ticks per quarter note for a beat-time work, and the frame rate
+File give the ticks per quarter note for a score-time work, and the frame rate
 and ticks per frame for a wall-time one. A format ignores any option it doesn’t
 use, and ``ExportFileFormat/supportedOptions`` lists the ones it does.
 
@@ -291,7 +291,7 @@ group a sixteenth, whatever `L:` says, as the ABC renderers read them.
 A work’s key table comes in from every format that has keys and goes back out
 to it. MIDI carries one in either time basis: a file imported as wall time keeps
 its key signatures at their wall times, and a wall-time work writes them back
-out. The other formats are beat time only. Each entry is a `Key`: atonal, diatonic (with the mode the
+out. The other formats are score time only. Each entry is a `Key`: atonal, diatonic (with the mode the
 source names, or none where it names none), or custom. A key a format records
 but Ivor can’t represent (one with a double sharp or flat, or a microtonal
 alteration) is left out on import, and so is one that only repeats the key
@@ -364,7 +364,7 @@ messages, each at its time in the work, in the order they are sent. It is made
 from a work in keyboard pitch and wall time — the initializer returns `nil` for
 any other — and, optionally, a realization from IvorModel that says what each
 instrument sounds as. A performance plays the notes as they stand, so render
-the work first, while it’s still in beat time, then convert it:
+the work first, while it’s still in score time, then convert it:
 
 ```swift
 let rendered    = try work.rendered().work

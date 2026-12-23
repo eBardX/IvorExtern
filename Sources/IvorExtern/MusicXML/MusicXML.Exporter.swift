@@ -26,12 +26,12 @@ extension MusicXML {
         // Makes a part's ornament writer for one voice from its marks, its
         // slices' starts, its bar times, and whether it reports the marks it drops
         // (only the first voice does, since every voice writes the part's).
-        private typealias WriterFactory = (MarkTable<BeatTime>, Set<BeatTime>, Set<BeatTime>, Bool) -> OrnamentWriter
+        private typealias WriterFactory = (MarkTable<ScoreTime>, Set<ScoreTime>, Set<ScoreTime>, Bool) -> OrnamentWriter
 
         // MARK: Private Nested Types
 
         private enum DynamicAnnotation {
-            case mark(time: BeatTime, dynamic: Dynamic, mark: String?)
+            case mark(time: ScoreTime, dynamic: Dynamic, mark: String?)
             case ramp(DynamicShape.Ramp)
         }
 
@@ -44,7 +44,7 @@ extension MusicXML {
             fileprivate let instruments: PartInstruments
             fileprivate let keys: MusicXMLKeyPlacement
             fileprivate let layout: ExportLayout
-            fileprivate let part: IvorModel.Part<BeatTime, IvorTuning.Pitch>
+            fileprivate let part: IvorModel.Part<ScoreTime, IvorTuning.Pitch>
             fileprivate var voices: [VoiceFrame]
         }
 
@@ -55,14 +55,14 @@ extension MusicXML {
             // MARK: Fileprivate Instance Properties
 
             fileprivate let annotations: [DynamicAnnotation]
-            fileprivate let directions: [(BeatTime, MXLDirection)]
-            fileprivate let directionTimes: [BeatTime]
+            fileprivate let directions: [(ScoreTime, MXLDirection)]
+            fileprivate let directionTimes: [ScoreTime]
             fileprivate let hasOwnDynamics: Bool
             fileprivate let hidesRests: Bool
-            fileprivate let markTable: MarkTable<BeatTime>
+            fileprivate let markTable: MarkTable<ScoreTime>
             fileprivate let pieces: [ExportPiece]
-            fileprivate let sliceStarts: Set<BeatTime>
-            fileprivate let tempos: [(BeatTime, Tempo)]
+            fileprivate let sliceStarts: Set<ScoreTime>
+            fileprivate let tempos: [(ScoreTime, Tempo)]
         }
     }
 }
@@ -93,7 +93,7 @@ extension MusicXML.Exporter {
 
     // Bins one voice's flat, boundary-ordered stream of music items into
     // its items for each bar (see `exportBars(_:through:)`).
-    private static func _binIntoBars(chunks: [(start: BeatTime, items: [MXLMusicItem])],
+    private static func _binIntoBars(chunks: [(start: ScoreTime, items: [MXLMusicItem])],
                                      bars: [ExportBar]) -> [[MXLMusicItem]] {
         var itemsByBar = Array(repeating: [MXLMusicItem](), count: bars.count)
 
@@ -112,8 +112,8 @@ extension MusicXML.Exporter {
     // plays it. Other directions don't cut anything (see
     // `makeInnerDirectionItems(_:directionTimes:divisions:makeItems:)`).
     private static func _boundaries(tones: [ExportTone],
-                                    otherTimes: [BeatTime],
-                                    endTime: BeatTime) -> [BeatTime] {
+                                    otherTimes: [ScoreTime],
+                                    endTime: ScoreTime) -> [ScoreTime] {
         var boundaries = Set(otherTimes + [.zero, endTime])
 
         for tone in tones {
@@ -128,7 +128,7 @@ extension MusicXML.Exporter {
                                  workIndex: Int?,
                                  options: ExportOptions,
                                  warnings: WarningCollector) throws(MusicXML.Error) -> MusicXML.Score {
-        guard case let .standardBeat(unstatedParts, tempoMap, meterTable, keyTable) = work.content.cases
+        guard case let .standardScore(unstatedParts, tempoMap, meterTable, keyTable) = work.content.cases
         else {
             guard work.pitchNotation == .standard
             else { throw MusicXML.Error.unsupportedPitchNotation(work.pitchNotation) }
@@ -140,7 +140,7 @@ extension MusicXML.Exporter {
 
         let bars = exportBars(meterTable,
                               through: _exportEnd(parts: parts,
-                                                  notesEnd: work.beatTimeRange?.upperBound ?? .zero))
+                                                  notesEnd: work.scoreTimeRange?.upperBound ?? .zero))
         let keyTimes = keyTable.map(\.time)
 
         let hiddenPedals = repeatedPedals(parts.map(\.pedals))
@@ -158,7 +158,7 @@ extension MusicXML.Exporter {
             do {
                 written = try WrittenPart(concertPart, in: work)
             } catch {
-                throw MusicXML.Error.unrepresentablePitch("\(error.pitch) in part \(index + 1) at beat \(error.time)")
+                throw MusicXML.Error.unrepresentablePitch("\(error.pitch) in part \(index + 1) at score time \(error.time)")
             }
 
             warnings.add(.mismatchedStrandTransposition,
@@ -231,9 +231,9 @@ extension MusicXML.Exporter {
     }
 
     // Every time a tempo, dynamic or other direction is written at, in order.
-    private static func _directionTimes(tempos: [(BeatTime, Tempo)],
-                                        directions: [(BeatTime, MXLDirection)],
-                                        annotations: [DynamicAnnotation]) -> [BeatTime] {
+    private static func _directionTimes(tempos: [(ScoreTime, Tempo)],
+                                        directions: [(ScoreTime, MXLDirection)],
+                                        annotations: [DynamicAnnotation]) -> [ScoreTime] {
         var times = Set(tempos.map(\.0) + directions.map(\.0))
 
         for annotation in annotations {
@@ -251,7 +251,7 @@ extension MusicXML.Exporter {
 
     // A dynamic map's shapes as annotations: a mark as a `<dynamics>` mark,
     // and a ramp as a `<wedge>`, or as its words.
-    private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<BeatTime>) -> [DynamicAnnotation] {
+    private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<ScoreTime>) -> [DynamicAnnotation] {
         DynamicShape.shapes(of: dynamicMap).map {
             switch $0 {
             case let .mark(time, dynamic, mark):
@@ -269,8 +269,8 @@ extension MusicXML.Exporter {
     // entry keeps its time instead of being dropped. An entry exactly at the end
     // needs no bar of its own (see `_makeChunks`).
     //
-    private static func _exportEnd(parts: [Part<BeatTime, Pitch>],
-                                   notesEnd: BeatTime) -> BeatTime {
+    private static func _exportEnd(parts: [Part<ScoreTime, Pitch>],
+                                   notesEnd: ScoreTime) -> ScoreTime {
         let times = parts.flatMap { part in
             part.pedals.values.compactMap(\.last?.time)
                 + [part.panMap.last?.time, part.harpPedals.timeRange?.upperBound, part.harpMuffles.timeRange?.upperBound].compactMap(\.self)
@@ -296,16 +296,16 @@ extension MusicXML.Exporter {
     // drop every direction-level mark once any one note carried its own
     // velocity.
     private static func _makeChunks(_ voiceFrame: VoiceFrame,
-                                    midBarKeys: [BeatTime: MXLMusicItem],
+                                    midBarKeys: [ScoreTime: MXLMusicItem],
                                     divisions: Int,
-                                    writer: OrnamentWriter) throws(MusicXML.Error) -> [(start: BeatTime, items: [MXLMusicItem])] {
+                                    writer: OrnamentWriter) throws(MusicXML.Error) -> [(start: ScoreTime, items: [MXLMusicItem])] {
         let annotations = voiceFrame.annotations
         let directions = voiceFrame.directions
         let tempos = voiceFrame.tempos
-        var chunks: [(start: BeatTime, items: [MXLMusicItem])] = []
+        var chunks: [(start: ScoreTime, items: [MXLMusicItem])] = []
         var tempoIndex = 0
         var directionIndex = 0
-        var ramps: [BeatTime: DynamicShape.Ramp] = [:]
+        var ramps: [ScoreTime: DynamicShape.Ramp] = [:]
 
         for annotation in annotations {
             if case let .ramp(ramp) = annotation {
@@ -363,13 +363,13 @@ extension MusicXML.Exporter {
     // The `<direction>` items (tempo, pan, pedal, dynamics marks, wedge
     // start/stop) scheduled at one boundary's own start, folded in ahead of
     // that boundary's note or rest.
-    private static func _makeDirectionItems(at start: BeatTime,
-                                            tempos: [(BeatTime, Tempo)],
+    private static func _makeDirectionItems(at start: ScoreTime,
+                                            tempos: [(ScoreTime, Tempo)],
                                             tempoIndex: inout Int,
-                                            directions: [(BeatTime, MXLDirection)],
+                                            directions: [(ScoreTime, MXLDirection)],
                                             directionIndex: inout Int,
                                             annotations: [DynamicAnnotation],
-                                            ramps: [BeatTime: DynamicShape.Ramp]) -> [MXLMusicItem] {
+                                            ramps: [ScoreTime: DynamicShape.Ramp]) -> [MXLMusicItem] {
         var items: [MXLMusicItem] = []
 
         while tempoIndex < tempos.count, tempos[tempoIndex].0 <= start {
@@ -498,7 +498,7 @@ extension MusicXML.Exporter {
     private static func _makeVoiceFrames(_ partFrame: PartFrame,
                                          hiddenPedals: Set<Pedal>,
                                          bars: [ExportBar],
-                                         keyTimes: [BeatTime],
+                                         keyTimes: [ScoreTime],
                                          tempoMap: TempoMap?,
                                          eighthsInPairs: Bool) -> [VoiceFrame] {
         let part = partFrame.part
@@ -544,11 +544,11 @@ extension MusicXML.Exporter {
     }
 
     // The tempo map's entries, as the time and tempo of each.
-    private static func _tempoDirectives(_ tempoMap: TempoMap) -> [(BeatTime, Tempo)] {
-        var directives: [(BeatTime, Tempo)] = []
+    private static func _tempoDirectives(_ tempoMap: TempoMap) -> [(ScoreTime, Tempo)] {
+        var directives: [(ScoreTime, Tempo)] = []
 
         for entry in tempoMap {
-            directives.append((entry.beatTime, entry.tempo))
+            directives.append((entry.scoreTime, entry.tempo))
         }
 
         return directives

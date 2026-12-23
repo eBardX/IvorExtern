@@ -31,7 +31,7 @@ extension MusicXML.Exporter {
     // entries declares `work`'s default. The result says which the notes of
     // each strand name, from when.
     internal static func makeScorePart(id: String,
-                                       part: Part<BeatTime, Pitch>,
+                                       part: Part<ScoreTime, Pitch>,
                                        work: Work) -> (MusicXML.ScorePart, PartInstruments) {
         var instruments: [MXLScoreInstrument] = []
         var group2: [MusicXML.ScorePart.Group2] = []
@@ -88,7 +88,7 @@ extension MusicXML.Exporter {
         }
 
         var firstID: String?
-        var timelines: [[(time: BeatTime, id: String)]] = []
+        var timelines: [[(time: ScoreTime, id: String)]] = []
 
         if first != nil || elevation != nil || midiChannel != nil || hasMore {
             let defaultEntry = (instrumentID: work.defaultInstrumentID, extras: Extras?.none)
@@ -96,7 +96,7 @@ extension MusicXML.Exporter {
             firstID = declare(first ?? defaultEntry, balance: part.strands.first?.balance ?? 0, elevation: elevation, midiChannel: midiChannel)
 
             for (strand, entries) in zip(part.strands, strandEntries) {
-                var timeline: [(time: BeatTime, id: String)] = []
+                var timeline: [(time: ScoreTime, id: String)] = []
 
                 for (offset, change) in (entries.isEmpty ? [(time: .zero, entry: defaultEntry)] : entries).enumerated() {
                     let instrumentID = declare(change.entry, balance: strand.balance)
@@ -131,8 +131,8 @@ extension MusicXML.Exporter {
 
     // An instrument table's entries, each with its definition: one that
     // returns to the default names `work`'s default.
-    private static func _entries(_ instrumentTable: InstrumentTable<BeatTime>,
-                                 work: Work) -> [(time: BeatTime, entry: (instrumentID: InstrumentID, extras: Extras?))] {
+    private static func _entries(_ instrumentTable: InstrumentTable<ScoreTime>,
+                                 work: Work) -> [(time: ScoreTime, entry: (instrumentID: InstrumentID, extras: Extras?))] {
         instrumentTable.map { (time: $0.time, entry: (instrumentID: work.resolvedInstrumentID($0.instrumentID), extras: $0.extras)) }
     }
 
@@ -140,7 +140,7 @@ extension MusicXML.Exporter {
     // statically per part rather than mid-measure: elevation, its vertical
     // angle. The horizontal angle needs no such lookup — every entry becomes
     // its own `<direction>`/`<sound pan="...">` in `_panDirectives`.
-    private static func _firstPan(_ panMap: PanMap<BeatTime>) -> Pan? {
+    private static func _firstPan(_ panMap: PanMap<ScoreTime>) -> Pan? {
         var first: Pan?
 
         for entry in panMap where first == nil {

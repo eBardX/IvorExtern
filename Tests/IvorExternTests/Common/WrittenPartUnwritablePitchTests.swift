@@ -22,9 +22,9 @@ extension WrittenPartUnwritablePitchTests {
     @Test
     func init_storesPitchAndTime() {
         let unwritable = WrittenPart.UnwritablePitch(pitch: "Ex4",
-                                                     time: BeatTime.zero + .quarter)
+                                                     time: ScoreTime.zero + .quarter)
 
         #expect(unwritable.pitch == "Ex4")
-        #expect(unwritable.time == BeatTime.zero + .quarter)
+        #expect(unwritable.time == ScoreTime.zero + .quarter)
     }
 }

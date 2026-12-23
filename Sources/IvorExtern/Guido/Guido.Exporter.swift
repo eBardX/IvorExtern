@@ -24,8 +24,8 @@ extension Guido {
         // MARK: Private Nested Types
 
         private enum DynamicAnnotation {
-            case mark(time: BeatTime, dynamic: Dynamic, mark: String?)
-            case ramp(start: BeatTime, startMark: Dynamic?, end: BeatTime, endMark: Dynamic?, direction: GMNDynamicRamp.Direction)
+            case mark(time: ScoreTime, dynamic: Dynamic, mark: String?)
+            case ramp(start: ScoreTime, startMark: Dynamic?, end: ScoreTime, endMark: Dynamic?, direction: GMNDynamicRamp.Direction)
         }
 
         private struct Ramp {
@@ -33,7 +33,7 @@ extension Guido {
             // MARK: Fileprivate Instance Properties
 
             fileprivate let direction: GMNDynamicRamp.Direction
-            fileprivate let end: BeatTime
+            fileprivate let end: ScoreTime
             fileprivate let endMark: Dynamic?
             fileprivate let startMark: Dynamic?
         }
@@ -70,13 +70,13 @@ extension Guido.Exporter {
     // tempo change, instrument change, pedal change, or dynamic mark/ramp boundary land
     // exactly where the model says it should.
     private static func _boundaries(tones: [ExportTone],
-                                    directives: [(BeatTime, GMNTag)],
-                                    tempos: [(BeatTime, GMNTag)],
+                                    directives: [(ScoreTime, GMNTag)],
+                                    tempos: [(ScoreTime, GMNTag)],
                                     annotations: [DynamicAnnotation],
-                                    barTimes: Set<BeatTime>,
-                                    keyTimes: [BeatTime],
-                                    endTime: BeatTime) -> [BeatTime] {
-        var boundaries: Set<BeatTime> = [.zero, endTime]
+                                    barTimes: Set<ScoreTime>,
+                                    keyTimes: [ScoreTime],
+                                    endTime: ScoreTime) -> [ScoreTime] {
+        var boundaries: Set<ScoreTime> = [.zero, endTime]
 
         for barTime in barTimes {
             boundaries.insert(barTime)
@@ -116,7 +116,7 @@ extension Guido.Exporter {
     private static func _convert(work: Work,
                                  workIndex: Int?,
                                  warnings: WarningCollector) throws(Guido.Error) -> Guido.Score {
-        guard case let .standardBeat(unstatedParts, tempoMap, meterTable, _) = work.content.cases
+        guard case let .standardScore(unstatedParts, tempoMap, meterTable, _) = work.content.cases
         else {
             guard work.pitchNotation == .standard
             else { throw Guido.Error.unsupportedPitchNotation(work.pitchNotation) }
@@ -127,7 +127,7 @@ extension Guido.Exporter {
         let parts = unstatedParts.map { ExportLayout.statingClefs(of: $0, in: work) }
 
         let bars = exportBars(meterTable,
-                              through: work.beatTimeRange?.upperBound ?? .zero)
+                              through: work.scoreTimeRange?.upperBound ?? .zero)
         let layouts = parts.map { ExportLayout(part: $0, in: work) }
         let voiceGroups = zip(layouts, parts).map { $0.voiceParts(of: $1) }
         let voices = try _makeBody(work: work,
@@ -144,7 +144,7 @@ extension Guido.Exporter {
 
     // A dynamic map's shapes as annotations: a mark as a `\intensity` mark,
     // and a ramp as a dynamic ramp.
-    private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<BeatTime>) -> [DynamicAnnotation] {
+    private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<ScoreTime>) -> [DynamicAnnotation] {
         DynamicShape.shapes(of: dynamicMap).map {
             switch $0 {
             case let .mark(time, dynamic, mark):
@@ -210,7 +210,7 @@ extension Guido.Exporter {
     // handled by `_wrapDynamicRamps` instead) or a `.mark` at a different
     // time, and for either a mark or a level with no `GMNIntensity`
     // equivalent.
-    private static func _intensity(for annotation: DynamicAnnotation, at start: BeatTime) -> GMNIntensity? {
+    private static func _intensity(for annotation: DynamicAnnotation, at start: ScoreTime) -> GMNIntensity? {
         guard case let .mark(time, dynamic, mark) = annotation,
               time == start
         else { return nil }
@@ -247,7 +247,7 @@ extension Guido.Exporter {
     // `voiceGroups` are each part's voices to write (see
     // `ExportLayout.voiceParts(of:)`), and `layouts` each part's layout.
     private static func _makeBody(work: Work,
-                                  voiceGroups: [[Part<BeatTime, Pitch>]],
+                                  voiceGroups: [[Part<ScoreTime, Pitch>]],
                                   layouts: [ExportLayout],
                                   leadTags: [[GMNTag]],
                                   bars: [ExportBar],
@@ -322,14 +322,14 @@ extension Guido.Exporter {
     //
     // A sextuplet is one chunk (see `SextupletWriter`).
     private static func _makeChunks(pieces: [ExportPiece],
-                                    directives: [(BeatTime, GMNTag)],
-                                    tempos: [(BeatTime, GMNTag)],
+                                    directives: [(ScoreTime, GMNTag)],
+                                    tempos: [(ScoreTime, GMNTag)],
                                     annotations: [DynamicAnnotation],
-                                    barTimes: Set<BeatTime>,
-                                    meterTags: [BeatTime: GMNMeter],
-                                    keyTags: [BeatTime: GMNKey],
-                                    writer: inout OrnamentWriter) throws(Guido.Error) -> [(start: BeatTime, symbols: [GMNSymbol])] {
-        var chunks: [(start: BeatTime, symbols: [GMNSymbol])] = []
+                                    barTimes: Set<ScoreTime>,
+                                    meterTags: [ScoreTime: GMNMeter],
+                                    keyTags: [ScoreTime: GMNKey],
+                                    writer: inout OrnamentWriter) throws(Guido.Error) -> [(start: ScoreTime, symbols: [GMNSymbol])] {
+        var chunks: [(start: ScoreTime, symbols: [GMNSymbol])] = []
         var directiveIndex = 0
         var tempoIndex = 0
         var tieWriter = TieWriter()
@@ -362,7 +362,7 @@ extension Guido.Exporter {
 
             sextuplets.begin(at: index, of: pieces, after: &symbols)
 
-            let segmentDuration = BeatDuration(end.numberValue - start.numberValue)
+            let segmentDuration = ScoreDuration(end.numberValue - start.numberValue)
 
             if slice.tones.isEmpty {
                 symbols += try writer.wrapRest(makeRestSymbols(duration: segmentDuration, isHidden: writer.hidesRests), at: start)
@@ -397,7 +397,7 @@ extension Guido.Exporter {
                                       warnings: WarningCollector,
                                       workIndex: Int?) throws(Guido.Error) -> [GMNSymbol] {
         let part = voice.part
-        let keyTable = work.beatKeyTable ?? KeyTable()
+        let keyTable = work.scoreKeyTable ?? KeyTable()
         let tones = ExportTone.tones(of: part.mergedNoteTable)
         let directives = (instrumentDirectives(part.instrumentTable,
                                                work: work,
@@ -412,13 +412,13 @@ extension Guido.Exporter {
         let annotations = _dynamicAnnotations(part.dynamicMap)
         let barTimes = Set(bars.dropFirst().map(\.start))
         let endTime = bars.last?.end ?? .zero
-        var meterTags: [BeatTime: GMNMeter] = [:]
+        var meterTags: [ScoreTime: GMNMeter] = [:]
 
         for bar in bars.dropFirst() where bar.isMeterWritten {
             meterTags[bar.start] = convertToGuidoMeter(bar.meter, bar.extras)
         }
 
-        var keyTags: [BeatTime: GMNKey] = [:]
+        var keyTags: [ScoreTime: GMNKey] = [:]
 
         for entry in keyTable where entry.time < endTime || entry.time == .zero {
             keyTags[entry.time] = convertToGuidoKey(entry.key)
@@ -462,8 +462,8 @@ extension Guido.Exporter {
     // `\pedalOff` where it comes up, and `\pedalOff \pedalOn` for a re-pedal.
     // The other pedals are dropped. Each tag lands ahead of the note at its
     // time, after any instrument change there.
-    private static func _pedalDirectives(_ table: PedalTable<BeatTime>?) -> [(BeatTime, GMNTag)] {
-        var directives: [(BeatTime, GMNTag)] = []
+    private static func _pedalDirectives(_ table: PedalTable<ScoreTime>?) -> [(ScoreTime, GMNTag)] {
+        var directives: [(ScoreTime, GMNTag)] = []
         var previous: Pedal.Level = .up
 
         for (time, levels) in groupedByTime(table ?? PedalTable()) {
@@ -477,8 +477,8 @@ extension Guido.Exporter {
         return directives
     }
 
-    private static func _rampEdges(_ annotations: [DynamicAnnotation]) -> Set<BeatTime> {
-        Set(annotations.flatMap { annotation -> [BeatTime] in
+    private static func _rampEdges(_ annotations: [DynamicAnnotation]) -> Set<ScoreTime> {
+        Set(annotations.flatMap { annotation -> [ScoreTime] in
             guard case let .ramp(start, _, end, _, _) = annotation
             else { return [] }
 
@@ -490,7 +490,7 @@ extension Guido.Exporter {
     // with a leading `\slurBegin:n` from the tones attacked there and a
     // trailing `\slurEnd:n` from the tones released there.
     private static func _segmentSymbols(slice: ExportSlice,
-                                        duration: BeatDuration,
+                                        duration: ScoreDuration,
                                         tieWriter: inout TieWriter,
                                         writer: inout OrnamentWriter) throws(Guido.Error) -> [GMNSymbol] {
         let ties = tieWriter.advance(to: slice)
@@ -578,9 +578,9 @@ extension Guido.Exporter {
     // `\intensity` mark is nested at each end that has a level to write,
     // inside the ramp's own span, where reimport takes them as the levels it
     // starts from and ends at.
-    private static func _wrapDynamicRamps(chunks: [(start: BeatTime, symbols: [GMNSymbol])],
+    private static func _wrapDynamicRamps(chunks: [(start: ScoreTime, symbols: [GMNSymbol])],
                                           annotations: [DynamicAnnotation]) -> [GMNSymbol] {
-        var rampsByStart: [BeatTime: Ramp] = [:]
+        var rampsByStart: [ScoreTime: Ramp] = [:]
 
         for annotation in annotations {
             if case let .ramp(start, startMark, end, endMark, direction) = annotation {

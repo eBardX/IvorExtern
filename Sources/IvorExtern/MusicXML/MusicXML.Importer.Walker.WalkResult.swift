@@ -24,17 +24,17 @@ extension MusicXML.Importer.Walker {
 
         // MARK: Internal Instance Properties
 
-        internal let barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)]
+        internal let barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)]
         internal let directionDynamicEvents: [DynamicEvent]
-        internal let harpMuffleEvents: [(beatTime: BeatTime, muffle: HarpMuffle)]
-        internal let harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)]
-        internal let instrumentChangeEvents: [(beatTime: BeatTime, id: String)]
-        internal let keyEvents: [(beatTime: BeatTime, key: Key)]
-        internal let panEvents: [(beatTime: BeatTime, pan: Pan)]
+        internal let harpMuffleEvents: [(scoreTime: ScoreTime, muffle: HarpMuffle)]
+        internal let harpPedalEvents: [(scoreTime: ScoreTime, changes: HarpPedals.Changes, isDiagram: Bool)]
+        internal let instrumentChangeEvents: [(scoreTime: ScoreTime, id: String)]
+        internal let keyEvents: [(scoreTime: ScoreTime, key: Key)]
+        internal let panEvents: [(scoreTime: ScoreTime, pan: Pan)]
         internal let part: MusicXML.Part
-        internal let pedalEvents: [(beatTime: BeatTime, pedal: Pedal, level: Pedal.Level)]
-        internal let tempoEvents: [(beatTime: BeatTime, tempo: Tempo)]
-        internal let transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)]
+        internal let pedalEvents: [(scoreTime: ScoreTime, pedal: Pedal, level: Pedal.Level)]
+        internal let tempoEvents: [(scoreTime: ScoreTime, tempo: Tempo)]
+        internal let transpositionEvents: [(scoreTime: ScoreTime, transpose: MXLTranspose.Content)]
         internal let warningCounts: [ExternWarning.Kind: Int]
     }
 }

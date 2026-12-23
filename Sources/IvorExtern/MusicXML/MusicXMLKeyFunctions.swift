@@ -123,15 +123,15 @@ internal func musicXMLTransposition(_ transpose: MXLTranspose.Content) -> Instru
 // `convertToMusicXMLKey(_:)`) and a `<transpose>` (see
 // `convertToMusicXMLTranspose(_:)`). One at a bar's start goes in that bar's
 // opening `<attributes>`, by bar index; one in the middle of a bar gets
-// `<attributes>` of its own there, by beat time. A part that starts with no
+// `<attributes>` of its own there, by score time. A part that starts with no
 // transposition writes no `<transpose>` until it changes; with no key, no
 // `<key>` is written at all.
-internal func placeMusicXMLKeys(_ map: Work.WrittenPitchMap<BeatTime>,
+internal func placeMusicXMLKeys(_ map: Work.WrittenPitchMap<ScoreTime>,
                                 in bars: [ExportBar]) -> MusicXMLKeyPlacement {
     var barKeys: [Int: MXLKey] = [:]
     var barTransposes: [Int: MXLTranspose] = [:]
-    var midBarKeys: [BeatTime: MXLKey] = [:]
-    var midBarTransposes: [BeatTime: MXLTranspose] = [:]
+    var midBarKeys: [ScoreTime: MXLKey] = [:]
+    var midBarTransposes: [ScoreTime: MXLTranspose] = [:]
 
     for change in map.writtenKeyChanges {
         guard let key = change.key.flatMap(convertToMusicXMLKey)
@@ -155,7 +155,7 @@ internal func placeMusicXMLKeys(_ map: Work.WrittenPitchMap<BeatTime>,
         }
     }
 
-    var midBarItems: [BeatTime: MXLMusicItem] = [:]
+    var midBarItems: [ScoreTime: MXLMusicItem] = [:]
 
     for time in Set(midBarKeys.keys).union(midBarTransposes.keys) {
         midBarItems[time] = .attributes(MXLAttributes(key: midBarKeys[time].map { [$0] } ?? [],

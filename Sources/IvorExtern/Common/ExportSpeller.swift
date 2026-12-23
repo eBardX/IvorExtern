@@ -214,7 +214,7 @@ extension ExportSpeller {
         var pieces: [ExportPiece] = []
 
         for part in _splitAtBeats(span, in: grid) {
-            guard let values = BeatDuration(numberValue: part.length).flatMap(NoteValue.decompose)
+            guard let values = ScoreDuration(numberValue: part.length).flatMap(NoteValue.decompose)
             else { return [_piece(span, nil, in: grid)] }
 
             pieces += _tiedParts(part, values).map { _piece($0, $1, in: grid) }
@@ -225,7 +225,7 @@ extension ExportSpeller {
 
     // The one note value as long as `length`, if there is one.
     private static func _singleValue(_ length: Number) -> NoteValue? {
-        guard let values = BeatDuration(numberValue: length).flatMap(NoteValue.decompose),
+        guard let values = ScoreDuration(numberValue: length).flatMap(NoteValue.decompose),
               values.count == 1
         else { return nil }
 

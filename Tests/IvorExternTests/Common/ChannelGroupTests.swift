@@ -24,12 +24,12 @@ extension ChannelGroupTests {
 
     @Test
     func groups_noStrandGetsAChannel_isOneEmptyGroupFollowingThePart() {
-        var partDynamics = DynamicMap<BeatTime>()
+        var partDynamics = DynamicMap<ScoreTime>()
 
         partDynamics.insert(time: .zero, dynamic: .mf)
 
         let part = Part(name: "Violin",
-                        strands: [Strand<BeatTime, Pitch>(instrumentTable: violinTable())],
+                        strands: [Strand<ScoreTime, Pitch>(instrumentTable: violinTable())],
                         dynamicMap: partDynamics)
         let groups = ChannelGroup.groups(of: part)
 
@@ -61,8 +61,8 @@ extension ChannelGroupTests {
 
     @Test
     func init_followsItsFirstStrandsTables() {
-        var partDynamics = DynamicMap<BeatTime>()
-        var ownDynamics = DynamicMap<BeatTime>()
+        var partDynamics = DynamicMap<ScoreTime>()
+        var ownDynamics = DynamicMap<ScoreTime>()
 
         partDynamics.insert(time: .zero, dynamic: .f)
         ownDynamics.insert(time: .zero, dynamic: .p)

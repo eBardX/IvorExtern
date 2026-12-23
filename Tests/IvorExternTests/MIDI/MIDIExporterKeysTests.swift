@@ -33,7 +33,7 @@ extension MIDIExporterKeysTests {
 
     @Test
     func keySignatureEvents_emptyTable_writesNone() {
-        let events = MIDI.Exporter.keySignatureEvents(KeyTable<BeatTime>(),
+        let events = MIDI.Exporter.keySignatureEvents(KeyTable<ScoreTime>(),
                                                       tickMap: MIDI.TickMap(tickRate: SMFTickRate(480)))
 
         #expect(events.isEmpty)

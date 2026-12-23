@@ -64,14 +64,14 @@ extension MusicXMLExporterOrnamentWriterTests {
         let half = try proportion(1, 2)
         let four = try #require(AlternationCount(uintValue: 4))
         let twice = try #require(AlternationCount(uintValue: 2))
-        let above = BeatNotes.Ornament.Partner.step(.above, written: nil)
-        let below = BeatNotes.Ornament.Partner.step(.below, written: nil)
-        let wholeStep = BeatNotes.OrnamentExecution(startNote: .partner, partnerRule: .wholeStep, extent: .count(four))
-        let ornaments = try [#require(BeatNotes.Ornament(sign: .trill, partner: above, execution: wholeStep)),
-                             #require(BeatNotes.Ornament(sign: .trill, partner: above, execution: .init(startNote: .main, extent: .span(half)))),
-                             #require(BeatNotes.Ornament(sign: .mordent, partner: below, execution: .init(startNote: .partner))),
-                             #require(BeatNotes.Ornament(sign: .mordent, partner: below, execution: .init(extent: .count(twice)))),
-                             #require(BeatNotes.Ornament(sign: .mordent, partner: above, execution: .init(partnerRule: .halfStep)))]
+        let above = ScoreNotes.Ornament.Partner.step(.above, written: nil)
+        let below = ScoreNotes.Ornament.Partner.step(.below, written: nil)
+        let wholeStep = ScoreNotes.OrnamentExecution(startNote: .partner, partnerRule: .wholeStep, extent: .count(four))
+        let ornaments = try [#require(ScoreNotes.Ornament(sign: .trill, partner: above, execution: wholeStep)),
+                             #require(ScoreNotes.Ornament(sign: .trill, partner: above, execution: .init(startNote: .main, extent: .span(half)))),
+                             #require(ScoreNotes.Ornament(sign: .mordent, partner: below, execution: .init(startNote: .partner))),
+                             #require(ScoreNotes.Ornament(sign: .mordent, partner: below, execution: .init(extent: .count(twice)))),
+                             #require(ScoreNotes.Ornament(sign: .mordent, partner: above, execution: .init(partnerRule: .halfStep)))]
 
         for ornament in ornaments {
             let work = try ornamentedNoteWork(.init(ornament: ornament))
@@ -99,7 +99,7 @@ extension MusicXMLExporterOrnamentWriterTests {
         let work = try readMusicXMLDocument([musicXMLNoteItem("C", 4), grace, musicXMLNoteItem("E", 4)])
         let text = try writeMusicXML(work)
         let again = try readMusicXMLText(text)
-        let notes = try #require(standardBeatParts(of: again)?.first).mergedNoteTable
+        let notes = try #require(standardScoreParts(of: again)?.first).mergedNoteTable
 
         #expect(text.components(separatedBy: "<slur ").count == 3)
         #expect(notes.map { $0.ornamentation?.graceAfter?.pitches } == [[.d4], nil])
@@ -111,13 +111,13 @@ extension MusicXMLExporterOrnamentWriterTests {
 
     @Test
     func roundTrip_longTrill_hasAWavyLineOverItsPieces() throws {
-        var part = Part<BeatTime, Pitch>(name: "P")
-        let trill = try #require(BeatNotes.Ornament(sign: .trill, partner: .step(.above, written: nil)))
+        var part = Part<ScoreTime, Pitch>(name: "P")
+        let trill = try #require(ScoreNotes.Ornament(sign: .trill, partner: .step(.above, written: nil)))
 
-        try part.strandNoteTable.insert(attack: beat(1, 2), duration: dur(1, 1), pitch: .c4, ornamentation: .init(ornament: trill))
+        try part.strandNoteTable.insert(attack: scoreTime(1, 2), duration: dur(1, 1), pitch: .c4, ornamentation: .init(ornament: trill))
 
         let work = try Work(name: "Metered",
-                            content: .standardBeat([part], TempoMap(), meterTable([(.zero, "4/4")]), KeyTable()),
+                            content: .standardScore([part], TempoMap(), meterTable([(.zero, "4/4")]), KeyTable()),
                             instruments: testInstruments(),
                             defaultInstrumentID: vanillaID)
         let text = try writeMusicXML(work)
@@ -130,8 +130,8 @@ extension MusicXMLExporterOrnamentWriterTests {
     @Test
     func roundTrip_tiedGraceChord() throws {
         let length = try #require(PositiveDuration(dur(1, 16)))
-        let event = try #require(BeatNotes.GraceFigure.Event(pitches: [.c4, .e4], length: length))
-        let figure = try #require(BeatNotes.GraceFigure(events: [event], isSlashed: true, isTiedToMainNote: true))
+        let event = try #require(ScoreNotes.GraceFigure.Event(pitches: [.c4, .e4], length: length))
+        let figure = try #require(ScoreNotes.GraceFigure(events: [event], isSlashed: true, isTiedToMainNote: true))
         let work = try ornamentedNoteWork(.init(graceBefore: figure))
 
         #expect(try firstPartOrnamentations(readMusicXMLText(writeMusicXML(work))) == [.init(graceBefore: figure)])
@@ -154,12 +154,12 @@ extension MusicXMLExporterOrnamentWriterTests {
 
     @Test
     func roundTrip_twoRollsAtOnce_areNumbered() throws {
-        var part = Part<BeatTime, Pitch>(name: "P")
+        var part = Part<ScoreTime, Pitch>(name: "P")
 
         try part.strandNoteTable.insert(attack: .zero, duration: dur(1, 4), pitch: .c4, ornamentation: .init(arpeggio: .init(group: 1)))
         try part.strandNoteTable.insert(attack: .zero, duration: dur(1, 4), pitch: .g4, ornamentation: .init(arpeggio: .init(group: 2)))
 
-        let text = try writeMusicXML(standardBeatWork(parts: [part]))
+        let text = try writeMusicXML(standardScoreWork(parts: [part]))
         let groups = try firstPartOrnamentations(readMusicXMLText(text)).map { $0?.arpeggio?.group.uintValue }
 
         #expect(text.contains(#"<arpeggiate number="1"/>"#))
@@ -169,7 +169,7 @@ extension MusicXMLExporterOrnamentWriterTests {
 
     @Test
     func roundTrip_unmeasuredTremolo() throws {
-        let tremolo = try #require(BeatNotes.Ornament(sign: .tremolo(.unmeasured), partner: .repeat))
+        let tremolo = try #require(ScoreNotes.Ornament(sign: .tremolo(.unmeasured), partner: .repeat))
         let work = try ornamentedNoteWork(.init(ornament: tremolo))
 
         #expect(try firstPartOrnamentations(readMusicXMLText(writeMusicXML(work))) == [.init(ornament: tremolo)])
@@ -177,17 +177,17 @@ extension MusicXMLExporterOrnamentWriterTests {
 
     @Test
     func warnings_caesuraKept_rateAndDiatonicRuleDropped() throws {
-        var part = Part<BeatTime, Pitch>(name: "P")
+        var part = Part<ScoreTime, Pitch>(name: "P")
         let rate = try #require(NotesPerSecond(numberValue: 8))
-        let trill = try #require(BeatNotes.Ornament(sign: .trill,
-                                                    partner: .step(.above, written: nil),
-                                                    execution: .init(partnerRule: .diatonic, rate: .perSecond(rate))))
+        let trill = try #require(ScoreNotes.Ornament(sign: .trill,
+                                                     partner: .step(.above, written: nil),
+                                                     execution: .init(partnerRule: .diatonic, rate: .perSecond(rate))))
 
         try part.strandNoteTable.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: .init(ornament: trill))
-        part.strandNoteTable.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .d4)
-        part.markTable.insert(time: beat(1, 4), mark: .caesura(nil))
+        part.strandNoteTable.insert(attack: scoreTime(1, 4), duration: dur(1, 4), pitch: .d4)
+        part.markTable.insert(time: scoreTime(1, 4), mark: .caesura(nil))
 
-        let work = standardBeatWork(parts: [part])
+        let work = standardScoreWork(parts: [part])
 
         #expect(try writeMusicXML(work).contains("<caesura"))
         #expect(try musicXMLExportWarnings(work) == [ExternWarning(kind: .droppedExecution, count: 1, workIndex: 0)])
@@ -197,18 +197,18 @@ extension MusicXMLExporterOrnamentWriterTests {
     func warnings_executionsMusicXMLCannotHoldAreDropped() throws {
         let sixteenth = try #require(PositiveDuration(dur(1, 16)))
         let strokes = try #require(TremoloStrokes(uintValue: 3))
-        let rated = BeatNotes.OrnamentExecution(rate: .noteValue(sixteenth))
-        let event = try #require(BeatNotes.GraceFigure.Event(pitches: [.d4], execution: .init(fromMain: .duration(sixteenth))))
-        let figure = try #require(BeatNotes.GraceFigure(events: [event]))
-        let single = try #require(BeatNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .repeat, execution: rated))
-        let double = try #require(BeatNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4]), execution: rated))
-        let trill = try #require(BeatNotes.Ornament(sign: .trill, partner: .step(.above, written: .e4)))
-        let ornamentations: [BeatNotes.Ornamentation] = [.init(graceBefore: figure),
-                                                         .init(ornament: single),
-                                                         .init(ornament: double),
-                                                         .init(ornament: trill),
-                                                         .init(arpeggio: .init(group: 1, execution: .init(anchor: .lastOnBeat))),
-                                                         .init(fermata: Fermata(execution: .init(isPlayed: true)))]
+        let rated = ScoreNotes.OrnamentExecution(rate: .noteValue(sixteenth))
+        let event = try #require(ScoreNotes.GraceFigure.Event(pitches: [.d4], execution: .init(fromMain: .duration(sixteenth))))
+        let figure = try #require(ScoreNotes.GraceFigure(events: [event]))
+        let single = try #require(ScoreNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .repeat, execution: rated))
+        let double = try #require(ScoreNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4]), execution: rated))
+        let trill = try #require(ScoreNotes.Ornament(sign: .trill, partner: .step(.above, written: .e4)))
+        let ornamentations: [ScoreNotes.Ornamentation] = [.init(graceBefore: figure),
+                                                          .init(ornament: single),
+                                                          .init(ornament: double),
+                                                          .init(ornament: trill),
+                                                          .init(arpeggio: .init(group: 1, execution: .init(anchor: .lastOnBeat))),
+                                                          .init(fermata: Fermata(execution: .init(isPlayed: true)))]
 
         for ornamentation in ornamentations {
             #expect(try musicXMLExportWarnings(ornamentedNoteWork(ornamentation)) == [ExternWarning(kind: .droppedExecution, count: 1, workIndex: 0)])
@@ -217,15 +217,15 @@ extension MusicXMLExporterOrnamentWriterTests {
 
     @Test
     func warnings_unsignedOrnament_rollsAreNeverSplit() throws {
-        var upper = BeatNotes()
-        var lower = BeatNotes()
-        let roll = BeatNotes.Ornamentation(arpeggio: BeatNotes.Arpeggio(group: 1))
-        let lowerTrill = try #require(BeatNotes.Ornament(partner: .step(.below, written: nil)))
+        var upper = ScoreNotes()
+        var lower = ScoreNotes()
+        let roll = ScoreNotes.Ornamentation(arpeggio: ScoreNotes.Arpeggio(group: 1))
+        let lowerTrill = try #require(ScoreNotes.Ornament(partner: .step(.below, written: nil)))
 
         try upper.insert(attack: 0, duration: dur(1, 4), pitch: .c5, ornamentation: roll)
         try lower.insert(attack: 0, duration: dur(1, 4), pitch: .c4, ornamentation: roll)
         try lower.insert(attack: 0, duration: dur(1, 4), pitch: .e4, ornamentation: roll)
-        try lower.insert(attack: beat(1, 4), duration: dur(1, 4), pitch: .g4, ornamentation: .init(ornament: lowerTrill))
+        try lower.insert(attack: scoreTime(1, 4), duration: dur(1, 4), pitch: .g4, ornamentation: .init(ornament: lowerTrill))
 
         //
         // Two parts each with a group 1 roll are two rolls, and one part's roll across its
@@ -234,17 +234,17 @@ extension MusicXMLExporterOrnamentWriterTests {
         let parts = [Part(name: "Upper", noteTable: upper), Part(name: "Lower", noteTable: lower)]
         let hands = Part(name: "Hands", strands: [Strand(noteTable: upper), Strand(noteTable: lower)])
 
-        #expect(try musicXMLExportWarnings(standardBeatWork(parts: parts)) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0)])
-        #expect(try musicXMLExportWarnings(standardBeatWork(parts: [hands])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0)])
+        #expect(try musicXMLExportWarnings(standardScoreWork(parts: parts)) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0)])
+        #expect(try musicXMLExportWarnings(standardScoreWork(parts: [hands])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0)])
     }
 
     @Test
     func write_fermataMarkAtANote_isOnIt() throws {
-        var part = Part<BeatTime, Pitch>(name: "P", noteTable: quarterNotes([.c4, .d4]))
+        var part = Part<ScoreTime, Pitch>(name: "P", noteTable: quarterNotes([.c4, .d4]))
 
         try part.markTable.insert(time: .zero, mark: .fermata(Fermata(shape: .long), span: #require(PositiveDuration(dur(1, 4)))))
 
-        let again = try readMusicXMLText(writeMusicXML(standardBeatWork(parts: [part])))
+        let again = try readMusicXMLText(writeMusicXML(standardScoreWork(parts: [part])))
 
         #expect(try firstPartOrnamentations(again) == [.init(fermata: Fermata(shape: .long)), nil])
     }
@@ -258,10 +258,10 @@ extension MusicXMLExporterOrnamentWriterTests {
     func write_graceGroup_isBeamed(lengths: [Int],
                                    expected: [[MXLBeamValue]]) throws {
         let events = try lengths.map { length in
-            try #require(BeatNotes.GraceFigure.Event(pitches: [.c4, .e4],
-                                                     length: length == 0 ? nil : PositiveDuration(dur(1, length))))
+            try #require(ScoreNotes.GraceFigure.Event(pitches: [.c4, .e4],
+                                                      length: length == 0 ? nil : PositiveDuration(dur(1, length))))
         }
-        let figure = try #require(BeatNotes.GraceFigure(events: events))
+        let figure = try #require(ScoreNotes.GraceFigure(events: events))
         let score = try MusicXML.Exporter().convert(ornamentedNoteWork(.init(graceBefore: figure)))
         let graceNotes = notes(in: score).filter { if case .graceNote = $0.content { true } else { false } }
 
@@ -270,7 +270,7 @@ extension MusicXMLExporterOrnamentWriterTests {
 
     @Test
     func write_unmeasuredTwoNoteTremolo_hasThreeMarksAndAChord() throws {
-        let tremolo = try #require(BeatNotes.Ornament(sign: .tremolo(.unmeasured), partner: .pitches([.e4, .g4])))
+        let tremolo = try #require(ScoreNotes.Ornament(sign: .tremolo(.unmeasured), partner: .pitches([.e4, .g4])))
         let text = try writeMusicXML(ornamentedNoteWork(.init(ornament: tremolo), duration: dur(1, 2)))
 
         #expect(text.contains(#"<tremolo type="start">3</tremolo>"#))

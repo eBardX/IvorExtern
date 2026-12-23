@@ -29,16 +29,16 @@ extension MusicXML.Exporter {
 
         // MARK: Internal Initializers
 
-        internal init(part: Part<BeatTime, Pitch>,
-                      markTable: MarkTable<BeatTime>,
+        internal init(part: Part<ScoreTime, Pitch>,
+                      markTable: MarkTable<ScoreTime>,
                       partIndex: Int,
                       sharedRolls: [RollKey: Int],
-                      sliceStarts: Set<BeatTime>,
-                      barTimes: Set<BeatTime>,
+                      sliceStarts: Set<ScoreTime>,
+                      barTimes: Set<ScoreTime>,
                       reportsMarks: Bool = true,
                       warnings: WarningCollector,
                       workIndex: Int?) {
-            var rollsByAttack: [BeatTime: Set<ArpeggioGroup>] = [:]
+            var rollsByAttack: [ScoreTime: Set<ArpeggioGroup>] = [:]
             var slurNumbers: [UInt] = [0]
 
             for note in part.mergedNoteTable {
@@ -70,7 +70,7 @@ extension MusicXML.Exporter {
         private let bindingSlur: MXLNumberLevel?
         private let fermataMarks: FermataMarkPlacements
         private let partIndex: Int
-        private let rollsByAttack: [BeatTime: [ArpeggioGroup]]
+        private let rollsByAttack: [ScoreTime: [ArpeggioGroup]]
         private let sharedRolls: [RollKey: Int]
         private let warnings: WarningCollector
         private let workIndex: Int?
@@ -84,7 +84,7 @@ extension MusicXML.Exporter.OrnamentWriter {
     // MARK: Internal Instance Methods
 
     // A `<barline>` holding the fermata mark that ends at `time`, if any.
-    internal func barlineItem(at time: BeatTime) -> MXLMusicItem? {
+    internal func barlineItem(at time: ScoreTime) -> MXLMusicItem? {
         guard let fermata = fermataMarks.beforeBar[time]
         else { return nil }
 
@@ -199,7 +199,7 @@ extension MusicXML.Exporter.OrnamentWriter {
     // half carries the note's marks, the second its slur end. In a tuplet,
     // its ratio multiplies the tremolo's.
     internal func twoNoteTremoloItems(_ piece: ExportPiece,
-                                      duration: BeatDuration,
+                                      duration: ScoreDuration,
                                       divisions: Int) throws(MusicXML.Error) -> [MXLMusicItem]? {
         let slice = piece.slice
 
@@ -279,7 +279,7 @@ extension MusicXML.Exporter.OrnamentWriter {
     // The tone holding a figure among `tones`: the lowest one with one in
     // `slot`.
     private static func _holder(_ tones: [ExportTone],
-                                _ slot: KeyPath<NoteTable<BeatTime, Pitch>.Ornamentation, NoteTable<BeatTime, Pitch>.GraceFigure?>) -> ExportTone? {
+                                _ slot: KeyPath<NoteTable<ScoreTime, Pitch>.Ornamentation, NoteTable<ScoreTime, Pitch>.GraceFigure?>) -> ExportTone? {
         tones.filter { $0.ornamentation?[keyPath: slot] != nil }.min { ($0.pitch, $0.index) < ($1.pitch, $1.index) }
     }
 
@@ -292,7 +292,7 @@ extension MusicXML.Exporter.OrnamentWriter {
         return letters[(index + (side == .above ? 1 : letters.count - 1)) % letters.count]
     }
 
-    private static func _percent(_ amount: NoteTable<BeatTime, Pitch>.Amount?) -> MXLPercent? {
+    private static func _percent(_ amount: NoteTable<ScoreTime, Pitch>.Amount?) -> MXLPercent? {
         guard case let .share(proportion)? = amount
         else { return nil }
 
@@ -326,7 +326,7 @@ extension MusicXML.Exporter.OrnamentWriter {
     }
 
     private func _figureHolder(_ tones: [ExportTone],
-                               _ slot: KeyPath<NoteTable<BeatTime, Pitch>.Ornamentation, NoteTable<BeatTime, Pitch>.GraceFigure?>) -> ExportTone? {
+                               _ slot: KeyPath<NoteTable<ScoreTime, Pitch>.Ornamentation, NoteTable<ScoreTime, Pitch>.GraceFigure?>) -> ExportTone? {
         Self._holder(tones, slot)
     }
 
@@ -336,9 +336,9 @@ extension MusicXML.Exporter.OrnamentWriter {
     // the other way round. Lengths are written as note types, an event
     // with none (or one no type writes) as an eighth alone, a sixteenth in a
     // group. A group is beamed if all its notes are shorter than a quarter.
-    private func _graceItems(_ figure: NoteTable<BeatTime, Pitch>.GraceFigure,
+    private func _graceItems(_ figure: NoteTable<ScoreTime, Pitch>.GraceFigure,
                              isAfter: Bool,
-                             mainDuration: BeatDuration,
+                             mainDuration: ScoreDuration,
                              tiedPitches: Set<Pitch>) throws(MusicXML.Error) -> [MXLMusicItem] {
         let defaultKind: MXLNoteKindValue = figure.events.count == 1 ? .eighth : .n16th
         let writtenKinds = figure.events.map { event in
@@ -392,7 +392,7 @@ extension MusicXML.Exporter.OrnamentWriter {
     // `long`. A written partner is an `<accidental-mark>` when it's the
     // diatonic neighbor. A rate, a diatonic partner rule and a written
     // partner further away are dropped.
-    private func _ornamentItems(_ ornament: NoteTable<BeatTime, Pitch>.Ornament,
+    private func _ornamentItems(_ ornament: NoteTable<ScoreTime, Pitch>.Ornament,
                                 tone: ExportTone,
                                 flagCount: UInt) -> [MXLNotations.Item] {
         let content: MXLOrnaments.Content
@@ -456,8 +456,8 @@ extension MusicXML.Exporter.OrnamentWriter {
         warnings.add(kind, workIndex: workIndex)
     }
 
-    private func _trillSound(_ execution: NoteTable<BeatTime, Pitch>.OrnamentExecution?,
-                             sign: NoteTable<BeatTime, Pitch>.Ornament.Sign,
+    private func _trillSound(_ execution: NoteTable<ScoreTime, Pitch>.OrnamentExecution?,
+                             sign: NoteTable<ScoreTime, Pitch>.Ornament.Sign,
                              side: PartnerSide,
                              skipsExtent: Bool) -> MXLTrillSound {
         guard let execution

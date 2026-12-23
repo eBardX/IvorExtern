@@ -17,12 +17,12 @@ extension ABCImporterPendingEventTests {
     @Test
     func init_storesValues() {
         let rest = ABC.Rest(duration: ABC.Duration(numberValue: Number(numerator: 1, denominator: 4)))
-        let pending = ABC.Importer.PendingEvent(attack: beat(1, 2),
+        let pending = ABC.Importer.PendingEvent(attack: scoreTime(1, 2),
                                                 event: .rest(rest),
                                                 extras: channelExtras(2).elements,
                                                 ornaments: ABC.Importer.Ornaments())
 
-        #expect(pending.attack == beat(1, 2))
+        #expect(pending.attack == scoreTime(1, 2))
         #expect(pending.event == .rest(rest))
         #expect(pending.extras == channelExtras(2).elements)
         #expect(pending.ornaments.isEmpty)
@@ -36,10 +36,10 @@ extension ABCImporterPendingEventTests {
                                                 extras: [],
                                                 ornaments: ABC.Importer.Ornaments())
 
-        pending.attack = beat(1)
+        pending.attack = scoreTime(1)
         pending.ornaments.fermata = true
 
-        #expect(pending.attack == beat(1))
+        #expect(pending.attack == scoreTime(1))
         #expect(!pending.ornaments.isEmpty)
     }
 }

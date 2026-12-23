@@ -44,18 +44,18 @@ extension MusicXMLExporterNotesTests {
 
     @Test
     func makeSegmentItems_graceBefore_comesFirst() throws {
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
-        try noteTable.insert(attack: beat(0),
+        try noteTable.insert(attack: scoreTime(0),
                              duration: dur(1),
                              pitch: "C4",
                              ornamentation: .init(graceBefore: graceFigure("D4")))
 
         let part = Part(name: "P", noteTable: noteTable)
-        let slice = try #require(ExportSlice.slices(of: ExportTone.tones(of: noteTable), at: [beat(0), beat(1)]).first)
+        let slice = try #require(ExportSlice.slices(of: ExportTone.tones(of: noteTable), at: [scoreTime(0), scoreTime(1)]).first)
         let items = try MusicXML.Exporter.makeSegmentItems(piece: exportPiece(slice),
                                                            divisions: 1,
-                                                           writer: musicXMLOrnamentWriter(part, sliceStarts: [beat(0)]))
+                                                           writer: musicXMLOrnamentWriter(part, sliceStarts: [scoreTime(0)]))
 
         #expect(items.count == 2)
 
@@ -96,7 +96,7 @@ extension MusicXMLExporterNotesTests {
     @Test
     func makeSegmentItems_tremoloInATuplet_countsTheWrittenFlags() throws {
         let strokes = try #require(TremoloStrokes(uintValue: 3))
-        let tremolo = try #require(NoteTable<BeatTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)), partner: .repeat))
+        let tremolo = try #require(NoteTable<ScoreTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)), partner: .repeat))
         let pieces = try exportBarPieces("1/4", "1/12 1/12 1/12", ornament: tremolo)
         let items = try MusicXML.Exporter.makeSegmentItems(piece: pieces[0],
                                                            divisions: 12,
@@ -109,7 +109,7 @@ extension MusicXMLExporterNotesTests {
     @Test
     func makeSegmentItems_twoNoteTremoloInATuplet_multipliesTheRatios() throws {
         let strokes = try #require(TremoloStrokes(uintValue: 3))
-        let tremolo = try #require(NoteTable<BeatTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4])))
+        let tremolo = try #require(NoteTable<ScoreTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4])))
         let pieces = try exportBarPieces("1/4", "1/12 1/12 1/12", ornament: tremolo)
         let items = try pieces.flatMap {
             try MusicXML.Exporter.makeSegmentItems(piece: $0,

@@ -57,7 +57,7 @@ extension ABCImporterWalkerOverlaysTests {
             c d e f & C D|g4|
             """)
 
-        #expect(part.strands[0].noteTable.map(\.attack) == [.zero, beat(1, 4), beat(1, 2), beat(3, 4), beat(1)])
+        #expect(part.strands[0].noteTable.map(\.attack) == [.zero, scoreTime(1, 4), scoreTime(1, 2), scoreTime(3, 4), scoreTime(1)])
         #expect(part.strands[1].noteTable.map(\.startPitch) == [.c4, .d4])
     }
 }

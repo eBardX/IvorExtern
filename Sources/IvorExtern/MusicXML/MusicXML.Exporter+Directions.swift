@@ -18,17 +18,17 @@ extension MusicXML.Exporter {
     // after a `<forward>` to its time, and a `<backup>` to the piece's start
     // after the last, so that the note or rest itself stays whole.
     internal static func makeInnerDirectionItems(_ piece: ExportPiece,
-                                                 directionTimes: [BeatTime],
+                                                 directionTimes: [ScoreTime],
                                                  divisions: Int,
-                                                 makeItems: (BeatTime) -> [MXLMusicItem]) -> [MXLMusicItem] {
+                                                 makeItems: (ScoreTime) -> [MXLMusicItem]) -> [MXLMusicItem] {
         let start = piece.slice.start
         let end = piece.slice.end
-        let length = convertToMusicXMLDivisions(BeatDuration(end.numberValue - start.numberValue), divisions)?.intValue ?? 0
+        let length = convertToMusicXMLDivisions(ScoreDuration(end.numberValue - start.numberValue), divisions)?.intValue ?? 0
         var items: [MXLMusicItem] = []
         var position = 0
 
         for time in directionTimes where start < time && time < end {
-            let offset = convertToMusicXMLDivisions(BeatDuration(time.numberValue - start.numberValue), divisions)?.intValue ?? 0
+            let offset = convertToMusicXMLDivisions(ScoreDuration(time.numberValue - start.numberValue), divisions)?.intValue ?? 0
             let next = min(offset, length)
 
             if let duration = MXLPositiveDivisions(intValue: next - position) {
@@ -62,14 +62,14 @@ extension MusicXML.Exporter {
     // pedals and muffles go below the part's last staff, its bass staff when
     // it has several (see `makeMusicXMLHarpPedalDirections(_:keyTimes:staff:)`
     // and `makeMusicXMLHarpMuffleDirections(_:staff:)`).
-    internal static func voiceDirections(_ part: Part<BeatTime, Pitch>,
+    internal static func voiceDirections(_ part: Part<ScoreTime, Pitch>,
                                          voice: ExportLayout.Voice,
                                          isFirst: Bool,
                                          partInstruments: PartInstruments,
                                          hiddenPedals: Set<Pedal>,
-                                         keyTimes: [BeatTime],
-                                         layout: ExportLayout) -> [(BeatTime, MXLDirection)] {
-        var directions: [(BeatTime, MXLDirection)] = []
+                                         keyTimes: [ScoreTime],
+                                         layout: ExportLayout) -> [(ScoreTime, MXLDirection)] {
+        var directions: [(ScoreTime, MXLDirection)] = []
 
         if isFirst {
             let harpStaff = layout.staffCount > 1 ? MXLStaff(uintValue: UInt(layout.staffCount)) : nil
@@ -98,8 +98,8 @@ extension MusicXML.Exporter {
 
     // Entries at the same time are a step, so only the last of them is the
     // pan from then on.
-    private static func _panDirectives(_ panMap: PanMap<BeatTime>) -> [(BeatTime, Pan)] {
-        var directives: [(BeatTime, Pan)] = []
+    private static func _panDirectives(_ panMap: PanMap<ScoreTime>) -> [(ScoreTime, Pan)] {
+        var directives: [(ScoreTime, Pan)] = []
 
         for entry in panMap {
             if directives.last?.0 == entry.time {

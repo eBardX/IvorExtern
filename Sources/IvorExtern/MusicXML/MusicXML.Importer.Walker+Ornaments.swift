@@ -96,7 +96,7 @@ extension MusicXML.Importer.Walker {
 
     // A figure on a chord belongs to its lowest tone: the walk puts it on the
     // first tone written, so it's moved once the voice is read.
-    internal static func movingFiguresToLowestTones(_ noteTable: NoteTable<BeatTime, Pitch>) -> NoteTable<BeatTime, Pitch> {
+    internal static func movingFiguresToLowestTones(_ noteTable: NoteTable<ScoreTime, Pitch>) -> NoteTable<ScoreTime, Pitch> {
         var table = noteTable
         let chords = Dictionary(grouping: noteTable, by: \.attack)
 
@@ -124,7 +124,7 @@ extension MusicXML.Importer.Walker {
         return table
     }
 
-    internal static func nonEmpty(_ ornamentation: NoteTable<BeatTime, Pitch>.Ornamentation) -> NoteTable<BeatTime, Pitch>.Ornamentation? {
+    internal static func nonEmpty(_ ornamentation: NoteTable<ScoreTime, Pitch>.Ornamentation) -> NoteTable<ScoreTime, Pitch>.Ornamentation? {
         ornamentation.isEmpty ? nil : ornamentation
     }
 
@@ -147,7 +147,7 @@ extension MusicXML.Importer.Walker {
             context.measureAdvance
         }
 
-        let time = convertToBeatTime(context.measureStart + offset)
+        let time = convertToScoreTime(context.measureStart + offset)
         let shape = convertToFermataShape(fermata.value)
 
         let reaching = context.lastEvents.filter { $0.value.attack + $0.value.duration == time }
@@ -165,8 +165,8 @@ extension MusicXML.Importer.Walker {
     // before it, an open two-note tremolo ends, and a fermata or caesura on
     // the rest becomes a mark.
     internal static func placeAtRest(_ note: MXLNote,
-                                     attack: BeatTime,
-                                     duration: BeatDuration,
+                                     attack: ScoreTime,
+                                     duration: ScoreDuration,
                                      voiceID: String?,
                                      _ context: inout MusicXML.Importer.Context) {
         if let run = context.graceRuns[voiceID],
@@ -270,19 +270,19 @@ extension MusicXML.Importer.Walker {
         if fullNote.isChord, !run.events.isEmpty {
             run.events[run.events.count - 1].pitches.append(pitch)
         } else {
-            var makeTime: BeatDuration?
+            var makeTime: ScoreDuration?
 
             if let divisions = grace.makeTime {
-                makeTime = try convertToBeatDuration(rhythm.resolve(count: divisions.intValue,
-                                                                    activeDivisions: context.activeDivisions,
-                                                                    context: "grace note in measure \(measureNumber)"))
+                makeTime = try convertToScoreDuration(rhythm.resolve(count: divisions.intValue,
+                                                                     activeDivisions: context.activeDivisions,
+                                                                     context: "grace note in measure \(measureNumber)"))
             }
 
             if run.events.isEmpty {
                 run.isSlashed = grace.isSlashed ?? false
             }
 
-            let length = note.kind.flatMap { convertToBeatDuration(kind: $0.value, dots: note.dot.count) }
+            let length = note.kind.flatMap { convertToScoreDuration(kind: $0.value, dots: note.dot.count) }
 
             run.events.append(MusicXML.Importer.GraceRun.Event(length: length.flatMap(PositiveDuration.init),
                                                                makeTime: makeTime,
@@ -390,14 +390,14 @@ extension MusicXML.Importer.Walker {
     // `accelerate`, `second-beat`, a `two-note-turn` — is dropped with a warning. `beats` counts
     // the notes from the start note, so the partner sounds half of them; `last-beat` is the share
     // of the note the ornament fills, used when `beats` isn't written.
-    private func _ornament(sign: NoteTable<BeatTime, Pitch>.Ornament.Sign,
+    private func _ornament(sign: NoteTable<ScoreTime, Pitch>.Ornament.Sign,
                            side: PartnerSide,
                            trillSound: MXLTrillSound,
                            isLong: Bool,
                            accidentalMarks: [MXLAccidentalMark],
                            written: MXLPitch,
                            transpose: MXLTranspose?,
-                           _ context: inout MusicXML.Importer.Context) -> NoteTable<BeatTime, Pitch>.Ornament? {
+                           _ context: inout MusicXML.Importer.Context) -> NoteTable<ScoreTime, Pitch>.Ornament? {
         var startNote: OrnamentStart?
         var partnerRule: PartnerRule?
         var extent: OrnamentExtent?
@@ -467,13 +467,13 @@ extension MusicXML.Importer.Walker {
             }
         }
 
-        let execution = NoteTable<BeatTime, Pitch>.OrnamentExecution(startNote: startNote,
-                                                                     partnerRule: partnerRule,
-                                                                     extent: extent)
+        let execution = NoteTable<ScoreTime, Pitch>.OrnamentExecution(startNote: startNote,
+                                                                      partnerRule: partnerRule,
+                                                                      extent: extent)
 
-        return NoteTable<BeatTime, Pitch>.Ornament(sign: sign,
-                                                   partner: .step(side, written: writtenPartner),
-                                                   execution: execution.isEmpty ? nil : execution)
+        return NoteTable<ScoreTime, Pitch>.Ornament(sign: sign,
+                                                    partner: .step(side, written: writtenPartner),
+                                                    execution: execution.isEmpty ? nil : execution)
     }
 
     private func _read(_ entry: MXLOrnaments.Entry,
@@ -481,10 +481,10 @@ extension MusicXML.Importer.Walker {
                        transpose: MXLTranspose?,
                        _ marks: inout MusicXML.Importer.NoteMarks,
                        _ context: inout MusicXML.Importer.Context) {
-        func ornament(_ sign: NoteTable<BeatTime, Pitch>.Ornament.Sign,
+        func ornament(_ sign: NoteTable<ScoreTime, Pitch>.Ornament.Sign,
                       _ side: PartnerSide,
                       _ trillSound: MXLTrillSound,
-                      isLong: Bool = false) -> NoteTable<BeatTime, Pitch>.Ornament? {
+                      isLong: Bool = false) -> NoteTable<ScoreTime, Pitch>.Ornament? {
             _ornament(sign: sign,
                       side: side,
                       trillSound: trillSound,

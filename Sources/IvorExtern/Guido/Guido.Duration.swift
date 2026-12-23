@@ -13,7 +13,7 @@ extension Guido {
     // so `_applyDots` in `Guido.Importer.Walker` needs no separate
     // reduction step of its own. It is deliberately not `Number` itself —
     // `Number` conforms to `ExpressibleByIntegerLiteral`, and another
-    // format's `convertToBeatDuration` overload already claims that
+    // format's `convertToScoreDuration` overload already claims that
     // literal.
     internal struct Duration {
 

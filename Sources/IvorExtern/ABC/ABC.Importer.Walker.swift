@@ -25,7 +25,7 @@ private import XestiTools
 // are handled by deferring a just-built note/chord/rest in `Context`'s
 // `pendingEvent` until the walker knows what follows, exactly the
 // one-step-deferred-commit shape Guido's own tie handling uses —
-// extended here to also gate `currentBeatTime`'s advance, since a
+// extended here to also gate `currentScoreTime`'s advance, since a
 // broken-rhythm marker retroactively changes how long the pending event
 // actually sounds. Bar lines and variant-ending markers are deliberately
 // *not* flush triggers: upstream drops both from its event stream before its
@@ -99,7 +99,7 @@ extension ABC.Importer.Walker {
         let lowest = pitches.min()
 
         for ((note, tie), pitch) in zip(notes, pitches) {
-            let duration = try convertToBeatDuration(note.duration)
+            let duration = try convertToScoreDuration(note.duration)
 
             tones.append(HeldTies.Tone(attack: pending.attack,
                                        duration: duration,
@@ -112,7 +112,7 @@ extension ABC.Importer.Walker {
 
         context.heldTies.commit(tones, into: &context.noteTable)
 
-        let advance = try convertToBeatDuration(rhythm.advanceDuration(pending.event))
+        let advance = try convertToScoreDuration(rhythm.advanceDuration(pending.event))
 
         //
         // A rest's fermata is a mark over the rest.
@@ -170,16 +170,16 @@ extension ABC.Importer.Walker {
     // A hairpin is recorded when it closes, with both its times known. `start` is `nil` when a
     // close arrives with no matching open; that, and a hairpin that closes at the beat it
     // opened, are silently skipped, since there is nothing to ramp across.
-    private static func _closeHairpin(from start: BeatTime?,
+    private static func _closeHairpin(from start: ScoreTime?,
                                       direction: DynamicEvent.Direction,
                                       _ context: inout ABC.Importer.Context) {
         guard let start,
-              context.currentBeatTime > start
+              context.currentScoreTime > start
         else { return }
 
-        context.dynamicEvents.append(DynamicEvent(beatTime: start,
+        context.dynamicEvents.append(DynamicEvent(scoreTime: start,
                                                   kind: .hairpin(direction: direction,
-                                                                 end: context.currentBeatTime)))
+                                                                 end: context.currentScoreTime)))
     }
 
     private static func _merged(_ existing: ABC.Voice?,
@@ -286,13 +286,13 @@ extension ABC.Importer.Walker {
     // MARK: Private Instance Methods
 
     // A bar starts here in the meter in force, if there is one (see
-    // `_fieldBeatTime(_:)` for where).
+    // `_fieldScoreTime(_:)` for where).
     private func _addBarline(_ extras: Extras?,
                              _ context: inout ABC.Importer.Context) throws(ABC.Error) {
         guard let meter = context.meter.flatMap(convertToMeter)
         else { return }
 
-        try context.barlines.append((_fieldBeatTime(context), meter, extras))
+        try context.barlines.append((_fieldScoreTime(context), meter, extras))
     }
 
     // An `M:` or `K:` field is the one kind of field that doesn't flush
@@ -306,7 +306,7 @@ extension ABC.Importer.Walker {
         case let .key(keySignature):
             try context.applyKey(keySignature,
                                  clef: pitchFolder.clef(from: keySignature),
-                                 at: _fieldBeatTime(context))
+                                 at: _fieldScoreTime(context))
 
             return
 
@@ -333,7 +333,7 @@ extension ABC.Importer.Walker {
 
         case let .tempo(tempo):
             if let converted = convertToTempo(tempo) {
-                context.tempoEvents.append((beatTime: context.currentBeatTime,
+                context.tempoEvents.append((scoreTime: context.currentScoreTime,
                                             tempo: converted,
                                             text: tempo.text?.nilIfEmpty))
             }
@@ -352,7 +352,7 @@ extension ABC.Importer.Walker {
 
     // The new event's attack time can only be known *after* any commit
     // below, since committing the still-pending event is what advances
-    // `context.currentBeatTime` past it — computing the attack up front,
+    // `context.currentScoreTime` past it — computing the attack up front,
     // before knowing whether this event ties onto (rather than replaces)
     // the pending one, would stamp every non-tying event with whatever time
     // was current before its predecessor had even been timed.
@@ -389,7 +389,7 @@ extension ABC.Importer.Walker {
             }
 
             try commitPending(&context)
-            context.pendingEvent = ABC.Importer.PendingEvent(attack: context.currentBeatTime,
+            context.pendingEvent = ABC.Importer.PendingEvent(attack: context.currentScoreTime,
                                                              event: event,
                                                              extras: context.pendingNoteExtras,
                                                              ornaments: ornaments)
@@ -408,13 +408,13 @@ extension ABC.Importer.Walker {
 
     // Where a field that leaves `pendingEvent` alone (see `_apply(_:_:)`)
     // takes effect. The note or chord still pending has already been
-    // written, so that's where it ends, not `currentBeatTime` (which it
+    // written, so that's where it ends, not `currentScoreTime` (which it
     // hasn't advanced yet).
-    private func _fieldBeatTime(_ context: ABC.Importer.Context) throws(ABC.Error) -> BeatTime {
+    private func _fieldScoreTime(_ context: ABC.Importer.Context) throws(ABC.Error) -> ScoreTime {
         guard let pending = context.pendingEvent
-        else { return context.currentBeatTime }
+        else { return context.currentScoreTime }
 
-        return try pending.attack + convertToBeatDuration(rhythm.advanceDuration(pending.event))
+        return try pending.attack + convertToScoreDuration(rhythm.advanceDuration(pending.event))
     }
 
     private func _handleChord(_ chord: ABCChord,
@@ -444,7 +444,7 @@ extension ABC.Importer.Walker {
     // `diminuendo)`, …) are recognized case-insensitively alongside the
     // symbolic ones. Flushes `pendingEvent` first, like `_apply(_:_:)` does:
     // a *closing* hairpin marker is written right after the notes it covers,
-    // so `context.currentBeatTime` has to reflect them — but they may still
+    // so `context.currentScoreTime` has to reflect them — but they may still
     // be sitting in `pendingEvent`, undecided until the walk sees whether the
     // next item ties onto them, unless this flushes them itself. abcm2ps's
     // `!ped!` and `!ped-up!` become sustain-pedal entries rather than
@@ -471,7 +471,7 @@ extension ABC.Importer.Walker {
         }
 
         if let dynamic = convertToDynamic(decoration.name) {
-            context.dynamicEvents.append(DynamicEvent(beatTime: context.currentBeatTime,
+            context.dynamicEvents.append(DynamicEvent(scoreTime: context.currentScoreTime,
                                                       kind: .mark(dynamic)))
 
             return
@@ -496,7 +496,7 @@ extension ABC.Importer.Walker {
 
         case "<(",
              "crescendo(":
-            context.pendingCrescendo = context.currentBeatTime
+            context.pendingCrescendo = context.currentScoreTime
 
         case "<)",
              "crescendo)":
@@ -508,7 +508,7 @@ extension ABC.Importer.Walker {
 
         case ">(",
              "diminuendo(":
-            context.pendingDiminuendo = context.currentBeatTime
+            context.pendingDiminuendo = context.currentScoreTime
 
         case ">)",
              "diminuendo)":
@@ -521,16 +521,16 @@ extension ABC.Importer.Walker {
         // abcm2ps's damper-pedal marks (not in the ABC 2.1 standard): the
         // pedal goes down or up at the note they decorate.
         case "ped":
-            context.sustainTable.insert(time: context.currentBeatTime,
+            context.sustainTable.insert(time: context.currentScoreTime,
                                         level: .down)
 
         case "ped-up":
-            context.sustainTable.insert(time: context.currentBeatTime,
+            context.sustainTable.insert(time: context.currentScoreTime,
                                         level: .up)
 
         default:
             if Self.dynamicMarkWords.contains(decoration.name.stringValue.lowercased()) {
-                context.dynamicEvents.append(DynamicEvent(beatTime: context.currentBeatTime,
+                context.dynamicEvents.append(DynamicEvent(scoreTime: context.currentScoreTime,
                                                           kind: .text(decoration.name.stringValue)))
             } else {
                 context.pendingNoteExtras.append(Extra(name: Extra.articulation.name,
@@ -567,7 +567,7 @@ extension ABC.Importer.Walker {
                           _ context: inout ABC.Importer.Context) throws(ABC.Error) {
         switch item {
         case let .directive(directive):
-            try context.instrumentDirectives.append((beatTime: _fieldBeatTime(context), directive: directive))
+            try context.instrumentDirectives.append((scoreTime: _fieldScoreTime(context), directive: directive))
 
         case let .field(field):
             try _apply(field, &context)
@@ -604,7 +604,7 @@ extension ABC.Importer.Walker {
             try Self.attachToBarLine(&context, rhythm: rhythm)
             try _addBarline(nil, &context)
 
-            context.barStart = try _fieldBeatTime(context)
+            context.barStart = try _fieldScoreTime(context)
 
         case let .brokenRhythm(marker):
             if let pending = context.pendingEvent {

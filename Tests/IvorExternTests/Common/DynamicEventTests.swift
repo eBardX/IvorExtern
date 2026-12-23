@@ -13,32 +13,32 @@ struct DynamicEventTests {
 extension DynamicEventTests {
     @Test
     func equality() {
-        let event = DynamicEvent(beatTime: .zero, kind: .mark(.p), staff: 1)
-        let sameEvent = DynamicEvent(beatTime: .zero, kind: .mark(.p), staff: 1)
+        let event = DynamicEvent(scoreTime: .zero, kind: .mark(.p), staff: 1)
+        let sameEvent = DynamicEvent(scoreTime: .zero, kind: .mark(.p), staff: 1)
 
         #expect(event == sameEvent)
     }
 
     @Test
     func inequality() {
-        let event = DynamicEvent(beatTime: .zero, kind: .mark(.p), staff: 1)
+        let event = DynamicEvent(scoreTime: .zero, kind: .mark(.p), staff: 1)
 
-        #expect(event != DynamicEvent(beatTime: beat(1, 4), kind: .mark(.p), staff: 1))
-        #expect(event != DynamicEvent(beatTime: .zero, kind: .mark(.f), staff: 1))
-        #expect(event != DynamicEvent(beatTime: .zero, kind: .mark(.p), staff: 2))
-        #expect(event != DynamicEvent(beatTime: .zero, kind: .mark(.p)))
+        #expect(event != DynamicEvent(scoreTime: scoreTime(1, 4), kind: .mark(.p), staff: 1))
+        #expect(event != DynamicEvent(scoreTime: .zero, kind: .mark(.f), staff: 1))
+        #expect(event != DynamicEvent(scoreTime: .zero, kind: .mark(.p), staff: 2))
+        #expect(event != DynamicEvent(scoreTime: .zero, kind: .mark(.p)))
     }
 
     @Test
     func init_defaultsToNoStaff() {
-        #expect(DynamicEvent(beatTime: .zero, kind: .mark(.p)).staff == nil)
+        #expect(DynamicEvent(scoreTime: .zero, kind: .mark(.p)).staff == nil)
     }
 
     @Test
     func init_storesValues() {
-        let event = DynamicEvent(beatTime: beat(1, 4), kind: .text("sfz"), staff: 2)
+        let event = DynamicEvent(scoreTime: scoreTime(1, 4), kind: .text("sfz"), staff: 2)
 
-        #expect(event.beatTime == beat(1, 4))
+        #expect(event.scoreTime == scoreTime(1, 4))
         #expect(event.kind == .text("sfz"))
         #expect(event.staff == 2)
     }

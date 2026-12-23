@@ -117,10 +117,10 @@ extension Guido.Importer {
                                               attacks: contexts.flatMap { $0.noteTable.map(\.attack) })
 
         return Work(name: determineWorkName(validated),
-                    content: .standardBeat(fillEmptyPartNames(parts),
-                                           tempoMapBuilder.build(),
-                                           _makeMeterTable(contexts.first),
-                                           _makeKeyTable(contexts.first)),
+                    content: .standardScore(fillEmptyPartNames(parts),
+                                            tempoMapBuilder.build(),
+                                            _makeMeterTable(contexts.first),
+                                            _makeKeyTable(contexts.first)),
                     info: determineWorkInfo(validated),
                     instruments: instruments.instruments,
                     defaultInstrumentID: instruments.defaultInstrumentID)
@@ -171,7 +171,7 @@ extension Guido.Importer {
         var counts: [Int: Int] = [:]
 
         for note in context.noteTable {
-            let staff = context.staffChanges.last { $0.beatTime <= note.attack }?.staff ?? ownStaff
+            let staff = context.staffChanges.last { $0.scoreTime <= note.attack }?.staff ?? ownStaff
 
             counts[staff, default: 0] += 1
         }
@@ -200,12 +200,12 @@ extension Guido.Importer {
     // so they keep the default. But a first tag that no note precedes (one
     // after a leading rest, say) is moved to zero, so that the default
     // doesn't sound, or show up among the part's instruments, for a rest.
-    private static func _makeInstrumentTable(_ events: [(beatTime: BeatTime, tag: GMNInstrument)],
-                                             firstAttack: BeatTime?,
-                                             instruments: InstrumentCollector) -> InstrumentTable<BeatTime> {
-        var instrumentTable = InstrumentTable<BeatTime>()
+    private static func _makeInstrumentTable(_ events: [(scoreTime: ScoreTime, tag: GMNInstrument)],
+                                             firstAttack: ScoreTime?,
+                                             instruments: InstrumentCollector) -> InstrumentTable<ScoreTime> {
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        for (idx, event) in events.sorted(by: { $0.beatTime < $1.beatTime }).enumerated() {
+        for (idx, event) in events.sorted(by: { $0.scoreTime < $1.scoreTime }).enumerated() {
             let pitchClass = event.tag.transp.flatMap(convertToPitchClass)
             let instrumentID = convertToInstrumentName(event.tag).flatMap {
                 instruments.instrumentID(name: $0,
@@ -214,9 +214,9 @@ extension Guido.Importer {
                                          transposition: pitchClass.flatMap { makeTransposition(soundingPitchClass: $0) },
                                          isNamedByProgram: event.tag.instrumentName.normalizingWhitespace().isEmpty)
             }
-            let isUnpreceded = idx == 0 && firstAttack.map { $0 >= event.beatTime } ?? true
+            let isUnpreceded = idx == 0 && firstAttack.map { $0 >= event.scoreTime } ?? true
 
-            instrumentTable.insert(time: isUnpreceded ? .zero : event.beatTime,
+            instrumentTable.insert(time: isUnpreceded ? .zero : event.scoreTime,
                                    instrumentID: instrumentID)
         }
 
@@ -226,15 +226,15 @@ extension Guido.Importer {
     // The key is work-wide, so, like the meter, it's read from the
     // first voice. A `\key` at or after the end of its music is dropped,
     // except at time 0.
-    private static func _makeKeyTable(_ context: Guido.Importer.Context?) -> KeyTable<BeatTime> {
+    private static func _makeKeyTable(_ context: Guido.Importer.Context?) -> KeyTable<ScoreTime> {
         guard let context
-        else { return KeyTable<BeatTime>() }
+        else { return KeyTable<ScoreTime>() }
 
-        let end = context.currentBeatTime
+        let end = context.currentScoreTime
 
         return makeKeyTable(context.keyEvents
-            .filter { $0.beatTime < end || $0.beatTime == .zero }
-            .map { (time: $0.beatTime, key: $0.key) })
+            .filter { $0.scoreTime < end || $0.scoreTime == .zero }
+            .map { (time: $0.scoreTime, key: $0.key) })
     }
 
     // The meter is work-wide, so it's read from the first voice only. A bar
@@ -246,9 +246,9 @@ extension Guido.Importer {
         guard let context
         else { return MeterTable() }
 
-        let end = context.currentBeatTime
+        let end = context.currentScoreTime
 
-        return makeMeterTable(context.barlines.filter { $0.beatTime < end || $0.beatTime == .zero })
+        return makeMeterTable(context.barlines.filter { $0.scoreTime < end || $0.scoreTime == .zero })
     }
 
     // An accolade's `range` ("1-2", or "3"), as staff numbers.

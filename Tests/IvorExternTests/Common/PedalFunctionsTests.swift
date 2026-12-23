@@ -63,7 +63,7 @@ extension PedalFunctionsTests {
 
     @Test
     func groupedByTime_keepsSameTimeEntriesInOrder() {
-        let groups = groupedByTime(beatSustainTable([(0, .down), (1, .up), (1, .down), (2, .up)]))
+        let groups = groupedByTime(scoreSustainTable([(0, .down), (1, .up), (1, .down), (2, .up)]))
 
         #expect(groups.map(\.time) == [0, 1, 2])
         #expect(groups.map(\.levels) == [[.down], [.up, .down], [.up]])
@@ -85,30 +85,32 @@ extension PedalFunctionsTests {
     @Test
     func simplifyingPedals_everyContent_simplifiesItsParts() throws {
         let half = Pedal.Level(Number(numerator: 1, denominator: 2))
-        let beatPedals: [Pedal: PedalTable<BeatTime>] = [.sustain: beatSustainTable([(.zero, .down), (beat(1, 4), half), (beat(1, 2), .up)])]
+        let scorePedals: [Pedal: PedalTable<ScoreTime>] = [.sustain: scoreSustainTable([(.zero, .down),
+                                                                                        (scoreTime(1, 4), half),
+                                                                                        (scoreTime(1, 2), .up)])]
         let wallPedals: [Pedal: PedalTable<WallTime>] = [.sustain: wallSustainTable([(0, .down), (1, half), (2, .up)])]
-        let contents: [Work.Content] = [.absoluteBeat([Part(name: "A", pedals: beatPedals)], TempoMap(), MeterTable(), KeyTable()),
+        let contents: [Work.Content] = [.absoluteScore([Part(name: "A", pedals: scorePedals)], TempoMap(), MeterTable(), KeyTable()),
                                         .absoluteWall([Part(name: "B", pedals: wallPedals)], KeyTable()),
-                                        .keyboardBeat([Part(name: "C", pedals: beatPedals)], TempoMap(), MeterTable(), KeyTable()),
+                                        .keyboardScore([Part(name: "C", pedals: scorePedals)], TempoMap(), MeterTable(), KeyTable()),
                                         .keyboardWall([Part(name: "D", pedals: wallPedals)], KeyTable()),
-                                        .standardBeat([Part(name: "E", pedals: beatPedals)], TempoMap(), MeterTable(), KeyTable()),
+                                        .standardScore([Part(name: "E", pedals: scorePedals)], TempoMap(), MeterTable(), KeyTable()),
                                         .standardWall([Part(name: "F", pedals: wallPedals)], KeyTable())]
 
         for content in contents {
             let levels: [Pedal.Level]? = switch try simplifyingPedals(of: Work(content: content), .snap).content.cases {
-            case let .absoluteBeat(parts, _, _, _):
+            case let .absoluteScore(parts, _, _, _):
                 parts[0].pedals[.sustain]?.map(\.level)
 
             case let .absoluteWall(parts, _):
                 parts[0].pedals[.sustain]?.map(\.level)
 
-            case let .keyboardBeat(parts, _, _, _):
+            case let .keyboardScore(parts, _, _, _):
                 parts[0].pedals[.sustain]?.map(\.level)
 
             case let .keyboardWall(parts, _):
                 parts[0].pedals[.sustain]?.map(\.level)
 
-            case let .standardBeat(parts, _, _, _):
+            case let .standardScore(parts, _, _, _):
                 parts[0].pedals[.sustain]?.map(\.level)
 
             case let .standardWall(parts, _):

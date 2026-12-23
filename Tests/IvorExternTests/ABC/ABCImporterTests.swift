@@ -27,9 +27,9 @@ extension ABCImporterTests {
             K:D transpose=-2
             DEFA|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
-        #expect(keySummary(work.beatKeyTable) == ["0 C major"])
+        #expect(keySummary(work.scoreKeyTable) == ["0 C major"])
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, .d4, .e4, .g4])
         #expect(try work.instrument(in: part, at: .zero).profile.transposition == (Instrument.Transposition(stringValue: "-M2")))
         #expect(work.instrument(in: part, at: .zero).name == "Instrument in B♭")
@@ -46,11 +46,11 @@ extension ABCImporterTests {
             V:1
             CCCC|[K:D transpose=-2]D|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(part.instrumentTable.count == 2)
         #expect(work.instrument(in: part, at: .zero).profile.transposition == nil)
-        #expect(try work.instrument(in: part, at: BeatTime(1)).profile.transposition == (Instrument.Transposition(stringValue: "-M2")))
+        #expect(try work.instrument(in: part, at: ScoreTime(1)).profile.transposition == (Instrument.Transposition(stringValue: "-M2")))
         #expect(part.mergedNoteTable.map(\.startPitch).last == .c4)
     }
 
@@ -63,9 +63,9 @@ extension ABCImporterTests {
             K:C
             CCCC|[K:D transpose=-2]DDDD|[K:C transpose=0]C|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
-        #expect([0, 1, 2].map { work.instrument(in: part, at: BeatTime($0)).name } == ["Vanilla", "Instrument in B♭", "Vanilla"])
+        #expect([0, 1, 2].map { work.instrument(in: part, at: ScoreTime($0)).name } == ["Vanilla", "Instrument in B♭", "Vanilla"])
         #expect(work.instruments.count == 2)
     }
 
@@ -80,7 +80,7 @@ extension ABCImporterTests {
             V:1
             D|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(part.instrumentTable.isEmpty)
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4])
@@ -96,7 +96,7 @@ extension ABCImporterTests {
             %%MIDI program 71
             C|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4])
@@ -113,7 +113,7 @@ extension ABCImporterTests {
             V:1
             c|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(part.instrumentTable.isEmpty)
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4])
@@ -130,12 +130,12 @@ extension ABCImporterTests {
             V:1
             [K:D]DEFA|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let instrument = work.instrument(in: part, at: .zero)
 
         #expect(instrument.origin?.catalogID == "clarinet-in-b-flat")
         #expect(instrument.name == "Clarinet")
-        #expect(keySummary(work.beatKeyTable) == ["0 C major"])
+        #expect(keySummary(work.scoreKeyTable) == ["0 C major"])
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, .d4, .e4, .g4])
     }
 
@@ -150,7 +150,7 @@ extension ABCImporterTests {
             V:1
             [K:A]A|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let instrument = work.instrument(in: part, at: .zero)
 
         #expect(instrument.origin == nil)
@@ -171,7 +171,7 @@ extension ABCImporterTests {
             %%MIDI program 61
             [K:G]G|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let instrument = work.instrument(in: part, at: .zero)
 
         #expect(instrument.origin?.catalogID == "horn-in-f")
@@ -240,7 +240,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.first?.instrumentTable.isEmpty == true)
 
@@ -315,15 +315,15 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let part = try #require(parts.first)
         let notes = notes(in: part)
 
         #expect(notes.count == 4)
-        #expect(notes[0].attack == BeatTime(0))
+        #expect(notes[0].attack == ScoreTime(0))
         #expect(notes[0].duration == dur(1, 2))
         #expect(Set(notes[0..<3].map(\.pitch)) == ["C4", "E4", "G4"])
-        #expect(notes[3].attack == beat(1, 2))
+        #expect(notes[3].attack == scoreTime(1, 2))
         #expect(notes[3].pitch == "D4")
     }
 
@@ -339,7 +339,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let part = try #require(parts.first)
         let notes = notes(in: part)
         let byPitch = Dictionary(uniqueKeysWithValues: notes.map { ($0.pitch, $0) })
@@ -351,7 +351,7 @@ extension ABCImporterTests {
         #expect(byPitch["C4"]?.duration == dur(1, 2))
         #expect(byPitch["E4"]?.duration == dur(1))
         #expect(byPitch["G4"]?.duration == dur(1, 4))
-        #expect(byPitch["D4"]?.attack == beat(1, 2))
+        #expect(byPitch["D4"]?.attack == scoreTime(1, 2))
     }
 
     @Test
@@ -366,7 +366,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let part = try #require(parts.first)
         let notes = notes(in: part)
 
@@ -374,7 +374,7 @@ extension ABCImporterTests {
         // `[CEG]6`.
         #expect(notes.count == 4)
         #expect(notes[0..<3].allSatisfy { $0.duration == dur(3, 2) })
-        #expect(notes[3].attack == beat(3, 2))
+        #expect(notes[3].attack == scoreTime(3, 2))
     }
 
     @Test
@@ -440,7 +440,7 @@ extension ABCImporterTests {
 
     @Test
     func read_dynamicChange_isAStep() throws {
-        let part = try #require(standardBeatParts(of: readABC("""
+        let part = try #require(standardScoreParts(of: readABC("""
             X:1
             T:Tune
             L:1/4
@@ -448,13 +448,13 @@ extension ABCImporterTests {
             !p! C D !f! E
             """))?.first)
 
-        #expect(part.dynamicMap.map(\.time) == [.zero, beat(1, 2), beat(1, 2)])
+        #expect(part.dynamicMap.map(\.time) == [.zero, scoreTime(1, 2), scoreTime(1, 2)])
         #expect(part.dynamicMap.map(\.dynamic) == [.p, .p, .f])
     }
 
     @Test
     func read_dynamicWithoutACanonicalLevel_keepsItsMark() throws {
-        let part = try #require(standardBeatParts(of: readABC("""
+        let part = try #require(standardScoreParts(of: readABC("""
             X:1
             T:Tune
             L:1/4
@@ -463,7 +463,7 @@ extension ABCImporterTests {
             """))?.first)
         let marks = part.dynamicMap.map { stringValue($0.extras, .dynamicMark) }
 
-        #expect(part.dynamicMap.map(\.time) == [.zero, beat(1, 4)])
+        #expect(part.dynamicMap.map(\.time) == [.zero, scoreTime(1, 4)])
         #expect(part.dynamicMap.map(\.dynamic) == [.p, .p])
         #expect(marks == [nil, "sfz"])
     }
@@ -506,7 +506,7 @@ extension ABCImporterTests {
 
     @Test
     func read_hairpin_leavesAGlideBetweenItsEndpoints() throws {
-        let part = try #require(standardBeatParts(of: readABC("""
+        let part = try #require(standardScoreParts(of: readABC("""
             X:1
             T:Tune
             L:1/4
@@ -514,7 +514,7 @@ extension ABCImporterTests {
             !<(! C D !<)! E
             """))?.first)
 
-        #expect(part.dynamicMap.map(\.time) == [.zero, beat(1, 2)])
+        #expect(part.dynamicMap.map(\.time) == [.zero, scoreTime(1, 2)])
         #expect(part.dynamicMap.map(\.dynamic) == [.mp, .f])
     }
 
@@ -540,7 +540,7 @@ extension ABCImporterTests {
                                             as: .abc,
                                             warnings: warnings)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.count == 1)
         #expect(warnings.warnings == [ExternWarning(kind: .ignoredScoreLayout, count: 1, workIndex: 0)])
@@ -550,7 +550,7 @@ extension ABCImporterTests {
     func read_libraryInstruments_voiceNameMatches() throws {
         let (work, _) = try readABCWithWarnings("X:1\nT:Shawm\nL:1/4\nV:1 name=\"Shawm\"\nK:C\nV:1\n%%MIDI program 68\nc|\n",
                                                 options: shawmLibraryOptions())
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).name == "Shawm")
         #expect(work.instrument(in: part, at: .zero).profile.family == .brass)
@@ -584,7 +584,7 @@ extension ABCImporterTests {
                                                            balance: Int,
                                                            kinds: [ExternWarning.Kind]) throws {
         let (work, warnings) = try readABCWithWarnings("X:1\nT:Volume\nL:1/4\n\(header)K:C\n\(body)c|\n")
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.map { $0.strands.map(\.balance) } == [[balance]])
         #expect(warnings.map(\.kind) == kinds)
@@ -607,7 +607,7 @@ extension ABCImporterTests {
             %%MIDI control bass 7 50
             C, D, E, F,|
             """)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.map { $0.strands.map(\.balance) } == [[-12], [0]])
     }
@@ -626,7 +626,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         let foundChannel = intValue(parts.first?.extras, .midiChannel)
 
@@ -648,7 +648,7 @@ extension ABCImporterTests {
             """
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let work = try #require(ABC.Importer().read(from: wrapper, as: .abc).first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         let programs = (parts.first?.instrumentTable ?? InstrumentTable()).map {
             instrument($0.instrumentID, in: work).profile.defaultProgram?.program
@@ -671,7 +671,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
     }
@@ -688,7 +688,7 @@ extension ABCImporterTests {
             [V:B] D
             %%MIDI program 41
             """)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.map { $0.instrumentTable.map { instrument($0.instrumentID, in: work).profile.defaultProgram?.program } } == [[41], [42]])
     }
@@ -711,7 +711,7 @@ extension ABCImporterTests {
             """
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let work = try #require(ABC.Importer().read(from: wrapper, as: .abc).first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.map { work.instrument(in: $0, at: .zero).name } == ["Flute", "Bassoon"])
     }
@@ -730,7 +730,7 @@ extension ABCImporterTests {
             %%MIDI program 73
             G A|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let notes = part.mergedNoteTable.map(\.attack)
         let entries = part.instrumentTable.map { ($0.time, instrument($0.instrumentID, in: work).profile.defaultProgram?.program) }
 
@@ -753,7 +753,7 @@ extension ABCImporterTests {
             %%MIDI program 66
             E F|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let instruments = part.instrumentTable.map { instrument($0.instrumentID, in: work) }
 
         #expect(instruments.map(\.profile.defaultProgram?.program) == [72, 66])
@@ -778,7 +778,7 @@ extension ABCImporterTests {
             %%MIDI program 70
             C, D, E, F,|
             """)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.map { $0.instrumentTable.map { instrument($0.instrumentID, in: work).name } } == [["Flute", "Violin"], ["Bassoon"]])
     }
@@ -796,7 +796,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         let foundChannel = intValue(parts.first?.extras, .midiChannel)
 
@@ -849,7 +849,7 @@ extension ABCImporterTests {
             %%MIDI voice instrument=53 bank=2
             E F|
             """)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let programs = part.instrumentTable.map { instrument($0.instrumentID, in: work).profile.defaultProgram }
 
         #expect(programs.map(\.?.program) == [41, 53])
@@ -915,7 +915,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         // No content precedes the first `V:` field, so the implicit voice
         // it would otherwise land in stays empty and is dropped.
@@ -944,7 +944,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         // Content before the first `V:` field lands in the implicit voice,
         // so — unlike the no-leading-content case above — it isn't empty
@@ -985,7 +985,7 @@ extension ABCImporterTests {
             K:C
             C4-|[M:3/4]C3|]
             """)
-        let notes = try notes(in: #require(standardBeatParts(of: work)?.first))
+        let notes = try notes(in: #require(standardScoreParts(of: work)?.first))
 
         #expect(meterSummary(work.meterTable) == ["0 4/4", "1 3/4"])
         #expect(notes.map(\.duration) == [dur(7, 4)])
@@ -1039,7 +1039,7 @@ extension ABCImporterTests {
         let part = try abcPedalPart("C !ped!D !ped-up!E F")
 
         #expect(Array(part.pedals.keys) == [.sustain])
-        #expect(part.pedals[.sustain]?.map(\.time) == [beat(1, 4), beat(1, 2)])
+        #expect(part.pedals[.sustain]?.map(\.time) == [scoreTime(1, 4), scoreTime(1, 2)])
         #expect(part.pedals[.sustain]?.map(\.level) == [.down, .up])
         #expect(part.noteCount == 4)
     }
@@ -1070,7 +1070,7 @@ extension ABCImporterTests {
 
         let (work, _) = try readABCWithWarnings(abc, options: ImportOptions(playsRepeats: false))
 
-        #expect(try #require(standardBeatParts(of: work)?.first).mergedNoteTable.map(\.attack) == [.zero, beat(1, 4)])
+        #expect(try #require(standardScoreParts(of: work)?.first).mergedNoteTable.map(\.attack) == [.zero, scoreTime(1, 4)])
     }
 
     @Test
@@ -1083,7 +1083,7 @@ extension ABCImporterTests {
 
     @Test
     func read_repeatWithBarLineInside_replaysWholeSection() throws {
-        let part = try #require(standardBeatParts(of: readABC("""
+        let part = try #require(standardScoreParts(of: readABC("""
             X:1
             T:Tune
             L:1/4
@@ -1091,7 +1091,7 @@ extension ABCImporterTests {
             |: C D | E F :|
             """))?.first)
 
-        #expect(part.mergedNoteTable.map(\.attack) == (0..<8).map { beat($0, 4) })
+        #expect(part.mergedNoteTable.map(\.attack) == (0..<8).map { scoreTime($0, 4) })
     }
 
     @Test
@@ -1106,14 +1106,14 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let part = try #require(parts.first)
         let notes = notes(in: part)
 
         #expect(notes.count == 2)
-        #expect(notes[0].attack == BeatTime(0))
+        #expect(notes[0].attack == ScoreTime(0))
         #expect(notes[0].pitch == "C4")
-        #expect(notes[1].attack == beat(1, 2))
+        #expect(notes[1].attack == scoreTime(1, 2))
         #expect(notes[1].pitch == "D4")
     }
 
@@ -1163,7 +1163,7 @@ extension ABCImporterTests {
 
         #expect(work.name == "Test Tune")
 
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.count == 1)
 
@@ -1174,10 +1174,10 @@ extension ABCImporterTests {
         #expect(notes.count == 4)
         #expect(notes.map(\.pitch) == ["C4", "D4", "E4", "F4"])
         #expect(notes.allSatisfy { $0.duration == quarter })
-        #expect(notes.map(\.attack) == [beat(0),
-                                        beat(1, 4),
-                                        beat(1, 2),
-                                        beat(3, 4)])
+        #expect(notes.map(\.attack) == [scoreTime(0),
+                                        scoreTime(1, 4),
+                                        scoreTime(1, 2),
+                                        scoreTime(3, 4)])
     }
 
     @Test
@@ -1239,10 +1239,10 @@ extension ABCImporterTests {
             D
             """)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
-        #expect(tempoMap.map(\.beatTime) == [.zero, beat(1, 4), beat(1, 4)])
+        #expect(tempoMap.map(\.scoreTime) == [.zero, scoreTime(1, 4), scoreTime(1, 4)])
         #expect(tempoMap.map(\.tempo) == [Tempo(120), Tempo(120), Tempo(60)])
     }
 
@@ -1260,8 +1260,8 @@ extension ABCImporterTests {
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(!tempoMap.isEmpty)
     }
@@ -1275,7 +1275,7 @@ extension ABCImporterTests {
             K:C
             C- !accent! C|]
             """)
-        let notes = try notes(in: #require(standardBeatParts(of: work)?.first))
+        let notes = try notes(in: #require(standardScoreParts(of: work)?.first))
 
         #expect(notes.map(\.duration) == [dur(1, 2)])
     }
@@ -1289,13 +1289,13 @@ extension ABCImporterTests {
             K:C
             [C-E] [CG]|]
             """)
-        var expected = NoteTable<BeatTime, Pitch>()
+        var expected = NoteTable<ScoreTime, Pitch>()
 
         expected.insert(attack: .zero, duration: dur(1, 2), pitch: "C4")
         expected.insert(attack: .zero, duration: .quarter, pitch: "E4")
-        expected.insert(attack: BeatTime.zero + .quarter, duration: .quarter, pitch: "G4")
+        expected.insert(attack: ScoreTime.zero + .quarter, duration: .quarter, pitch: "G4")
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).mergedNoteTable, expected)
+        try expectNoteTablesMatch(#require(standardScoreParts(of: work)?.first).mergedNoteTable, expected)
     }
 
     @Test
@@ -1310,7 +1310,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let part = try #require(parts.first)
 
         #expect(part.name.isEmpty)
@@ -1334,13 +1334,13 @@ extension ABCImporterTests {
             K:C
             [CE-] [CE]|]
             """)
-        var expected = NoteTable<BeatTime, Pitch>()
+        var expected = NoteTable<ScoreTime, Pitch>()
 
         expected.insert(attack: .zero, duration: .quarter, pitch: "C4")
         expected.insert(attack: .zero, duration: dur(1, 2), pitch: "E4")
-        expected.insert(attack: BeatTime.zero + .quarter, duration: .quarter, pitch: "C4")
+        expected.insert(attack: ScoreTime.zero + .quarter, duration: .quarter, pitch: "C4")
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).mergedNoteTable, expected)
+        try expectNoteTablesMatch(#require(standardScoreParts(of: work)?.first).mergedNoteTable, expected)
     }
 
     @Test
@@ -1356,7 +1356,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
 
         #expect(parts.map(\.name) == ["Tenor Sax"])
     }
@@ -1367,7 +1367,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let work = try #require(try ABC.Importer().read(from: wrapper, as: .abc).first)
 
-        #expect(try #require(standardBeatParts(of: work)).map(\.name) == ["Voice 1", "Voice 2"])
+        #expect(try #require(standardScoreParts(of: work)).map(\.name) == ["Voice 1", "Voice 2"])
     }
 
     @Test
@@ -1383,7 +1383,7 @@ extension ABCImporterTests {
         let wrapper = FileWrapper(regularFileWithContents: Data(abc.utf8))
         let works = try ABC.Importer().read(from: wrapper, as: .abc)
         let work = try #require(works.first)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let part = try #require(parts.first { $0.name == "Tenor" })
 
         #expect(notes(in: part).map(\.pitch) == ["C4", "D4", "E4", "F4"])

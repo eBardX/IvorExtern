@@ -95,45 +95,45 @@ extension MusicXML.Importer {
         // MARK: Internal Instance Properties
 
         internal var activeDivisions: Int?
-        internal var arpeggioGroups: [BeatTime: [UInt: ArpeggioGroup]] = [:]
-        internal var barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)] = []
+        internal var arpeggioGroups: [ScoreTime: [UInt: ArpeggioGroup]] = [:]
+        internal var barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)] = []
         internal var clefs: [UInt: MXLClef.Content] = [:]
         internal var cursor: MusicXML.Duration = .zero
         internal var directionDynamicEvents: [DynamicEvent] = []
         internal var directionPlacer = MusicXML.Importer.DirectionPlacer([])
         internal var graceRuns: [String?: GraceRun] = [:]
-        internal var harpMuffleEvents: [(beatTime: BeatTime, muffle: HarpMuffle)] = []
-        internal var harpPedalEvents: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)] = []
-        internal var hiddenRests: [String?: BeatTime] = [:]
-        internal var instrumentChangeEvents: [(beatTime: BeatTime, id: String)] = []
+        internal var harpMuffleEvents: [(scoreTime: ScoreTime, muffle: HarpMuffle)] = []
+        internal var harpPedalEvents: [(scoreTime: ScoreTime, changes: HarpPedals.Changes, isDiagram: Bool)] = []
+        internal var hiddenRests: [String?: ScoreTime] = [:]
+        internal var instrumentChangeEvents: [(scoreTime: ScoreTime, id: String)] = []
         internal var isConcertScore = false
-        internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
-        internal var lastChords: [String?: (duration: BeatDuration, tones: [ToneRef])] = [:]
+        internal var keyEvents: [(scoreTime: ScoreTime, key: Key)] = []
+        internal var lastChords: [String?: (duration: ScoreDuration, tones: [ToneRef])] = [:]
         internal var lastDuration: MusicXML.Duration = .zero
-        internal var lastEvents: [String?: (attack: BeatTime, duration: BeatDuration)] = [:]
-        internal var markTables: [String?: MarkTable<BeatTime>] = [:]
+        internal var lastEvents: [String?: (attack: ScoreTime, duration: ScoreDuration)] = [:]
+        internal var markTables: [String?: MarkTable<ScoreTime>] = [:]
         internal var measureAdvance: MusicXML.Duration = .zero
         internal var measureStart: MusicXML.Duration = .zero
         internal var nextArpeggioGroup: UInt = 1
-        internal var nonArpeggiateAttacks: Set<BeatTime> = []
-        internal var noteDynamicEvents: [String?: [(beatTime: BeatTime, dynamic: Dynamic)]] = [:]
-        internal var noteTables: [String?: NoteTable<BeatTime, IvorTuning.Pitch>] = [:]
+        internal var nonArpeggiateAttacks: Set<ScoreTime> = []
+        internal var noteDynamicEvents: [String?: [(scoreTime: ScoreTime, dynamic: Dynamic)]] = [:]
+        internal var noteTables: [String?: NoteTable<ScoreTime, IvorTuning.Pitch>] = [:]
         internal var openPedals: [UInt: Pedal] = [:]
-        internal var panEvents: [(beatTime: BeatTime, pan: Pan)] = []
-        internal var pedalEvents: [(beatTime: BeatTime, pedal: Pedal, level: Pedal.Level)] = []
+        internal var panEvents: [(scoreTime: ScoreTime, pan: Pan)] = []
+        internal var pedalEvents: [(scoreTime: ScoreTime, pedal: Pedal, level: Pedal.Level)] = []
         internal var pendingTies: [String?: [IvorTuning.Pitch: [PendingTie]]] = [:]
         internal var pendingTremolos: [String?: PendingTremolo] = [:]
         internal var pendingWedges: [MXLNumberLevel?: MusicXML.Importer.PendingWedge] = [:]
         internal var staffCount = 1
-        internal var tempoEvents: [(beatTime: BeatTime, tempo: Tempo)] = []
+        internal var tempoEvents: [(scoreTime: ScoreTime, tempo: Tempo)] = []
         internal var times: [UInt?: MXLTime] = [:]
         internal var transposes: [UInt?: MXLTranspose] = [:]
-        internal var transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)] = []
+        internal var transpositionEvents: [(scoreTime: ScoreTime, transpose: MXLTranspose.Content)] = []
         internal var voiceIDs: [String?] = []
-        internal var voiceInstrumentEvents: [String?: [(beatTime: BeatTime, id: String?)]] = [:]
+        internal var voiceInstrumentEvents: [String?: [(scoreTime: ScoreTime, id: String?)]] = [:]
         internal var voiceStaffCounts: [String?: [UInt: Int]] = [:]
         internal var warningCounts: [ExternWarning.Kind: Int] = [:]
-        internal var wavyLines: [String?: [UInt: NoteTable<BeatTime, IvorTuning.Pitch>.Ornament]] = [:]
+        internal var wavyLines: [String?: [UInt: NoteTable<ScoreTime, IvorTuning.Pitch>.Ornament]] = [:]
     }
 }
 
@@ -144,8 +144,8 @@ extension MusicXML.Importer.Context {
     // MARK: Internal Instance Methods
 
     // A mark in a voice's mark table.
-    internal mutating func addMark(_ mark: Mark<BeatTime>,
-                                   at time: BeatTime,
+    internal mutating func addMark(_ mark: Mark<ScoreTime>,
+                                   at time: ScoreTime,
                                    voiceID: String?) {
         markTables[voiceID, default: MarkTable()].insert(time: time, mark: mark)
     }
@@ -190,7 +190,7 @@ extension MusicXML.Importer.Context {
 
     // Registers `id` as a voice this part carries, in first-appearance order,
     // and returns its note table for mutation.
-    internal mutating func noteTable(forVoice id: String?) -> NoteTable<BeatTime, IvorTuning.Pitch> {
+    internal mutating func noteTable(forVoice id: String?) -> NoteTable<ScoreTime, IvorTuning.Pitch> {
         if !voiceIDs.contains(id) {
             voiceIDs.append(id)
         }
@@ -204,11 +204,11 @@ extension MusicXML.Importer.Context {
     // (see `convertToHarpMuffle(_:)`); or else its `<words>`, joined, when
     // they're changes (see `convertToHarpPedalChanges(text:)`).
     internal mutating func recordHarpPedals(_ direction: MXLDirection,
-                                            at beatTime: BeatTime) {
+                                            at scoreTime: ScoreTime) {
         let muffle = convertToHarpMuffle(direction)
 
         if let muffle {
-            harpMuffleEvents.append((beatTime: beatTime,
+            harpMuffleEvents.append((scoreTime: scoreTime,
                                      muffle: muffle))
         }
 
@@ -217,7 +217,7 @@ extension MusicXML.Importer.Context {
         for kind in direction.kind {
             switch kind.content {
             case let .harpPedals(harpPedals):
-                harpPedalEvents.append((beatTime: beatTime,
+                harpPedalEvents.append((scoreTime: scoreTime,
                                         changes: convertToHarpPedalChanges(harpPedals),
                                         isDiagram: true))
 
@@ -231,18 +231,18 @@ extension MusicXML.Importer.Context {
 
         if muffle == nil,
            let changes = convertToHarpPedalChanges(text: words.joined(separator: " ")) {
-            harpPedalEvents.append((beatTime: beatTime,
+            harpPedalEvents.append((scoreTime: scoreTime,
                                     changes: changes,
                                     isDiagram: false))
         }
     }
 
     // Records each `<instrument-change>` in `sound`, as taking effect at
-    // `beatTime`.
+    // `scoreTime`.
     internal mutating func recordInstrumentChanges(_ sound: MXLSound,
-                                                   at beatTime: BeatTime) {
+                                                   at scoreTime: ScoreTime) {
         for case let change? in sound.group.map(\.instrumentChange) {
-            instrumentChangeEvents.append((beatTime: beatTime, id: change.id))
+            instrumentChangeEvents.append((scoreTime: scoreTime, id: change.id))
         }
     }
 
@@ -260,7 +260,7 @@ extension MusicXML.Importer.Context {
                 transposition.concertKey(forWritten: written) ?? written
             } ?? written
 
-            keyEvents.append((beatTime: convertToBeatTime(measureStart + cursor),
+            keyEvents.append((scoreTime: convertToScoreTime(measureStart + cursor),
                               key: key))
         }
     }
@@ -277,8 +277,8 @@ extension MusicXML.Importer.Context {
     // `resume` starts one *without* the downstroke `start` represents, so
     // none of the three changes the level.
     internal mutating func recordPedals(_ direction: MXLDirection,
-                                        at beatTime: BeatTime) {
-        let soundPedals = direction.sound.map { recordPedals($0, at: beatTime) } ?? []
+                                        at scoreTime: ScoreTime) {
+        let soundPedals = direction.sound.map { recordPedals($0, at: scoreTime) } ?? []
 
         for kind in direction.kind {
             guard case let .pedal(mark) = kind.content
@@ -321,7 +321,7 @@ extension MusicXML.Importer.Context {
             else { continue }
 
             for level in levels {
-                pedalEvents.append((beatTime: beatTime, pedal: pedal, level: level))
+                pedalEvents.append((scoreTime: scoreTime, pedal: pedal, level: level))
             }
         }
     }
@@ -332,7 +332,7 @@ extension MusicXML.Importer.Context {
     // pedals it set.
     @discardableResult
     internal mutating func recordPedals(_ sound: MXLSound,
-                                        at beatTime: BeatTime) -> Set<Pedal> {
+                                        at scoreTime: ScoreTime) -> Set<Pedal> {
         var pedals: Set<Pedal> = []
 
         for (pedal, value) in [(Pedal.sustain, sound.damperPedal),
@@ -341,7 +341,7 @@ extension MusicXML.Importer.Context {
             guard let value
             else { continue }
 
-            pedalEvents.append((beatTime: beatTime, pedal: pedal, level: Self._pedalLevel(value)))
+            pedalEvents.append((scoreTime: scoreTime, pedal: pedal, level: Self._pedalLevel(value)))
             pedals.insert(pedal)
         }
 
@@ -353,11 +353,11 @@ extension MusicXML.Importer.Context {
     // names, if any.
     internal mutating func recordPlacement(of note: MXLNote,
                                            voiceID: String?,
-                                           attack: BeatTime?) {
+                                           attack: ScoreTime?) {
         voiceStaffCounts[voiceID, default: [:]][note.staff?.uintValue ?? 1, default: 0] += 1
 
         if let attack {
-            voiceInstrumentEvents[voiceID, default: []].append((beatTime: attack, id: note.instrument.first?.id))
+            voiceInstrumentEvents[voiceID, default: []].append((scoreTime: attack, id: note.instrument.first?.id))
         }
     }
 
@@ -367,7 +367,7 @@ extension MusicXML.Importer.Context {
         guard transpositionEvents.last?.transpose != transpose
         else { return }
 
-        transpositionEvents.append((beatTime: convertToBeatTime(measureStart + cursor),
+        transpositionEvents.append((scoreTime: convertToScoreTime(measureStart + cursor),
                                     transpose: transpose))
     }
 

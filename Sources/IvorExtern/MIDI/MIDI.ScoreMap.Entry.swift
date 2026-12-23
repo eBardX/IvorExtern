@@ -2,7 +2,7 @@
 
 internal import IvorTiming
 
-extension MIDI.BeatMap {
+extension MIDI.ScoreMap {
 
     // MARK: Internal Nested Types
 
@@ -11,22 +11,22 @@ extension MIDI.BeatMap {
         // MARK: Internal Initializers
 
         internal init(eventTime: MIDI.EventTime,
-                      beatTime: BeatTime,
+                      scoreTime: ScoreTime,
                       tempo: UInt) {
-            self.beatTime = beatTime
             self.eventTime = eventTime
+            self.scoreTime = scoreTime
             self.tempo = tempo
         }
 
         // MARK: Internal Instance Properties
 
-        internal let beatTime: BeatTime
         internal let eventTime: MIDI.EventTime
+        internal let scoreTime: ScoreTime
         internal let tempo: UInt
     }
 }
 
 // MARK: - Sendable
 
-extension MIDI.BeatMap.Entry: Sendable {
+extension MIDI.ScoreMap.Entry: Sendable {
 }

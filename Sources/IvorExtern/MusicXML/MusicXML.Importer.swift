@@ -123,10 +123,10 @@ extension MusicXML.Importer {
                      instruments: instruments)
 
         var work = Work(name: determineWorkName(score),
-                        content: .standardBeat(fillEmptyPartNames(parts),
-                                               _makeTempoMap(results.flatMap(\.tempoEvents)),
-                                               makeMeterTable(results.first?.barlines ?? []),
-                                               makeKeyTable((results.first?.keyEvents ?? []).map { (time: $0.beatTime, key: $0.key) })),
+                        content: .standardScore(fillEmptyPartNames(parts),
+                                                _makeTempoMap(results.flatMap(\.tempoEvents)),
+                                                makeMeterTable(results.first?.barlines ?? []),
+                                                makeKeyTable((results.first?.keyEvents ?? []).map { (time: $0.scoreTime, key: $0.key) })),
                         info: determineWorkInfo(score),
                         instruments: instruments.instruments,
                         defaultInstrumentID: instruments.defaultInstrumentID)
@@ -170,25 +170,25 @@ extension MusicXML.Importer {
                                  groupName: String?,
                                  strandsFromVoices: Bool,
                                  instruments: InstrumentCollector,
-                                 warnings: inout [ExternWarning.Kind: Int]) -> Part<BeatTime, Pitch> {
+                                 warnings: inout [ExternWarning.Kind: Int]) -> Part<ScoreTime, Pitch> {
         let part = result.part
         let scorePart = part.part
         let staffCount = max(part.staffCount, 1)
         let layouts = _strandLayouts(part, strandsFromVoices: strandsFromVoices)
         let writesStaff = staffCount > 1 || layouts.count > 1
         let partEvents = result.directionDynamicEvents.compactMap { event in
-            staffCount == 1 || event.staff == nil ? DynamicEvent(beatTime: event.beatTime, kind: event.kind) : nil
+            staffCount == 1 || event.staff == nil ? DynamicEvent(scoreTime: event.scoreTime, kind: event.kind) : nil
         }
         let firstInstrumentID = scorePart.instrument.first?.id
-        var strands: [Strand<BeatTime, Pitch>] = []
-        var strandMaps: [DynamicMap<BeatTime>?] = []
-        var strandSegments: [[(time: BeatTime, id: String?)]] = []
+        var strands: [Strand<ScoreTime, Pitch>] = []
+        var strandMaps: [DynamicMap<ScoreTime>?] = []
+        var strandSegments: [[(time: ScoreTime, id: String?)]] = []
 
         for layout in layouts {
             let noteDynamicEvents = layout.voices.flatMap(\.noteDynamicEvents)
             let staffEvents = staffCount > 1 ? result.directionDynamicEvents.filter { $0.staff == layout.staff } : []
 
-            let strandMap: DynamicMap<BeatTime>? = if !noteDynamicEvents.isEmpty {
+            let strandMap: DynamicMap<ScoreTime>? = if !noteDynamicEvents.isEmpty {
                 _makeDynamicMap(noteDynamicEvents)
             } else if !staffEvents.isEmpty {
                 DynamicMapBuilder.dynamicMap(of: partEvents + staffEvents)
@@ -198,7 +198,7 @@ extension MusicXML.Importer {
 
             strandMaps.append(strandMap)
 
-            var noteTable = NoteTable<BeatTime, Pitch>()
+            var noteTable = NoteTable<ScoreTime, Pitch>()
 
             for voice in layout.voices {
                 guard let number = layout.voiceNumbers[voice.id]
@@ -316,12 +316,12 @@ extension MusicXML.Importer {
     // same element. It's placed first so a stable sort keeps it
     // ahead of any real `<sound>` pan event also at `.zero`, letting that
     // more explicit, in-score event take priority when both exist.
-    private static func _makeDefaultPanEvent(_ scorePart: MusicXML.ScorePart) -> (beatTime: BeatTime, pan: Pan)? {
+    private static func _makeDefaultPanEvent(_ scorePart: MusicXML.ScorePart) -> (scoreTime: ScoreTime, pan: Pan)? {
         guard let degree = scorePart.group2.lazy.compactMap(\.midiInstrument?.pan).first,
               let pan = convertToPan(horizontal: degree, vertical: nil)
         else { return nil }
 
-        return (beatTime: .zero, pan: pan)
+        return (scoreTime: .zero, pan: pan)
     }
 
     // The same prev/curr double-insert step `_makeTempoMap` uses below, for
@@ -331,16 +331,16 @@ extension MusicXML.Importer {
     // dynamic is inserted there too. Every event this builds from — a
     // note's own velocity — is a discrete point, so unlike the marks and
     // hairpins `DynamicMapBuilder` takes, none of them is a ramp.
-    private static func _makeDynamicMap(_ events: [(beatTime: BeatTime, dynamic: Dynamic)]) -> DynamicMap<BeatTime> {
-        var dynamicMap = DynamicMap<BeatTime>()
+    private static func _makeDynamicMap(_ events: [(scoreTime: ScoreTime, dynamic: Dynamic)]) -> DynamicMap<ScoreTime> {
+        var dynamicMap = DynamicMap<ScoreTime>()
         var previousDynamic: Dynamic = .mp
 
-        for event in events.sorted(by: { $0.beatTime < $1.beatTime }) {
-            if event.beatTime != .zero {
-                dynamicMap.insert(time: event.beatTime, dynamic: previousDynamic)
+        for event in events.sorted(by: { $0.scoreTime < $1.scoreTime }) {
+            if event.scoreTime != .zero {
+                dynamicMap.insert(time: event.scoreTime, dynamic: previousDynamic)
             }
 
-            dynamicMap.insert(time: event.beatTime, dynamic: event.dynamic)
+            dynamicMap.insert(time: event.scoreTime, dynamic: event.dynamic)
             previousDynamic = event.dynamic
         }
 
@@ -363,8 +363,8 @@ extension MusicXML.Importer {
     // reasserted at the change's own beat position before the new pan is
     // inserted there too.
     private static func _makePanMap(_ scorePart: MusicXML.ScorePart,
-                                    _ events: [(beatTime: BeatTime, pan: Pan)]) -> PanMap<BeatTime> {
-        var panMap = PanMap<BeatTime>()
+                                    _ events: [(scoreTime: ScoreTime, pan: Pan)]) -> PanMap<ScoreTime> {
+        var panMap = PanMap<ScoreTime>()
         let elevation = scorePart.group2.lazy.compactMap(\.midiInstrument?.elevation).first
         let vertical = elevation.flatMap { Pan.Angle(numberValue: Number($0)) } ?? 0
         var previousPan = Pan(vertical: vertical)
@@ -378,17 +378,17 @@ extension MusicXML.Importer {
         // the same way `makeInstrumentTable` falls back to an entry that
         // returns to the default instrument.
         let defaultEvent = _makeDefaultPanEvent(scorePart)
-            ?? (elevation != nil ? (beatTime: BeatTime.zero, pan: Pan.center) : nil)
+            ?? (elevation != nil ? (scoreTime: ScoreTime.zero, pan: Pan.center) : nil)
         let allEvents = defaultEvent.map { [$0] + events } ?? events
 
-        for event in allEvents.sorted(by: { $0.beatTime < $1.beatTime }) {
-            if event.beatTime != .zero {
-                panMap.insert(time: event.beatTime, pan: previousPan)
+        for event in allEvents.sorted(by: { $0.scoreTime < $1.scoreTime }) {
+            if event.scoreTime != .zero {
+                panMap.insert(time: event.scoreTime, pan: previousPan)
             }
 
             let pan = Pan(horizontal: event.pan.horizontal, vertical: vertical)
 
-            panMap.insert(time: event.beatTime, pan: pan)
+            panMap.insert(time: event.scoreTime, pan: pan)
             previousPan = pan
         }
 
@@ -397,11 +397,11 @@ extension MusicXML.Importer {
 
     // Inserted in walk order, so same-time entries — a `change`'s Up then
     // Down — keep their order.
-    private static func _makePedals(_ events: [(beatTime: BeatTime, pedal: Pedal, level: Pedal.Level)]) -> [Pedal: PedalTable<BeatTime>] {
-        var pedals: [Pedal: PedalTable<BeatTime>] = [:]
+    private static func _makePedals(_ events: [(scoreTime: ScoreTime, pedal: Pedal, level: Pedal.Level)]) -> [Pedal: PedalTable<ScoreTime>] {
+        var pedals: [Pedal: PedalTable<ScoreTime>] = [:]
 
         for event in events {
-            pedals[event.pedal, default: PedalTable()].insert(time: event.beatTime,
+            pedals[event.pedal, default: PedalTable()].insert(time: event.scoreTime,
                                                               level: event.level)
         }
 
@@ -414,16 +414,16 @@ extension MusicXML.Importer {
     // change has to be reasserted at the change's own beat position before
     // the new tempo is inserted there too — otherwise the lookup would report
     // the new tempo one instant too early.
-    private static func _makeTempoMap(_ events: [(beatTime: BeatTime, tempo: Tempo)]) -> TempoMap {
+    private static func _makeTempoMap(_ events: [(scoreTime: ScoreTime, tempo: Tempo)]) -> TempoMap {
         var tempoMap = TempoMap()
         var previousTempo: Tempo = .default
 
-        for event in events.sorted(by: { $0.beatTime < $1.beatTime }) {
-            if event.beatTime != .zero {
-                tempoMap.insert(beatTime: event.beatTime, tempo: previousTempo)
+        for event in events.sorted(by: { $0.scoreTime < $1.scoreTime }) {
+            if event.scoreTime != .zero {
+                tempoMap.insert(scoreTime: event.scoreTime, tempo: previousTempo)
             }
 
-            tempoMap.insert(beatTime: event.beatTime, tempo: event.tempo)
+            tempoMap.insert(scoreTime: event.scoreTime, tempo: event.tempo)
             previousTempo = event.tempo
         }
 

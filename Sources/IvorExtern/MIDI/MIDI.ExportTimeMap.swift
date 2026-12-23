@@ -7,7 +7,7 @@ extension MIDI {
     // MARK: Internal Nested Types
 
     // Maps model times to SMF event times on export: `MIDI.TickMap` from
-    // beat times, `MIDI.WallTickMap` from wall times.
+    // score times, `MIDI.WallTickMap` from wall times.
     internal protocol ExportTimeMap: Sendable {
 
         // MARK: Internal Associated Types

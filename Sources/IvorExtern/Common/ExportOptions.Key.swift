@@ -12,7 +12,7 @@ extension ExportOptions {
         /// The ``ExportOptions/fermataMode`` option, for a format that writes sound.
         case fermataMode
 
-        /// The ``MIDIExportOptions/ticksPerQuarterNote`` option, for a beat-time work.
+        /// The ``MIDIExportOptions/ticksPerQuarterNote`` option, for a score-time work.
         case midiTicksPerQuarterNote
 
         /// The ``MIDIExportOptions/timeCodeFrameRate`` and ``MIDIExportOptions/ticksPerFrame``

@@ -14,12 +14,12 @@ struct MusicXMLImporterPendingTieTests {
 extension MusicXMLImporterPendingTieTests {
     @Test
     func init_storesValues() throws {
-        let pending = try MusicXML.Importer.PendingTie(attack: beat(1),
+        let pending = try MusicXML.Importer.PendingTie(attack: scoreTime(1),
                                                        duration: dur(1, 2),
                                                        extras: nil,
                                                        ornamentation: .init(graceBefore: graceFigure("D4")))
 
-        #expect(pending.attack == beat(1))
+        #expect(pending.attack == scoreTime(1))
         #expect(pending.duration == dur(1, 2))
         #expect(pending.extras == nil)
         #expect(pending.ornamentation?.graceBefore != nil)

@@ -16,11 +16,11 @@ extension ABC.Importer.Walker {
         try commitPending(&context)
 
         if context.overlayIndex == 0 {
-            context.overlayMainEnd = context.currentBeatTime
+            context.overlayMainEnd = context.currentScoreTime
         }
 
         context.switchOverlay(to: context.overlayIndex + 1)
-        context.currentBeatTime = context.barStart
+        context.currentScoreTime = context.barStart
         context.lastEvent = nil
     }
 
@@ -34,7 +34,7 @@ extension ABC.Importer.Walker {
         try commitPending(&context)
 
         context.switchOverlay(to: 0)
-        context.currentBeatTime = context.overlayMainEnd ?? context.currentBeatTime
+        context.currentScoreTime = context.overlayMainEnd ?? context.currentScoreTime
         context.overlayMainEnd = nil
     }
 }

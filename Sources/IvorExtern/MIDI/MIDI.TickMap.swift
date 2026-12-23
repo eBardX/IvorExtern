@@ -10,12 +10,12 @@ extension MIDI {
 
     // MARK: Internal Nested Types
 
-    // The exporter's counterpart to `MIDI.BeatMap`: maps beat times (in
+    // The exporter's counterpart to `MIDI.ScoreMap`: maps score times (in
     // whole notes) to SMF event times. With a metrical division, a whole
     // note is a fixed number of ticks (four times the ticks per quarter). With a timecode division, a tick is a fixed fraction of a
-    // second, so a beat time is first converted to seconds through the
+    // second, so a score time is first converted to seconds through the
     // exact tempo changes the exporter writes — the same ones
-    // `MIDI.BeatMap` reads back on import — and only then to ticks, rounding
+    // `MIDI.ScoreMap` reads back on import — and only then to ticks, rounding
     // once.
     internal struct TickMap {
 
@@ -28,21 +28,21 @@ extension MIDI {
         }
 
         internal init(timeCode: MIDI.TimeCode,
-                      tempoChanges: [(beatTime: BeatTime, tempo: MIDI.Tempo)]) {
+                      tempoChanges: [(scoreTime: ScoreTime, tempo: MIDI.Tempo)]) {
             var entries: [Entry] = []
-            var prevBeatTime = BeatTime.zero
+            var prevScoreTime = ScoreTime.zero
             var prevSeconds = Number(0)
-            var prevTempo = MIDI.BeatMap.defaultTempo
+            var prevTempo = MIDI.ScoreMap.defaultTempo
 
-            for (beatTime, tempo) in tempoChanges where tempo.uintValue > 0 {
-                let seconds = prevSeconds + Self._seconds(beatTime.numberValue - prevBeatTime.numberValue,
+            for (scoreTime, tempo) in tempoChanges where tempo.uintValue > 0 {
+                let seconds = prevSeconds + Self._seconds(scoreTime.numberValue - prevScoreTime.numberValue,
                                                           prevTempo)
 
-                entries.append(Entry(beatTime: beatTime,
+                entries.append(Entry(scoreTime: scoreTime,
                                      seconds: seconds,
                                      tempo: tempo.uintValue))
 
-                prevBeatTime = beatTime
+                prevScoreTime = scoreTime
                 prevSeconds = seconds
                 prevTempo = tempo.uintValue
             }
@@ -66,20 +66,20 @@ extension MIDI.TickMap {
 
     // MARK: Internal Instance Subscripts
 
-    internal subscript(beatTime: BeatTime) -> MIDI.EventTime? {
+    internal subscript(scoreTime: ScoreTime) -> MIDI.EventTime? {
         if let tickRate {
-            return convertToMIDIEventTime(beatTime, tickRate)
+            return convertToMIDIEventTime(scoreTime, tickRate)
         }
 
         guard let ticksPerSecond
         else { return nil }
 
-        let seconds: Number = if let entry = entries.last(where: { $0.beatTime <= beatTime }) {
-            entry.seconds + Self._seconds(beatTime.numberValue - entry.beatTime.numberValue,
+        let seconds: Number = if let entry = entries.last(where: { $0.scoreTime <= scoreTime }) {
+            entry.seconds + Self._seconds(scoreTime.numberValue - entry.scoreTime.numberValue,
                                           entry.tempo)
         } else {
-            Self._seconds(beatTime.numberValue,
-                          MIDI.BeatMap.defaultTempo)
+            Self._seconds(scoreTime.numberValue,
+                          MIDI.ScoreMap.defaultTempo)
         }
 
         let ticks = round(seconds * ticksPerSecond).exact
@@ -106,14 +106,14 @@ extension MIDI.TickMap: MIDI.ExportTimeMap {
 
     // MARK: Internal Instance Methods
 
-    internal func eventTime(at time: BeatTime) -> MIDI.EventTime? {
+    internal func eventTime(at time: ScoreTime) -> MIDI.EventTime? {
         self[time]
     }
 
-    internal func releaseTime(attack: BeatTime,
-                              duration: BeatDuration) throws(MIDI.Error) -> BeatTime {
+    internal func releaseTime(attack: ScoreTime,
+                              duration: ScoreDuration) throws(MIDI.Error) -> ScoreTime {
         guard duration > 0
-        else { throw MIDI.Error.invalidBeatDuration(duration) }
+        else { throw MIDI.Error.invalidScoreDuration(duration) }
 
         return attack + duration
     }

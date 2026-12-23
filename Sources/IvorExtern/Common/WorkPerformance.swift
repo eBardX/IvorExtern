@@ -93,7 +93,7 @@ private import XestiNumbers
 /// grace notes, trills, mordents, tremolos and rolls, fermata holds and
 /// caesura pauses sound only in a rendered work (see
 /// ``/IvorModel/Work/rendered(options:)``). So a caller renders the work
-/// first — while it’s still in beat time, where tempo-relative defaults can
+/// first — while it’s still in score time, where tempo-relative defaults can
 /// use its tempo map — then converts the rendered work to keyboard pitch and
 /// wall time, and makes the performance from that. A rendered grace note is
 /// a note like any other: it plays on its part’s channel, sounds under

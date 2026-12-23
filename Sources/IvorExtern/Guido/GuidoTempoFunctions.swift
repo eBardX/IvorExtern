@@ -13,11 +13,11 @@ private import XestiTools
 // two of them an `\accelBegin` or `\ritBegin` after the first's and its end
 // before the second's. Tempos are compared as they're written, since a whole
 // number of beats may hide a small difference.
-internal func convertToGuidoTempoTags(_ tempoMap: TempoMap) -> [(BeatTime, GMNTag)] {
+internal func convertToGuidoTempoTags(_ tempoMap: TempoMap) -> [(ScoreTime, GMNTag)] {
     let tempos = tempoMap.compactMap { entry in
-        convertToGuidoTempo(entry.tempo, text: stringValue(entry.extras, .tempoText)).map { (entry.beatTime, $0) }
+        convertToGuidoTempo(entry.tempo, text: stringValue(entry.extras, .tempoText)).map { (entry.scoreTime, $0) }
     }
-    var tags: [(BeatTime, GMNTag)] = []
+    var tags: [(ScoreTime, GMNTag)] = []
     var identValue: UInt = 1
 
     for (index, (time, tempo)) in tempos.enumerated() {
@@ -55,18 +55,18 @@ internal func convertToMetronome(text: String) -> (metronome: GMNTempo.Metronome
     return (metronome, text.replacingCharacters(in: match.range, with: "").normalizingWhitespace())
 }
 
-// What a `\tempo` tag says, at `beatTime`. Its `bpm` is its tempo, or failing
+// What a `\tempo` tag says, at `scoreTime`. Its `bpm` is its tempo, or failing
 // that a mark in its text (see `convertToMetronome(text:)`). `nil` for a note
 // equivalence, which states no tempo, or a tag that says nothing.
 internal func convertToTempoEvent(_ tag: GMNTempo,
-                                  at beatTime: BeatTime) -> Guido.Importer.TempoEvent? {
+                                  at scoreTime: ScoreTime) -> Guido.Importer.TempoEvent? {
     if let metronome = tag.metronome {
-        return convertToTempo(metronome).map { Guido.Importer.TempoEvent(beatTime: beatTime, tempo: $0, text: tag.tempo.nilIfEmpty) }
+        return convertToTempo(metronome).map { Guido.Importer.TempoEvent(scoreTime: scoreTime, tempo: $0, text: tag.tempo.nilIfEmpty) }
     }
 
     if let mark = convertToMetronome(text: tag.tempo) {
-        return convertToTempo(mark.metronome).map { Guido.Importer.TempoEvent(beatTime: beatTime, tempo: $0, text: mark.text.nilIfEmpty) }
+        return convertToTempo(mark.metronome).map { Guido.Importer.TempoEvent(scoreTime: scoreTime, tempo: $0, text: mark.text.nilIfEmpty) }
     }
 
-    return tag.tempo.nilIfEmpty.map { Guido.Importer.TempoEvent(beatTime: beatTime, tempo: nil, text: $0) }
+    return tag.tempo.nilIfEmpty.map { Guido.Importer.TempoEvent(scoreTime: scoreTime, tempo: nil, text: $0) }
 }

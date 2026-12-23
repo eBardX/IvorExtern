@@ -23,10 +23,10 @@ extension OverlapCase {
 
     // A 4/4 work in one part, `Piano`, with these notes.
     internal func work() throws -> Work {
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
         for (attack, duration, pitch) in notes {
-            noteTable.insert(attack: BeatTime.zero + .quarter * Number(attack),
+            noteTable.insert(attack: ScoreTime.zero + .quarter * Number(attack),
                              duration: .quarter * Number(duration),
                              pitch: Pitch(stringLiteral: pitch))
         }
@@ -36,14 +36,14 @@ extension OverlapCase {
             try keyTable([(0, key(0)), (Number(numerator: 1, denominator: 2), key(1))])
 
         default:
-            KeyTable<BeatTime>()
+            KeyTable<ScoreTime>()
         }
 
         return try Work(name: "Overlap",
-                        content: .standardBeat([Part(name: "Piano", noteTable: noteTable)],
-                                               TempoMap(),
-                                               meterTable(summary: ["0 4/4"]),
-                                               keyTable),
+                        content: .standardScore([Part(name: "Piano", noteTable: noteTable)],
+                                                TempoMap(),
+                                                meterTable(summary: ["0 4/4"]),
+                                                keyTable),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
     }

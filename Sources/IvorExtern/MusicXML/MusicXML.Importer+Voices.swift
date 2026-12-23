@@ -19,7 +19,7 @@ extension MusicXML.Importer {
     // there is one (see `voiceEntry(for:readsOctaveDown:)`), under the file's
     // labels. Parts that share a generic definition each get their own
     // choice. A definition no part plays any more is dropped.
-    internal static func chooseVoices(in parts: inout [Part<BeatTime, Pitch>],
+    internal static func chooseVoices(in parts: inout [Part<ScoreTime, Pitch>],
                                       instruments: InstrumentCollector) {
         let genericIDs = instruments.genericVoiceIDs
 
@@ -139,7 +139,7 @@ extension MusicXML.Importer {
 
     private static func _replace(_ instrumentID: InstrumentID,
                                  with replacementID: InstrumentID,
-                                 in table: inout InstrumentTable<BeatTime>) {
+                                 in table: inout InstrumentTable<ScoreTime>) {
         for entry in Array(table) where entry.instrumentID == instrumentID {
             table.update(entryID: entry.entryID,
                          instrumentID: replacementID,

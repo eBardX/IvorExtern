@@ -46,7 +46,7 @@ extension ABCImporterWalkerTests {
 
         let results = try walker.walk(tune, fileHeader: tunebook.fileHeader)
 
-        var durations: [BeatDuration] = []
+        var durations: [ScoreDuration] = []
 
         for note in results[0].context.noteTable {
             durations.append(note.duration)
@@ -107,7 +107,7 @@ extension ABCImporterWalkerTests {
         let events = results[0].context.dynamicEvents
 
         #expect(events.count == 1)
-        #expect(events.first?.beatTime == .zero)
+        #expect(events.first?.scoreTime == .zero)
         #expect(events.first?.kind == .mark(.mf))
     }
 
@@ -129,8 +129,8 @@ extension ABCImporterWalkerTests {
         //
         #expect(notes.count == 4)
         #expect(notes.allSatisfy { $0.ornamentation == nil })
-        #expect(context.markTable.map(\.time) == [BeatTime(numberValue: Number(numerator: 1, denominator: 4))])
-        #expect(context.markTable.first?.mark.span == BeatDuration(numberValue: Number(numerator: 1, denominator: 4)))
+        #expect(context.markTable.map(\.time) == [ScoreTime(numberValue: Number(numerator: 1, denominator: 4))])
+        #expect(context.markTable.first?.mark.span == ScoreDuration(numberValue: Number(numerator: 1, denominator: 4)))
     }
 
     @Test
@@ -178,7 +178,7 @@ extension ABCImporterWalkerTests {
         let results = try walker.walk(tune, fileHeader: tunebook.fileHeader)
         let events = results[0].context.dynamicEvents
 
-        #expect(events == [DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: beat(1, 2)))])
+        #expect(events == [DynamicEvent(scoreTime: .zero, kind: .hairpin(direction: .crescendo, end: scoreTime(1, 2)))])
     }
 
     @Test
@@ -235,7 +235,7 @@ extension ABCImporterWalkerTests {
             Z2|C3|
             """)
 
-        #expect(notes.map(\.attack) == [beat(3, 2)])
+        #expect(notes.map(\.attack) == [scoreTime(3, 2)])
     }
 
     @Test
@@ -306,7 +306,7 @@ extension ABCImporterWalkerTests {
         let results = try walker.walk(tune, fileHeader: tunebook.fileHeader)
         let sustain = results[0].context.sustainTable
 
-        #expect(sustain.map(\.time) == [beat(1, 4), beat(1, 2)])
+        #expect(sustain.map(\.time) == [scoreTime(1, 4), scoreTime(1, 2)])
         #expect(sustain.map(\.level) == [.down, .up])
     }
 
@@ -340,7 +340,7 @@ extension ABCImporterWalkerTests {
         let events = results[0].context.dynamicEvents
 
         #expect(events.count == 1)
-        #expect(events.first?.beatTime == beat(1, 4))
+        #expect(events.first?.scoreTime == scoreTime(1, 4))
         #expect(events.first?.kind == .mark(.ff))
     }
 
@@ -423,7 +423,7 @@ extension ABCImporterWalkerTests {
 
         let results = try walker.walk(tune, fileHeader: tunebook.fileHeader)
 
-        var notes: [(pitch: Pitch, duration: BeatDuration)] = []
+        var notes: [(pitch: Pitch, duration: ScoreDuration)] = []
 
         for note in results[0].context.noteTable {
             notes.append((note.startPitch, note.duration))
@@ -464,7 +464,7 @@ extension ABCImporterWalkerTests {
         let events = results[0].context.dynamicEvents
 
         #expect(events.count == 1)
-        #expect(events.first?.beatTime == .zero)
+        #expect(events.first?.scoreTime == .zero)
         #expect(events.first?.kind == .text("sfz"))
     }
 

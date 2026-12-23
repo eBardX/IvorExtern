@@ -41,7 +41,7 @@ extension StrandImportFunctionsTests {
 
     @Test
     func collapsedDynamicMaps_emptyPartMap_takesTheFirstStrandMap() {
-        let collapsed = collapsedDynamicMaps(partMap: DynamicMap<BeatTime>(),
+        let collapsed = collapsedDynamicMaps(partMap: DynamicMap<ScoreTime>(),
                                              strandMaps: [dynamicMap(.p), nil])
 
         #expect(collapsed.partMap.map(\.dynamic) == [.p])
@@ -71,10 +71,10 @@ extension StrandImportFunctionsTests {
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.c4])), Strand()])
         let work = Work(name: "W",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
-        let parts = try #require(standardBeatParts(of: droppingEmptyStrands(work)))
+        let parts = try #require(standardScoreParts(of: droppingEmptyStrands(work)))
 
         #expect(parts.map(\.strands.count) == [1])
     }
@@ -83,13 +83,13 @@ extension StrandImportFunctionsTests {
     func hasSameEntries_dynamicMaps() {
         #expect(hasSameEntries(dynamicMap(.f), dynamicMap(.f)))
         #expect(!hasSameEntries(dynamicMap(.f), dynamicMap(.p)))
-        #expect(!hasSameEntries(dynamicMap(.f), DynamicMap<BeatTime>()))
+        #expect(!hasSameEntries(dynamicMap(.f), DynamicMap<ScoreTime>()))
     }
 
     @Test
     func hasSameEntries_instrumentTables() {
         #expect(hasSameEntries(violinTable(), violinTable()))
-        #expect(!hasSameEntries(violinTable(), InstrumentTable<BeatTime>()))
+        #expect(!hasSameEntries(violinTable(), InstrumentTable<ScoreTime>()))
     }
 
     @Test
@@ -167,15 +167,15 @@ extension StrandImportFunctionsTests {
 
     @Test
     func mergedMarkTables_keepsOneCopyOfCoincidingMarks() {
-        var upper = MarkTable<BeatTime>()
-        var lower = MarkTable<BeatTime>()
+        var upper = MarkTable<ScoreTime>()
+        var lower = MarkTable<ScoreTime>()
 
-        upper.insert(time: beat(1, 2), mark: .caesura(nil))
-        lower.insert(time: beat(1, 2), mark: .caesura(nil))
-        lower.insert(time: beat(1), mark: .caesura(nil))
+        upper.insert(time: scoreTime(1, 2), mark: .caesura(nil))
+        lower.insert(time: scoreTime(1, 2), mark: .caesura(nil))
+        lower.insert(time: scoreTime(1), mark: .caesura(nil))
 
         let merged = mergedMarkTables([upper, lower])
 
-        #expect(merged.map(\.time) == [beat(1, 2), beat(1)])
+        #expect(merged.map(\.time) == [scoreTime(1, 2), scoreTime(1)])
     }
 }

@@ -19,7 +19,7 @@ extension MusicXML.Exporter {
 
         internal let firstID: String?
         internal let midiInstruments: [String: MXLMidiInstrument]
-        internal let strandTimelines: [[(time: BeatTime, id: String)]]
+        internal let strandTimelines: [[(time: ScoreTime, id: String)]]
     }
 }
 
@@ -31,7 +31,7 @@ extension MusicXML.Exporter.PartInstruments {
 
     // Each change of a strand's instrument after the start, as the `<sound>`
     // that makes it.
-    internal func changes(forStrand index: Int) -> [(BeatTime, MXLSound)] {
+    internal func changes(forStrand index: Int) -> [(ScoreTime, MXLSound)] {
         guard strandTimelines.indices.contains(index)
         else { return [] }
 
@@ -47,7 +47,7 @@ extension MusicXML.Exporter.PartInstruments {
     // there, or none if that's the part's first, which a note naming none
     // plays.
     internal func instrument(forStrand index: Int,
-                             at time: BeatTime) -> MXLInstrument? {
+                             at time: ScoreTime) -> MXLInstrument? {
         guard strandTimelines.indices.contains(index),
               let id = strandTimelines[index].last(where: { $0.time <= time })?.id ?? strandTimelines[index].first?.id,
               id != firstID

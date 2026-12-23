@@ -30,7 +30,7 @@ extension GuidoImporterWalkerOrnamentsTests {
             { [ \arpeggio<direction="down">({c1/4, e, g}) \arpeggio({c, e}) ],
               [ \arpeggio({c0/2, e}) ] }
             """#)
-        let parts = try #require(standardBeatParts(of: work))
+        let parts = try #require(standardScoreParts(of: work))
         let groups = parts.map { $0.mergedNoteTable.map { $0.ornamentation?.arpeggio?.group.uintValue } }
         let directions = parts[0].mergedNoteTable.map { $0.ornamentation?.arpeggio?.direction }
 
@@ -170,7 +170,7 @@ extension GuidoImporterWalkerOrnamentsTests {
         let notes = try guidoNotes(#"[ \tremolo<pitch="g", speed=16>(c1/4) e/4 ]"#)
         let strokes = try #require(TremoloStrokes(uintValue: 2))
 
-        #expect(notes.map(\.attack) == [.zero, beat(1, 2)])
+        #expect(notes.map(\.attack) == [.zero, scoreTime(1, 2)])
         #expect(notes.map(\.duration) == [dur(1, 2), dur(1, 4)])
         #expect(notes.first?.ornamentation?.ornament?.sign == .tremolo(.measured(strokes)))
         #expect(notes.first?.ornamentation?.ornament?.partner == .pitches([.g4]))
@@ -209,7 +209,7 @@ extension GuidoImporterWalkerOrnamentsTests {
         let warnings = WarningCollector()
         let file = FileWrapper(regularFileWithContents: Data(#"[ \trill<note="b", detune=0.5>(a1/4) ]"#.utf8))
         let work = try #require(Guido.Importer().read(from: file, as: .gmn, warnings: warnings).first)
-        let notes = try #require(standardBeatParts(of: work)?.first).mergedNoteTable
+        let notes = try #require(standardScoreParts(of: work)?.first).mergedNoteTable
 
         #expect(notes.first?.ornamentation?.ornament?.partner == .step(.above, written: nil))
         #expect(warnings.warnings == [ExternWarning(kind: .droppedExecution, count: 1, workIndex: 0)])

@@ -14,7 +14,7 @@ extension DynamicMapBuilder {
         // MARK: Internal Instance Properties
 
         internal let direction: DynamicEvent.Direction
-        internal let end: BeatTime
+        internal let end: ScoreTime
         internal let staff: UInt?
 
         internal var level: Dynamic

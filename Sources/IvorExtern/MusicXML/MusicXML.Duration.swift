@@ -4,7 +4,7 @@ internal import XestiNumbers
 
 // A whole-note-fraction duration or onset, wrapping `Number` rather than
 // aliasing it directly — matching `Guido.Duration`/`ABC.Duration` — so this
-// type doesn't collide with those formats' own `convertToBeatDuration`
+// type doesn't collide with those formats' own `convertToScoreDuration`
 // overloads. Unlike an ABC or Guido duration, a `MusicXML.Duration` also
 // represents an absolute onset measured from the start of the score, so a
 // numerator of zero (the score start) is valid.

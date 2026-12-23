@@ -11,14 +11,14 @@ private import XestiTools
 
 // MARK: Internal Functions
 
-// A JohnnySonic beat is a quarter note, and beat times and durations count
+// A JohnnySonic beat is a quarter note, and score times and durations count
 // whole notes, so every conversion between them is a factor of 4.
-internal func convertToBeatDuration(_ duration: Double) -> BeatDuration {
-    BeatDuration(Number(duration) / 4)
+internal func convertToScoreDuration(_ duration: Double) -> ScoreDuration {
+    ScoreDuration(Number(duration) / 4)
 }
 
-internal func convertToBeatTime(_ beat: Double) -> BeatTime {
-    BeatTime(Number(beat) / 4)
+internal func convertToScoreTime(_ beat: Double) -> ScoreTime {
+    ScoreTime(Number(beat) / 4)
 }
 
 internal func convertToDynamic(_ volume: Double) -> Dynamic? {
@@ -32,8 +32,8 @@ internal func convertToFrequency(_ hertz: Double) -> Frequency? {
     Frequency(numberValue: Number(hertz))
 }
 
-internal func convertToJohnnySonicBeat(_ beatTime: BeatTime) -> JohnnySonic.Beat {
-    beatTime.doubleValue * 4
+internal func convertToJohnnySonicBeat(_ scoreTime: ScoreTime) -> JohnnySonic.Beat {
+    scoreTime.doubleValue * 4
 }
 
 // DKM defines no metadata at all — only comments — so the work's info
@@ -90,8 +90,8 @@ internal func convertToJohnnySonicComments(_ info: Work.Info) -> [String] {
     return comments
 }
 
-internal func convertToJohnnySonicDuration(_ beatDuration: BeatDuration) -> JohnnySonic.Duration {
-    beatDuration.doubleValue * 4
+internal func convertToJohnnySonicDuration(_ scoreDuration: ScoreDuration) -> JohnnySonic.Duration {
+    scoreDuration.doubleValue * 4
 }
 
 internal func convertToJohnnySonicLocation(_ pan: Pan) -> JohnnySonic.Location {

@@ -18,9 +18,9 @@ extension ExportBarTests {
                             isPickup: false,
                             length: dur(3, 4),
                             meter: meter("3/4"),
-                            start: beat(2))
+                            start: scoreTime(2))
 
-        #expect(bar.end == beat(11, 4))
+        #expect(bar.end == scoreTime(11, 4))
     }
 
     @Test
@@ -32,6 +32,6 @@ extension ExportBarTests {
                             meter: meter("4/4"),
                             start: .zero)
 
-        #expect(bar.end == beat(1, 4))
+        #expect(bar.end == scoreTime(1, 4))
     }
 }

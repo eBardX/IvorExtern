@@ -23,7 +23,7 @@ extension MusicXMLBeamFunctionsTests {
     @Test
     func write_shortNotes_areBeamed() throws {
         let noteTable = try exportVoiceNotes("C5 0 2, E5 0 2, D5 2 1, E5 3 1, F5 4 12")
-        let score = try MusicXML.Exporter().convert(standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)]))
+        let score = try MusicXML.Exporter().convert(standardScoreWork(parts: [Part(name: "P", noteTable: noteTable)]))
         let beams = score.parts.flatMap(\.measures).flatMap(\.items).compactMap { item -> [MXLBeamValue]? in
             guard case let .note(note) = item
             else { return nil }

@@ -11,7 +11,7 @@ private import XestiTools
 // convention: entries at the *same* time are an instantaneous step, and
 // two entries at *different* times and levels are a ramp.
 internal enum DynamicShape {
-    case mark(time: BeatTime, dynamic: Dynamic, mark: String?)
+    case mark(time: ScoreTime, dynamic: Dynamic, mark: String?)
     case ramp(Ramp)
 }
 
@@ -54,12 +54,12 @@ extension DynamicShape {
     //
     // A mark that names no level doesn't end a ramp it's in the middle of, as
     // long as its entry is still at the level the ramp has there.
-    internal static func shapes(of dynamicMap: DynamicMap<BeatTime>) -> [Self] {
+    internal static func shapes(of dynamicMap: DynamicMap<ScoreTime>) -> [Self] {
         let entries = Array(dynamicMap)
         var shapes: [Self] = []
-        var level = DynamicMap<BeatTime>.defaultDynamic
+        var level = DynamicMap<ScoreTime>.defaultDynamic
         var isWritten = false
-        var innerEnd: BeatTime?
+        var innerEnd: ScoreTime?
 
         for (index, entry) in entries.enumerated() {
             let mark = _markText(entry)
@@ -119,7 +119,7 @@ extension DynamicShape {
     // Whether the level of the entry at `index`, which has a literal text, was
     // marked just before it, at the same time.
     private static func _hasMarkedLevel(at index: Int,
-                                        in entries: [DynamicMap<BeatTime>.Entry]) -> Bool {
+                                        in entries: [DynamicMap<ScoreTime>.Entry]) -> Bool {
         guard index > 0
         else { return false }
 
@@ -131,11 +131,11 @@ extension DynamicShape {
             && !_isUnmarked(previous)
     }
 
-    private static func _isUnmarked(_ entry: DynamicMap<BeatTime>.Entry) -> Bool {
+    private static func _isUnmarked(_ entry: DynamicMap<ScoreTime>.Entry) -> Bool {
         stringValue(entry.extras, .dynamicMark)?.isEmpty == true
     }
 
-    private static func _markText(_ entry: DynamicMap<BeatTime>.Entry) -> String? {
+    private static func _markText(_ entry: DynamicMap<ScoreTime>.Entry) -> String? {
         guard let text = stringValue(entry.extras, .dynamicMark),
               !text.isEmpty
         else { return nil }
@@ -146,7 +146,7 @@ extension DynamicShape {
     // The entry after the one at `index`, past any that only hold a mark in the middle of the
     // ramp to it.
     private static func _rampEnd(from index: Int,
-                                 in entries: [DynamicMap<BeatTime>.Entry]) -> DynamicMap<BeatTime>.Entry? {
+                                 in entries: [DynamicMap<ScoreTime>.Entry]) -> DynamicMap<ScoreTime>.Entry? {
         guard index + 1 < entries.count
         else { return nil }
 
@@ -159,7 +159,7 @@ extension DynamicShape {
             end += 1
         }
 
-        var ramp = DynamicMap<BeatTime>()
+        var ramp = DynamicMap<ScoreTime>()
 
         ramp.insert(time: start.time, dynamic: start.dynamic)
         ramp.insert(time: entries[end].time, dynamic: entries[end].dynamic)
@@ -171,7 +171,7 @@ extension DynamicShape {
     }
 
     // The words `entry` starts a ramp with, unless they no longer say which way it goes.
-    private static func _words(_ entry: DynamicMap<BeatTime>.Entry,
+    private static func _words(_ entry: DynamicMap<ScoreTime>.Entry,
                                direction: DynamicEvent.Direction) -> String? {
         stringValue(entry.extras, .dynamicWords).flatMap { DynamicWords($0)?.direction == direction ? $0 : nil }
     }

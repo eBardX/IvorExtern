@@ -25,12 +25,12 @@ extension Guido.Exporter {
 
         // MARK: Internal Initializers
 
-        internal init(markTable: MarkTable<BeatTime>,
+        internal init(markTable: MarkTable<ScoreTime>,
                       partIndex: Int,
                       hidesRests: Bool,
                       sharedRolls: [RollKey: Int],
-                      sliceStarts: Set<BeatTime>,
-                      barTimes: Set<BeatTime>,
+                      sliceStarts: Set<ScoreTime>,
+                      barTimes: Set<ScoreTime>,
                       warnings: WarningCollector,
                       workIndex: Int?) {
             self.fermataMarks = FermataMarkPlacements(markTable,
@@ -56,7 +56,7 @@ extension Guido.Exporter {
         private let warnings: WarningCollector
         private let workIndex: Int?
 
-        private var carriedFigure: NoteTable<BeatTime, Pitch>.GraceFigure?
+        private var carriedFigure: NoteTable<ScoreTime, Pitch>.GraceFigure?
     }
 }
 
@@ -69,7 +69,7 @@ extension Guido.Exporter.OrnamentWriter {
     // A bar line at `time`, wrapped in `\fermata` if a fermata mark ends
     // there.
     internal func barLineSymbol(_ barLine: GMNBarLine,
-                                at time: BeatTime) -> GMNSymbol {
+                                at time: ScoreTime) -> GMNSymbol {
         let symbol = GMNSymbol.tag(.barLine(barLine))
 
         guard let fermata = fermataMarks.beforeBar[time],
@@ -112,7 +112,7 @@ extension Guido.Exporter.OrnamentWriter {
             _report(.droppedExecution)
         }
 
-        let defaultLength = BeatDuration(numberValue: Number(numerator: 1, denominator: events.count == 1 ? 8 : 16)) ?? .zero
+        let defaultLength = ScoreDuration(numberValue: Number(numerator: 1, denominator: events.count == 1 ? 8 : 16)) ?? .zero
         var body: [GMNSymbol] = []
 
         for event in events {
@@ -149,7 +149,7 @@ extension Guido.Exporter.OrnamentWriter {
     // with the partner as the tremolo's `pitch`; `nil` for anything else,
     // or a half Guido can't write.
     internal func twoNoteTremoloSymbols(_ slice: ExportSlice,
-                                        duration: BeatDuration) throws(Guido.Error) -> [GMNSymbol]? {
+                                        duration: ScoreDuration) throws(Guido.Error) -> [GMNSymbol]? {
         guard slice.tones.count == 1,
               let tone = slice.tones.first,
               tone.attack == slice.start,
@@ -180,8 +180,8 @@ extension Guido.Exporter.OrnamentWriter {
     // `start`, innermost first.
     internal func wrapOrnaments(_ symbols: [GMNSymbol],
                                 attackedTones: [ExportTone],
-                                start: BeatTime,
-                                duration: BeatDuration,
+                                start: ScoreTime,
+                                duration: ScoreDuration,
                                 includesOrnament: Bool) -> [GMNSymbol] {
         var wrapped = symbols
 
@@ -225,7 +225,7 @@ extension Guido.Exporter.OrnamentWriter {
     // A rest's symbols, wrapped in `\fermata` if a fermata mark starts at
     // `start`.
     internal func wrapRest(_ symbols: [GMNSymbol],
-                           at start: BeatTime) -> [GMNSymbol] {
+                           at start: ScoreTime) -> [GMNSymbol] {
         guard let fermata = fermataMarks.atStart[start],
               let tag = Self._fermataTag(fermata, body: symbols)
         else { return symbols }
@@ -237,7 +237,7 @@ extension Guido.Exporter.OrnamentWriter {
 
     // A fermata's shape as guidolib's `type`: the very short and very long
     // shapes have none of their own, so they're written as short and long.
-    private static func _fermataTag(_ fermata: Fermata<BeatTime>,
+    private static func _fermataTag(_ fermata: Fermata<ScoreTime>,
                                     body: [GMNSymbol]) -> GMNTag? {
         let type: String? = switch fermata.shape {
         case .long,
@@ -256,7 +256,7 @@ extension Guido.Exporter.OrnamentWriter {
     }
 
     // `n` if `duration` is a 1/n note, as `\trill`'s `dur` writes it.
-    private static func _reciprocal(_ duration: BeatDuration) -> Int? {
+    private static func _reciprocal(_ duration: ScoreDuration) -> Int? {
         let value = duration.numberValue
 
         guard value.isRational,
@@ -271,8 +271,8 @@ extension Guido.Exporter.OrnamentWriter {
     // A trill or mordent tag: a written partner as `note`, a rate of 1/n
     // notes as `dur`, and a mordent's side and number of alternations (one,
     // or two for `prallprall` and `prallinverted`) as `type`.
-    private func _ornamentTag(_ ornament: NoteTable<BeatTime, Pitch>.Ornament,
-                              duration: BeatDuration,
+    private func _ornamentTag(_ ornament: NoteTable<ScoreTime, Pitch>.Ornament,
+                              duration: ScoreDuration,
                               body: [GMNSymbol]) -> GMNTag? {
         switch (ornament.sign, ornament.partner) {
         case let (.mordent?, .step(side, written)),
@@ -340,10 +340,10 @@ extension Guido.Exporter.OrnamentWriter {
     // its strokes beyond the `written` note's flags or beams (from one to
     // four). An unmeasured tremolo is written with three strokes and no
     // speed. A rate is dropped.
-    private func _tremoloTag(_ kind: NoteTable<BeatTime, Pitch>.Ornament.TremoloKind,
+    private func _tremoloTag(_ kind: NoteTable<ScoreTime, Pitch>.Ornament.TremoloKind,
                              pitch: String?,
-                             written: BeatDuration,
-                             execution: NoteTable<BeatTime, Pitch>.OrnamentExecution?,
+                             written: ScoreDuration,
+                             execution: NoteTable<ScoreTime, Pitch>.OrnamentExecution?,
                              body: [GMNSymbol]) -> GMNTag? {
         if !(execution?.isEmpty ?? true) {
             _report(.droppedExecution)

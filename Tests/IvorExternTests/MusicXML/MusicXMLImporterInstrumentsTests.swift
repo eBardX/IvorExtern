@@ -37,7 +37,7 @@ extension MusicXMLImporterInstrumentsTests {
     func read_barePart_isMatchedByItsName(names: String,
                                           expected: String?) throws {
         let work = try readMusicXMLBareParts([names])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(try openingCatalogIDs(of: work) == [expected])
         #expect(part.instrumentTable.isEmpty == (expected == nil))
@@ -47,7 +47,7 @@ extension MusicXMLImporterInstrumentsTests {
     @Test
     func read_barePart_keepsThePartLabels() throws {
         let work = try readMusicXMLBareParts(["<part-name>Flute 1</part-name><part-abbreviation>Fl. 1</part-abbreviation>"])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let instrumentID = try #require(part.instrumentTable.first?.instrumentID)
         let instrument = try #require(work.instruments[instrumentID])
 
@@ -77,7 +77,7 @@ extension MusicXMLImporterInstrumentsTests {
             <note><pitch><step>C</step><octave>6</octave></pitch><duration>4</duration><instrument id="P1-I2"/>\
             <type>whole</type></note></measure></part>
             """))
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(part.instrumentTable.map(\.time) == [.zero])
         #expect(instrumentNames(part.instrumentTable, in: work) == ["Piccolo"])
@@ -103,9 +103,9 @@ extension MusicXMLImporterInstrumentsTests {
             <note><pitch><step>C</step><octave>6</octave></pitch><duration>4</duration><instrument id="P1-I2"/>\
             <type>whole</type></note></measure></part>
             """))
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
-        #expect(part.instrumentTable.map(\.time) == [.zero, beat(3, 4)])
+        #expect(part.instrumentTable.map(\.time) == [.zero, scoreTime(3, 4)])
         #expect(instrumentNames(part.instrumentTable, in: work) == ["Flute", "Piccolo"])
         #expect(part.strands.allSatisfy { $0.instrumentTable == nil })
     }
@@ -128,7 +128,7 @@ extension MusicXMLImporterInstrumentsTests {
             <note><pitch><step>F</step><octave>5</octave></pitch><duration>1</duration><instrument id="P1-I2"/>\
             <type>quarter</type></note></measure></part>
             """))
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(instrumentNames(part.instrumentTable, in: work) == ["Piccolo"])
         #expect(warnings.map(\.kind) == [.mixedStrandInstruments])
@@ -151,7 +151,7 @@ extension MusicXMLImporterInstrumentsTests {
             <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><instrument id="P1-I2"/>\
             <voice>5</voice><type>whole</type><staff>2</staff></note></measure></part>
             """))
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(part.strands.map(\.balance) == [0, -12])
         #expect(part.strands.allSatisfy { $0.instrumentTable == nil })
@@ -175,7 +175,7 @@ extension MusicXMLImporterInstrumentsTests {
             <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note>\
             </measure></part>
             """))
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(part.strands.map(\.balance) == [balance])
         #expect(part.instrumentTable.isEmpty)
@@ -198,7 +198,7 @@ extension MusicXMLImporterInstrumentsTests {
             <note><pitch><step>C</step><octave>6</octave></pitch><duration>2</duration><instrument id="P1-I2"/>\
             <type>half</type></note></measure></part>
             """))
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(part.strands.map(\.balance) == [0])
         #expect(warnings.map(\.kind) == [.ignoredVolumeChange])
@@ -207,7 +207,7 @@ extension MusicXMLImporterInstrumentsTests {
 
     @Test
     func roundTrip_balanceAboveFour_losesItsTop() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Piano"))
@@ -215,32 +215,32 @@ extension MusicXMLImporterInstrumentsTests {
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.c5]), balance: 12)],
                         instrumentTable: instrumentTable)
-        let back = try readMusicXMLText(writeMusicXML(standardBeatWork(parts: [part])))
-        let backPart = try #require(standardBeatParts(of: back)?.first)
+        let back = try readMusicXMLText(writeMusicXML(standardScoreWork(parts: [part])))
+        let backPart = try #require(standardScoreParts(of: back)?.first)
 
         #expect(backPart.strands.map(\.balance) == [4])
     }
 
     @Test
     func roundTrip_instrumentChanges_keepTheirTimes() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero, instrumentID: instrumentID("Flute"))
-        instrumentTable.insert(time: beat(2, 4), instrumentID: instrumentID("Piccolo"))
-        instrumentTable.insert(time: beat(3, 4), instrumentID: instrumentID("Flute"))
+        instrumentTable.insert(time: scoreTime(2, 4), instrumentID: instrumentID("Piccolo"))
+        instrumentTable.insert(time: scoreTime(3, 4), instrumentID: instrumentID("Flute"))
 
         let part = Part(name: "Flute", noteTable: quarterNotes([.c5, .d5, .e5, .f5]), instrumentTable: instrumentTable)
-        let back = try readMusicXMLText(writeMusicXML(standardBeatWork(parts: [part])))
-        let backPart = try #require(standardBeatParts(of: back)?.first)
+        let back = try readMusicXMLText(writeMusicXML(standardScoreWork(parts: [part])))
+        let backPart = try #require(standardScoreParts(of: back)?.first)
 
-        #expect(backPart.instrumentTable.map(\.time) == [.zero, beat(2, 4), beat(3, 4)])
+        #expect(backPart.instrumentTable.map(\.time) == [.zero, scoreTime(2, 4), scoreTime(3, 4)])
         #expect(instrumentNames(backPart.instrumentTable, in: back) == ["Flute", "Piccolo", "Flute"])
         #expect(backPart.strands.allSatisfy { $0.instrumentTable == nil })
     }
 
     @Test
     func roundTrip_strandBalance() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Piano"))
@@ -249,8 +249,8 @@ extension MusicXMLImporterInstrumentsTests {
                         strands: [Strand(noteTable: quarterNotes([.e5]), extras: staffExtras(1)),
                                   Strand(noteTable: quarterNotes([.c3]), balance: -6, extras: staffExtras(2))],
                         instrumentTable: instrumentTable)
-        let back = try readMusicXMLText(writeMusicXML(standardBeatWork(parts: [part])))
-        let backPart = try #require(standardBeatParts(of: back)?.first)
+        let back = try readMusicXMLText(writeMusicXML(standardScoreWork(parts: [part])))
+        let backPart = try #require(standardScoreParts(of: back)?.first)
 
         #expect(backPart.strands.map(\.balance) == [0, -6])
         #expect(backPart.strands.allSatisfy { $0.instrumentTable == nil })
@@ -259,8 +259,8 @@ extension MusicXMLImporterInstrumentsTests {
     @Test
     func roundTrip_strandBalanceOnly_addsNoVolume() throws {
         let part = Part(name: "Lead", strands: [Strand(noteTable: quarterNotes([.c5]), balance: -12)])
-        let back = try readMusicXMLText(writeMusicXML(standardBeatWork(parts: [part])))
-        let backPart = try #require(standardBeatParts(of: back)?.first)
+        let back = try readMusicXMLText(writeMusicXML(standardScoreWork(parts: [part])))
+        let backPart = try #require(standardScoreParts(of: back)?.first)
 
         #expect(backPart.strands.map(\.balance) == [-12])
         #expect(backPart.instrumentTable.allSatisfy { $0.extras == nil })
@@ -268,23 +268,23 @@ extension MusicXMLImporterInstrumentsTests {
 
     @Test
     func roundTrip_strandInstrumentChange_staysTheStrands() throws {
-        var piano = InstrumentTable<BeatTime>()
-        var celesta = InstrumentTable<BeatTime>()
+        var piano = InstrumentTable<ScoreTime>()
+        var celesta = InstrumentTable<ScoreTime>()
 
         piano.insert(time: .zero, instrumentID: instrumentID("Piano"))
         celesta.insert(time: .zero, instrumentID: instrumentID("Celesta"))
-        celesta.insert(time: beat(2, 4), instrumentID: instrumentID("Glockenspiel"))
+        celesta.insert(time: scoreTime(2, 4), instrumentID: instrumentID("Glockenspiel"))
 
         let part = Part(name: "Keys",
                         strands: [Strand(noteTable: quarterNotes([.e5, .f5, .g5, .a5]), extras: staffExtras(1)),
                                   Strand(noteTable: quarterNotes([.c4, .d4, .e4, .f4]), instrumentTable: celesta, extras: staffExtras(2))],
                         instrumentTable: piano)
-        let back = try readMusicXMLText(writeMusicXML(standardBeatWork(parts: [part])))
-        let backPart = try #require(standardBeatParts(of: back)?.first)
+        let back = try readMusicXMLText(writeMusicXML(standardScoreWork(parts: [part])))
+        let backPart = try #require(standardScoreParts(of: back)?.first)
         let strandTable = try #require(backPart.strands.last?.instrumentTable)
 
         #expect(instrumentNames(backPart.instrumentTable, in: back) == ["Piano"])
-        #expect(strandTable.map(\.time) == [.zero, beat(2, 4)])
+        #expect(strandTable.map(\.time) == [.zero, scoreTime(2, 4)])
         #expect(instrumentNames(strandTable, in: back) == ["Celesta", "Glockenspiel"])
     }
 }

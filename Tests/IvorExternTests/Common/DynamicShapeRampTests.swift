@@ -16,16 +16,16 @@ extension DynamicShapeRampTests {
     @Test
     func init_storesValues() {
         let ramp = DynamicShape.Ramp(direction: .diminuendo,
-                                     end: beat(2),
+                                     end: scoreTime(2),
                                      endMark: .p,
-                                     start: beat(1),
+                                     start: scoreTime(1),
                                      startMark: nil,
                                      words: "dim.")
 
         #expect(ramp.direction == .diminuendo)
-        #expect(ramp.end == beat(2))
+        #expect(ramp.end == scoreTime(2))
         #expect(ramp.endMark == .p)
-        #expect(ramp.start == beat(1))
+        #expect(ramp.start == scoreTime(1))
         #expect(ramp.startMark == nil)
         #expect(ramp.words == "dim.")
     }
@@ -53,12 +53,12 @@ extension DynamicShapeRampTests {
     // The levels have been changed since the words were read.
     @Test
     func words_thatSayTheOtherWay_areDropped() throws {
-        var map = DynamicMap<BeatTime>()
+        var map = DynamicMap<ScoreTime>()
 
         map.insert(time: .zero,
                    dynamic: .p,
                    extras: Extras(elements: [Extra(name: Extra.dynamicWords.name, values: [.string("dim.")])]))
-        map.insert(time: beat(1), dynamic: .f)
+        map.insert(time: scoreTime(1), dynamic: .f)
 
         let ramp = try #require(dynamicRamps(map).first)
 

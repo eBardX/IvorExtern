@@ -10,7 +10,7 @@ extension DynamicEvent {
     internal enum Kind {
         // A hairpin from the event's own time to `end`. None of the formats gives one a level
         // at either end. `words` is what it's written with, if it isn't drawn as a hairpin.
-        case hairpin(direction: Direction, end: BeatTime, words: String? = nil)
+        case hairpin(direction: Direction, end: ScoreTime, words: String? = nil)
 
         // An instant change to a level. `text` is the mark as written, where it isn't the name
         // of the level: `p` with a playback hint beside it that gives another level, or `fp`.

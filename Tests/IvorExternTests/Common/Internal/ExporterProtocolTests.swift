@@ -15,7 +15,7 @@ extension ExporterProtocolTests {
     @Test
     func write_supportedFileFormat_writesFile() throws {
         let exporter: any ExporterProtocol = ABC.Exporter()
-        let file = try exporter.write(works: [standardBeatWork(parts: [])],
+        let file = try exporter.write(works: [standardScoreWork(parts: [])],
                                       as: .abc,
                                       options: .default,
                                       warnings: WarningCollector())
@@ -28,7 +28,7 @@ extension ExporterProtocolTests {
         let exporter: any ExporterProtocol = ABC.Exporter()
 
         #expect(throws: (any Error).self) {
-            try exporter.write(works: [standardBeatWork(parts: [])],
+            try exporter.write(works: [standardScoreWork(parts: [])],
                                as: .gmn,
                                options: .default,
                                warnings: WarningCollector())

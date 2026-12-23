@@ -21,6 +21,6 @@ extension FlagFunctionsTests {
                       (frac(1, 17), 3)] as [(Number, UInt)])
     func convertToFlagCount_countsTheWrittenValue(length: Number,
                                                   count: UInt) {
-        #expect(convertToFlagCount(BeatDuration(length)) == count)
+        #expect(convertToFlagCount(ScoreDuration(length)) == count)
     }
 }

@@ -29,7 +29,7 @@ extension ABCFormatterTests {
     @Test
     func format_minimalTunebook_nonEmpty() throws {
         let work = Work(name: "Test",
-                        content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let tune = try ABC.Exporter().convert(work)
@@ -43,7 +43,7 @@ extension ABCFormatterTests {
     @Test
     func format_roundTrip_preservesTuneCount() throws {
         let work = Work(name: "Test",
-                        content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let tune = try ABC.Exporter().convert(work)

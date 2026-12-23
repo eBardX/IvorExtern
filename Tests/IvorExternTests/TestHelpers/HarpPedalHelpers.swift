@@ -14,8 +14,8 @@ import XestiNumbers
 import XestiTools
 
 // A harp pedal table from `(time, plain setting)` pairs (see `HarpPedals.plain`).
-internal func harpPedalTable(_ entries: [(BeatTime, String)]) throws -> HarpPedalTable<BeatTime> {
-    var table = HarpPedalTable<BeatTime>()
+internal func harpPedalTable(_ entries: [(ScoreTime, String)]) throws -> HarpPedalTable<ScoreTime> {
+    var table = HarpPedalTable<ScoreTime>()
 
     for (time, plain) in entries {
         try table.insert(time: time, pedals: #require(HarpPedals(plain: plain)))
@@ -25,12 +25,12 @@ internal func harpPedalTable(_ entries: [(BeatTime, String)]) throws -> HarpPeda
 }
 
 // A harp pedal table's entries as `"<time> <plain setting>"`.
-internal func harpPedalSummary(_ table: HarpPedalTable<BeatTime>) -> [String] {
+internal func harpPedalSummary(_ table: HarpPedalTable<ScoreTime>) -> [String] {
     table.map { "\($0.time.plain) \($0.pedals.plain)" }
 }
 
 // A harp direction as `"<time> diagram <plain setting>"` or `"<time> text <text>"`.
-internal func harpPedalDirectionSummary(_ time: BeatTime,
+internal func harpPedalDirectionSummary(_ time: ScoreTime,
                                         _ direction: MXLDirection) -> String {
     for kind in direction.kind {
         switch kind.content {
@@ -53,14 +53,14 @@ internal func harpPedalDirectionSummary(_ time: BeatTime,
 // A part of eight quarter notes on C4 with `harpPedals`, in a 4/4 work with
 // `keyTable`; with `twoStaves`, a second strand of quarter notes on C3 on a
 // second staff.
-internal func harpWork(_ harpPedals: HarpPedalTable<BeatTime>,
-                       keyTable: KeyTable<BeatTime> = KeyTable(),
+internal func harpWork(_ harpPedals: HarpPedalTable<ScoreTime>,
+                       keyTable: KeyTable<ScoreTime> = KeyTable(),
                        twoStaves: Bool = false) -> Work {
-    func strand(_ pitch: Pitch, staff: Int) -> Strand<BeatTime, Pitch> {
-        var noteTable = NoteTable<BeatTime, Pitch>()
+    func strand(_ pitch: Pitch, staff: Int) -> Strand<ScoreTime, Pitch> {
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
         for index in 0..<8 {
-            noteTable.insert(attack: BeatTime.zero + .quarter * Number(index), duration: .quarter, pitch: pitch)
+            noteTable.insert(attack: ScoreTime.zero + .quarter * Number(index), duration: .quarter, pitch: pitch)
         }
 
         return Strand(noteTable: noteTable,
@@ -70,13 +70,13 @@ internal func harpWork(_ harpPedals: HarpPedalTable<BeatTime>,
     let strands = twoStaves ? [strand(.c4, staff: 1), strand(.c3, staff: 2)] : [strand(.c4, staff: 1)]
     var meterTable = MeterTable()
 
-    _ = try? meterTable.insert(beatTime: .zero, meter: Meter(plain: "4/4").require())
+    _ = try? meterTable.insert(scoreTime: .zero, meter: Meter(plain: "4/4").require())
 
     return Work(name: "Harp",
-                content: .standardBeat([Part(name: "Harp", strands: strands, harpPedals: harpPedals)],
-                                       TempoMap(),
-                                       meterTable,
-                                       keyTable),
+                content: .standardScore([Part(name: "Harp", strands: strands, harpPedals: harpPedals)],
+                                        TempoMap(),
+                                        meterTable,
+                                        keyTable),
                 instruments: testInstruments(),
                 defaultInstrumentID: vanillaID)
 }
@@ -101,7 +101,7 @@ internal func harpPedalDirections(in score: MusicXML.Score) -> [MXLDirection] {
 
 // The harp pedal table of a one-part document whose measure holds `items`, at
 // four divisions per quarter.
-internal func musicXMLImportedHarpPedals(_ items: [String]) throws -> HarpPedalTable<BeatTime> {
+internal func musicXMLImportedHarpPedals(_ items: [String]) throws -> HarpPedalTable<ScoreTime> {
     try musicXMLImportedPart(items).harpPedals
 }
 
@@ -122,8 +122,8 @@ internal func wordsDirectionXML(_ text: String) -> String {
 internal let quarterNoteXML = "<note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>"
 
 // A harp pedal table from each entry's changes over the setting before it, from all naturals.
-internal func harpPedalTable(changes entries: [(BeatTime, String)]) throws -> HarpPedalTable<BeatTime> {
-    var table = HarpPedalTable<BeatTime>()
+internal func harpPedalTable(changes entries: [(ScoreTime, String)]) throws -> HarpPedalTable<ScoreTime> {
+    var table = HarpPedalTable<ScoreTime>()
     var pedals = HarpPedals.allNatural
 
     for (time, changes) in entries {

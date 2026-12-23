@@ -16,9 +16,9 @@ extension GuidoExporterChunksTests {
     @Test
     func appendTrailingTempos_noChunks_changesNothing() throws {
         let change = try GMNTag.tempoChange(#require(GMNTempoChange(direction: .accelerando, span: .end)))
-        var chunks: [(start: BeatTime, symbols: [GMNSymbol])] = []
+        var chunks: [(start: ScoreTime, symbols: [GMNSymbol])] = []
 
-        Guido.Exporter.appendTrailingTempos([(beat(1), change)], to: &chunks)
+        Guido.Exporter.appendTrailingTempos([(scoreTime(1), change)], to: &chunks)
 
         #expect(chunks.isEmpty)
     }
@@ -27,9 +27,9 @@ extension GuidoExporterChunksTests {
     func appendTrailingTempos_rampEnd_goesAfterTheLastChunk() throws {
         let change = try GMNTag.tempoChange(#require(GMNTempoChange(direction: .accelerando, span: .end)))
         let tempo = GMNTag.tempo(GMNTempo(tempo: "Allegro"))
-        var chunks: [(start: BeatTime, symbols: [GMNSymbol])] = [(.zero, []), (beat(1), [])]
+        var chunks: [(start: ScoreTime, symbols: [GMNSymbol])] = [(.zero, []), (scoreTime(1), [])]
 
-        Guido.Exporter.appendTrailingTempos([(beat(2), change), (beat(2), tempo)], to: &chunks)
+        Guido.Exporter.appendTrailingTempos([(scoreTime(2), change), (scoreTime(2), tempo)], to: &chunks)
 
         #expect(chunks[0].symbols.isEmpty)
         #expect(chunks[1].symbols == [.tag(change), .tag(tempo)])
@@ -37,9 +37,9 @@ extension GuidoExporterChunksTests {
 
     @Test
     func appendTrailingTempos_tempoOnly_isLeftOut() {
-        var chunks: [(start: BeatTime, symbols: [GMNSymbol])] = [(.zero, [])]
+        var chunks: [(start: ScoreTime, symbols: [GMNSymbol])] = [(.zero, [])]
 
-        Guido.Exporter.appendTrailingTempos([(beat(1), .tempo(GMNTempo(tempo: "Allegro")))], to: &chunks)
+        Guido.Exporter.appendTrailingTempos([(scoreTime(1), .tempo(GMNTempo(tempo: "Allegro")))], to: &chunks)
 
         #expect(chunks[0].symbols.isEmpty)
     }

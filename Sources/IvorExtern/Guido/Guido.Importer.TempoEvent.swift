@@ -13,7 +13,7 @@ extension Guido.Importer {
 
         // MARK: Internal Instance Properties
 
-        internal let beatTime: BeatTime
+        internal let scoreTime: ScoreTime
         internal let tempo: Tempo?
         internal let text: String?
     }

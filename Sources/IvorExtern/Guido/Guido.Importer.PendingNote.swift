@@ -16,7 +16,7 @@ extension Guido.Importer {
 
         // MARK: Internal Instance Properties
 
-        internal var attack: BeatTime
+        internal var attack: ScoreTime
         internal var extras: [Extra]
         internal var notes: [Guido.Note]
         internal var ornaments: Guido.Importer.Ornaments

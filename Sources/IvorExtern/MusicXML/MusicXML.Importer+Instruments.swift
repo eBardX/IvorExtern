@@ -21,14 +21,14 @@ extension MusicXML.Importer {
     // volumes is reported, since a balance can't change. Returns the part's
     // instrument table, its first strand's; any strand whose instruments
     // differ from it gets one of its own.
-    internal static func assignInstruments(to strands: inout [Strand<BeatTime, Pitch>],
-                                           segments: [[(time: BeatTime, id: String?)]],
+    internal static func assignInstruments(to strands: inout [Strand<ScoreTime, Pitch>],
+                                           segments: [[(time: ScoreTime, id: String?)]],
                                            scorePart: MusicXML.ScorePart,
-                                           transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)],
+                                           transpositionEvents: [(scoreTime: ScoreTime, transpose: MXLTranspose.Content)],
                                            instruments: InstrumentCollector,
-                                           warnings: inout [ExternWarning.Kind: Int]) -> InstrumentTable<BeatTime> {
+                                           warnings: inout [ExternWarning.Kind: Int]) -> InstrumentTable<ScoreTime> {
         let defaultVolume = Double(defaultChannelVolume) * 100 / 127
-        var partTable: InstrumentTable<BeatTime>?
+        var partTable: InstrumentTable<ScoreTime>?
 
         for index in strands.indices {
             let volumes = segments[index].map { _volume(scorePart, id: $0.id) ?? defaultVolume }
@@ -65,7 +65,7 @@ extension MusicXML.Importer {
             warnings.merge(tableWarnings, uniquingKeysWith: +)
         }
 
-        return partTable ?? InstrumentTable<BeatTime>()
+        return partTable ?? InstrumentTable<ScoreTime>()
     }
 
     // The `<score-instrument>` a strand plays from each time on, the first
@@ -77,27 +77,27 @@ extension MusicXML.Importer {
     // part, and the strand plays the one most notes name until the next
     // change, the first written on a tie. That's reported.
     internal static func instrumentSegments(_ voices: [MusicXML.Voice],
-                                            changes: [(beatTime: BeatTime, id: String)],
+                                            changes: [(scoreTime: ScoreTime, id: String)],
                                             firstID: String?,
-                                            warnings: inout [ExternWarning.Kind: Int]) -> [(time: BeatTime, id: String?)] {
+                                            warnings: inout [ExternWarning.Kind: Int]) -> [(time: ScoreTime, id: String?)] {
         let events = voices.flatMap(\.instrumentEvents)
-            .map { (time: $0.beatTime, id: $0.id ?? firstID) }
+            .map { (time: $0.scoreTime, id: $0.id ?? firstID) }
             .enumerated()
             .sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }
             .map(\.element)
-        var segments: [(time: BeatTime, changedTo: String?, counts: [String?: Int])] = [(.zero, nil, [:])]
-        var previous: (time: BeatTime, id: String?)?
+        var segments: [(time: ScoreTime, changedTo: String?, counts: [String?: Int])] = [(.zero, nil, [:])]
+        var previous: (time: ScoreTime, id: String?)?
 
         for event in events {
             if let id = event.id,
                id != previous?.id,
                let change = changes.last(where: { change in
-                   change.id == id && change.beatTime <= event.time && previous.map { change.beatTime > $0.time } ?? true
+                   change.id == id && change.scoreTime <= event.time && previous.map { change.scoreTime > $0.time } ?? true
                }) {
                 if previous == nil {
                     segments[0].changedTo = id
                 } else {
-                    segments.append((change.beatTime, id, [:]))
+                    segments.append((change.scoreTime, id, [:]))
                 }
             }
 
@@ -106,7 +106,7 @@ extension MusicXML.Importer {
         }
 
         var isMixed = false
-        var result: [(time: BeatTime, id: String?)] = []
+        var result: [(time: ScoreTime, id: String?)] = []
 
         for segment in segments {
             let mostNamed = segment.counts.max { ($0.value, $1.key ?? "") < ($1.value, $0.key ?? "") }?.key ?? firstID
@@ -149,10 +149,10 @@ extension MusicXML.Importer {
     // instrument and the transposition in force there. An
     // `<instrument-sound>` that isn't a valid sound ID is dropped.
     internal static func makeInstrumentTable(_ scorePart: MusicXML.ScorePart,
-                                             segments: [(time: BeatTime, id: String?)],
-                                             transpositionEvents: [(beatTime: BeatTime, transpose: MXLTranspose.Content)],
+                                             segments: [(time: ScoreTime, id: String?)],
+                                             transpositionEvents: [(scoreTime: ScoreTime, transpose: MXLTranspose.Content)],
                                              instruments: InstrumentCollector,
-                                             warnings: inout [ExternWarning.Kind: Int]) -> InstrumentTable<BeatTime> {
+                                             warnings: inout [ExternWarning.Kind: Int]) -> InstrumentTable<ScoreTime> {
         var soundIDs: [String?: Instrument.SoundID?] = [:]
 
         for id in segments.map(\.id) where soundIDs[id] == nil {
@@ -167,8 +167,8 @@ extension MusicXML.Importer {
             soundIDs[id] = .some(soundID)
         }
 
-        var hints: [(time: BeatTime, hint: InstrumentCatalog.TranspositionHint?)] = transpositionEvents.map {
-            (time: $0.beatTime, hint: _transpositionHint($0.transpose))
+        var hints: [(time: ScoreTime, hint: InstrumentCatalog.TranspositionHint?)] = transpositionEvents.map {
+            (time: $0.scoreTime, hint: _transpositionHint($0.transpose))
         }
 
         if hints.first.map({ $0.time > .zero }) ?? true {
@@ -218,7 +218,7 @@ extension MusicXML.Importer {
             }
         }
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
         var previous: (instrumentID: InstrumentID?, extras: Extras?)?
 
         for time in Set(hints.map(\.time) + segments.map(\.time)).sorted() {
@@ -269,9 +269,9 @@ extension MusicXML.Importer {
 
     // Whether two instrument tables name the same definitions at the same
     // times, with the same extras.
-    private static func _sameInstruments(_ lhs: InstrumentTable<BeatTime>,
-                                         _ rhs: InstrumentTable<BeatTime>) -> Bool {
-        func entries(_ table: InstrumentTable<BeatTime>) -> [(BeatTime, InstrumentID?, Extras?)] {
+    private static func _sameInstruments(_ lhs: InstrumentTable<ScoreTime>,
+                                         _ rhs: InstrumentTable<ScoreTime>) -> Bool {
+        func entries(_ table: InstrumentTable<ScoreTime>) -> [(ScoreTime, InstrumentID?, Extras?)] {
             table.map { ($0.time, $0.instrumentID, $0.extras) }
         }
 

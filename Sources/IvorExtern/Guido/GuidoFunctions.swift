@@ -13,9 +13,9 @@ private import XestiNumbers
 
 // MARK: Internal Functions
 
-// A Guido duration is a fraction of a whole note, as a beat duration is.
-internal func convertToBeatDuration(_ duration: Guido.Duration) -> BeatDuration {
-    BeatDuration(duration.numberValue)
+// A Guido duration is a fraction of a whole note, as a score duration is.
+internal func convertToScoreDuration(_ duration: Guido.Duration) -> ScoreDuration {
+    ScoreDuration(duration.numberValue)
 }
 
 // `\intensity`'s `type` is an open string, matched against guidolib's own
@@ -124,13 +124,13 @@ internal func convertToGuidoClefType(_ name: String) -> String? {
     }
 }
 
-// Reverse of `convertToBeatDuration(_:)`: a beat duration is already a
+// Reverse of `convertToScoreDuration(_:)`: a score duration is already a
 // fraction of a whole note. `GMNDuration.init?` accepts any
 // non-zero rational and reduces it itself, so unlike ABC there is no
 // power-of-2 constraint to work around — this only fails when `duration`
 // isn’t rational at all or reduces to a non-positive numerator, neither of
 // which a real note/rest duration produces.
-internal func convertToGuidoDuration(_ duration: BeatDuration) -> GMNDuration? {
+internal func convertToGuidoDuration(_ duration: ScoreDuration) -> GMNDuration? {
     let numberValue = duration.numberValue
 
     guard numberValue.isRational,
@@ -460,8 +460,8 @@ internal func convertToTempo(_ metronome: GMNTempo.Metronome) -> Tempo? {
     else { return nil }
 
     return Tempo(rate: Number(beats),
-                 unit: BeatDuration(Number(numerator: unit.numerator,
-                                           denominator: unit.denominator)))
+                 unit: ScoreDuration(Number(numerator: unit.numerator,
+                                            denominator: unit.denominator)))
 }
 
 internal func determinePartName(_ voice: Guido.Voice) -> String {

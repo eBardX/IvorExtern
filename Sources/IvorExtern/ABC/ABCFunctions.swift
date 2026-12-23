@@ -262,9 +262,9 @@ internal func convertToArticulationExtra(_ name: ABCDecoration.Name) -> Extra? {
     }
 }
 
-// An ABC duration is a fraction of a whole note, as a beat duration is.
-internal func convertToBeatDuration(_ duration: ABC.Duration) throws(ABC.Error) -> BeatDuration {
-    BeatDuration(duration.numberValue)
+// An ABC duration is a fraction of a whole note, as a score duration is.
+internal func convertToScoreDuration(_ duration: ABC.Duration) throws(ABC.Error) -> ScoreDuration {
+    ScoreDuration(duration.numberValue)
 }
 
 // A standalone `%%MIDI channel n` directive — no `program` token — sets the
@@ -485,7 +485,7 @@ internal func convertToTempo(_ tempo: ABCTempo) -> Tempo? {
         .reduce(Number(0), +)
 
     return Tempo(rate: Number(rate),
-                 unit: BeatDuration(unit))
+                 unit: ScoreDuration(unit))
 }
 
 // ABC 2.1's own `%%MIDI voice [ID] [instrument=n [bank=m]] [mute]`
@@ -602,7 +602,7 @@ internal func isInstrumentDirective(_ directive: ABCDirective) -> Bool {
 // even split — so 5/8 is `1/4 3/8` rather than `1/2 1/8` — written shortest
 // first. `nil` if no such lengths exist, as for a unit whose denominator
 // isn't a power of two.
-private func _abcTempoLengths(_ unit: BeatDuration) -> [ABCLength]? {
+private func _abcTempoLengths(_ unit: ScoreDuration) -> [ABCLength]? {
     let value = unit.numberValue
 
     guard value.isRational,

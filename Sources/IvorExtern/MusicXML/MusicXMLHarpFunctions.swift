@@ -89,11 +89,11 @@ internal func convertToHarpPedalChanges(text: String) -> HarpPedals.Changes? {
 
 // A part's harp muffle table from the muffles read on import, in time order
 // (and reading order at one time).
-internal func makeHarpMuffleTable(_ events: [(beatTime: BeatTime, muffle: HarpMuffle)]) -> HarpMuffleTable<BeatTime> {
-    var table = HarpMuffleTable<BeatTime>()
+internal func makeHarpMuffleTable(_ events: [(scoreTime: ScoreTime, muffle: HarpMuffle)]) -> HarpMuffleTable<ScoreTime> {
+    var table = HarpMuffleTable<ScoreTime>()
 
-    for (_, event) in events.enumerated().sorted(by: { ($0.element.beatTime, $0.offset) < ($1.element.beatTime, $1.offset) }) {
-        table.insert(time: event.beatTime,
+    for (_, event) in events.enumerated().sorted(by: { ($0.element.scoreTime, $0.offset) < ($1.element.scoreTime, $1.offset) }) {
+        table.insert(time: event.scoreTime,
                      muffle: event.muffle)
     }
 
@@ -106,11 +106,11 @@ internal func makeHarpMuffleTable(_ events: [(beatTime: BeatTime, muffle: HarpMu
 // text sets its pedals over the setting in force too, but only once a diagram
 // has given one. Each result is entered at its time, where a setting that
 // repeats the one before folds away.
-internal func makeHarpPedalTable(_ events: [(beatTime: BeatTime, changes: HarpPedals.Changes, isDiagram: Bool)]) -> HarpPedalTable<BeatTime> {
-    var table = HarpPedalTable<BeatTime>()
+internal func makeHarpPedalTable(_ events: [(scoreTime: ScoreTime, changes: HarpPedals.Changes, isDiagram: Bool)]) -> HarpPedalTable<ScoreTime> {
+    var table = HarpPedalTable<ScoreTime>()
     var current: HarpPedals?
 
-    let sorted = events.enumerated().sorted { ($0.element.beatTime, $0.offset) < ($1.element.beatTime, $1.offset) }
+    let sorted = events.enumerated().sorted { ($0.element.scoreTime, $0.offset) < ($1.element.scoreTime, $1.offset) }
 
     for (_, event) in sorted {
         guard let base = event.isDiagram ? (current ?? .allNatural) : current
@@ -118,7 +118,7 @@ internal func makeHarpPedalTable(_ events: [(beatTime: BeatTime, changes: HarpPe
 
         let pedals = base.applying(event.changes)
 
-        table.insert(time: event.beatTime,
+        table.insert(time: event.scoreTime,
                      pedals: pedals)
 
         current = pedals
@@ -132,8 +132,8 @@ internal func makeHarpPedalTable(_ events: [(beatTime: BeatTime, changes: HarpPe
 // all strings, `<damp>` for the bass wire strings, and `<damp>` with
 // `<words>` naming them for a range or strings, since MusicXML has no mark of
 // its own for those.
-internal func makeMusicXMLHarpMuffleDirections(_ table: HarpMuffleTable<BeatTime>,
-                                               staff: MXLStaff?) -> [(BeatTime, MXLDirection)] {
+internal func makeMusicXMLHarpMuffleDirections(_ table: HarpMuffleTable<ScoreTime>,
+                                               staff: MXLStaff?) -> [(ScoreTime, MXLDirection)] {
     let mark = MXLEmptyPrintStyleAlignID(printStyleAlign: MXLPrintStyleAlign(printStyle: MXLPrintStyle()))
 
     return table.map { entry in
@@ -162,14 +162,14 @@ internal func makeMusicXMLHarpMuffleDirections(_ table: HarpMuffleTable<BeatTime
 // staff, when `nil`). The text has the right foot's changes on its first
 // line and the left foot's on the second, as harpists write them, leaving
 // out the line of a foot with no changes.
-internal func makeMusicXMLHarpPedalDirections(_ table: HarpPedalTable<BeatTime>,
-                                              keyTimes: [BeatTime],
-                                              staff: MXLStaff?) -> [(BeatTime, MXLDirection)] {
+internal func makeMusicXMLHarpPedalDirections(_ table: HarpPedalTable<ScoreTime>,
+                                              keyTimes: [ScoreTime],
+                                              staff: MXLStaff?) -> [(ScoreTime, MXLDirection)] {
     guard let first = table.first
     else { return [] }
 
     let diagramTimes = Set(keyTimes.filter { $0 > first.time }).union([first.time])
-    var directions: [(BeatTime, MXLDirection)] = []
+    var directions: [(ScoreTime, MXLDirection)] = []
 
     for index in table.indices {
         let entry = table[index]

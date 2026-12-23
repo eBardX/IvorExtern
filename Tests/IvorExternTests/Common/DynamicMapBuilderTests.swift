@@ -81,9 +81,9 @@ extension DynamicMapBuilderTests {
 
     @Test
     func dynamicMap_hairpinOnAStaffAtAnotherLevel_stepsToItFirst() {
-        let entries = builtDynamicLevels([DynamicEvent(beatTime: .zero, kind: .mark(.p), staff: 1),
-                                          DynamicEvent(beatTime: BeatTime(1), kind: .mark(.f), staff: 2),
-                                          DynamicEvent(beatTime: BeatTime(2), kind: .hairpin(direction: .crescendo, end: BeatTime(3)), staff: 1)])
+        let entries = builtDynamicLevels([DynamicEvent(scoreTime: .zero, kind: .mark(.p), staff: 1),
+                                          DynamicEvent(scoreTime: ScoreTime(1), kind: .mark(.f), staff: 2),
+                                          DynamicEvent(scoreTime: ScoreTime(2), kind: .hairpin(direction: .crescendo, end: ScoreTime(3)), staff: 1)])
 
         #expect(entries == dynamicLevels([(0, .p), (1, .p), (1, .f), (2, .f), (2, .p), (3, .mf)]))
     }
@@ -159,9 +159,9 @@ extension DynamicMapBuilderTests {
 
     @Test
     func dynamicMap_markOnAnotherStaff_isNeitherStartNorTarget() {
-        let entries = builtDynamicLevels([DynamicEvent(beatTime: .zero, kind: .mark(.p), staff: 1),
-                                          DynamicEvent(beatTime: .zero, kind: .hairpin(direction: .crescendo, end: BeatTime(1)), staff: 1),
-                                          DynamicEvent(beatTime: BeatTime(1), kind: .mark(.ff), staff: 2)])
+        let entries = builtDynamicLevels([DynamicEvent(scoreTime: .zero, kind: .mark(.p), staff: 1),
+                                          DynamicEvent(scoreTime: .zero, kind: .hairpin(direction: .crescendo, end: ScoreTime(1)), staff: 1),
+                                          DynamicEvent(scoreTime: ScoreTime(1), kind: .mark(.ff), staff: 2)])
 
         #expect(entries.prefix(2) == dynamicLevels([(0, .p), (1, .mf)]).prefix(2))
     }
@@ -170,7 +170,7 @@ extension DynamicMapBuilderTests {
     func dynamicMap_markWithText_keepsTheLevelAndTheText() throws {
         let level = try #require(Dynamic(numberValue: Number(numerator: 38, denominator: 100)))
         let dynamicMap = DynamicMapBuilder.dynamicMap(of: [markEvent(0, .f),
-                                                           DynamicEvent(beatTime: BeatTime(1), kind: .mark(level, text: "p"))])
+                                                           DynamicEvent(scoreTime: ScoreTime(1), kind: .mark(level, text: "p"))])
 
         #expect(dynamicMap.map(\.dynamic) == [.f, .f, level])
         #expect(dynamicMap.map { stringValue($0.extras, .dynamicMark) } == [nil, nil, "p"])
@@ -179,7 +179,7 @@ extension DynamicMapBuilderTests {
     @Test
     func dynamicMap_markWithTextTwiceAtOnce_endsWithTheText() throws {
         let level = try #require(Dynamic(numberValue: Number(numerator: 69, denominator: 100)))
-        let event = DynamicEvent(beatTime: BeatTime(1), kind: .mark(level, text: "f"))
+        let event = DynamicEvent(scoreTime: ScoreTime(1), kind: .mark(level, text: "f"))
         let dynamicMap = DynamicMapBuilder.dynamicMap(of: [markEvent(0, .p), event, event])
 
         #expect(dynamicMap.map(\.dynamic) == [.p, .p, level])
@@ -189,7 +189,7 @@ extension DynamicMapBuilderTests {
     @Test
     func dynamicMap_textAtTheStop_isNotTheTarget() {
         let entries = builtDynamicLevels([markEvent(0, .p),
-                                          DynamicEvent(beatTime: BeatTime(1), kind: .text("sfz")),
+                                          DynamicEvent(scoreTime: ScoreTime(1), kind: .text("sfz")),
                                           hairpinEvent(.crescendo, 0, 1)])
 
         #expect(entries == dynamicLevels([(0, .p), (1, .mf), (1, .mf)]))

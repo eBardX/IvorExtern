@@ -86,7 +86,7 @@ extension MusicXMLImporterContextTests {
         var table = context.noteTable(forVoice: "1")
 
         table.insert(attack: .zero,
-                     duration: BeatDuration(1),
+                     duration: ScoreDuration(1),
                      pitch: "C4")
         context.noteTables["1"] = table
 

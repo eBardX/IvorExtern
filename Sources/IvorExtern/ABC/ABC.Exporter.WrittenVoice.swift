@@ -23,7 +23,7 @@ extension ABC.Exporter {
         // MARK: Internal Initializers
 
         internal init(_ written: WrittenPart,
-                      concertKeyTable: KeyTable<BeatTime>,
+                      concertKeyTable: KeyTable<ScoreTime>,
                       hidesRests: Bool = false) {
             let map = written.map
 
@@ -39,7 +39,7 @@ extension ABC.Exporter {
             }
 
             let times = Set(map.writtenKeyChanges.map(\.time) + map.transpositionChanges.map(\.time)).sorted()
-            var keyTable = KeyTable<BeatTime>()
+            var keyTable = KeyTable<ScoreTime>()
             var previous: Key?
 
             for time in times {
@@ -52,7 +52,7 @@ extension ABC.Exporter {
                 previous = key
             }
 
-            var laterTransposes: [BeatTime: Int] = [:]
+            var laterTransposes: [ScoreTime: Int] = [:]
 
             for change in map.transpositionChanges.dropFirst() {
                 laterTransposes[change.time] = change.transposition?.semitones ?? 0
@@ -67,9 +67,9 @@ extension ABC.Exporter {
 
         internal let firstTranspose: Int?
         internal let hidesRests: Bool
-        internal let keyTable: KeyTable<BeatTime>
-        internal let laterTransposes: [BeatTime: Int]
-        internal let part: Part<BeatTime, Pitch>
+        internal let keyTable: KeyTable<ScoreTime>
+        internal let laterTransposes: [ScoreTime: Int]
+        internal let part: Part<ScoreTime, Pitch>
     }
 }
 

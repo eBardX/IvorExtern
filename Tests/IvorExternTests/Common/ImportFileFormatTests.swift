@@ -129,7 +129,7 @@ extension ImportFileFormatTests {
         let work = try #require(fmt.read(from: file).works.first)
         let realization = try #require(work.realizations.last)
         let partIDs = work.partIDs
-        let firstPart = try #require(standardBeatParts(of: work)?.first)
+        let firstPart = try #require(standardScoreParts(of: work)?.first)
         let flute = try #require(work.instrumentIDs(playedBy: firstPart).first)
 
         #expect(work.realizations.map(\.name) == [Work.defaultRealizationName, "Duet"])
@@ -151,8 +151,8 @@ extension ImportFileFormatTests {
         let file = FileWrapper(regularFileWithContents: Data(musicXML.utf8))
         let keptWork = try #require(format.read(from: file).works.first)
         let droppedWork = try #require(format.read(from: file, options: ImportOptions(dropEmptyStavesAndVoices: true)).works.first)
-        let kept = try #require(standardBeatParts(of: keptWork))
-        let dropped = try #require(standardBeatParts(of: droppedWork))
+        let kept = try #require(standardScoreParts(of: keptWork))
+        let dropped = try #require(standardScoreParts(of: droppedWork))
 
         #expect(kept.first?.strands.count == 2)
         #expect(kept.first?.strands[1].noteTable.isEmpty == true)
@@ -188,8 +188,8 @@ extension ImportFileFormatTests {
         let asReadWork = try #require(fmt.read(from: file).works.first)
         let snappedWork = try #require(fmt.read(from: file,
                                                 options: ImportOptions(pedalSimplification: .snap)).works.first)
-        let asRead = try #require(keyboardBeatParts(of: asReadWork)?.first)
-        let snapped = try #require(keyboardBeatParts(of: snappedWork)?.first)
+        let asRead = try #require(keyboardScoreParts(of: asReadWork)?.first)
+        let snapped = try #require(keyboardScoreParts(of: snappedWork)?.first)
         let asReadSustain = try #require(asRead.pedals[.sustain])
         let snappedSustain = try #require(snapped.pedals[.sustain])
 

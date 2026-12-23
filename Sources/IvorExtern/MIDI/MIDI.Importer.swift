@@ -120,7 +120,7 @@ extension MIDI.Importer {
     }
 
     private static func _convert(_ timeline: [MIDI.Event],
-                                 _ beatMap: MIDI.BeatMap) -> TempoMap {
+                                 _ scoreMap: MIDI.ScoreMap) -> TempoMap {
         var tempoMap = TempoMap()
         var prevTempo: Tempo = .default
 
@@ -128,15 +128,15 @@ extension MIDI.Importer {
             guard case let .meta(eventTime, .tempo(tempo)) = event
             else { continue }
 
-            let beatTime = beatMap[eventTime]
+            let scoreTime = scoreMap[eventTime]
             let currTempo = convertToTempo(tempo)
 
-            if beatTime != .zero {
-                tempoMap.insert(beatTime: beatTime,
+            if scoreTime != .zero {
+                tempoMap.insert(scoreTime: scoreTime,
                                 tempo: prevTempo)
             }
 
-            tempoMap.insert(beatTime: beatTime,
+            tempoMap.insert(scoreTime: scoreTime,
                             tempo: currTempo)
 
             prevTempo = currTempo
@@ -223,7 +223,7 @@ extension MIDI.Importer {
 
     // A file with a timecode division and no tempo events has no beats to
     // speak of — its ticks measure wall time alone — so it's imported as
-    // wall time. Every other file is imported as beat time. Either way, the
+    // wall time. Every other file is imported as score time. Either way, the
     // work's SMPTE start time comes from the file's SMPTE Offset (see
     // `_makeStartTime`), and its timecode division, if any, is recorded on
     // the work itself (see `_makeExtras`).
@@ -247,20 +247,20 @@ extension MIDI.Importer {
                                                wallMap))
         }
 
-        let beatMap = try _makeBeatMap(division,
-                                       timeline)
+        let scoreMap = try _makeScoreMap(division,
+                                         timeline)
 
-        return .keyboardBeat(_convert(voices,
-                                      balances,
-                                      beatMap,
-                                      joinsTracks: joinsTracks,
-                                      instruments: instruments),
-                             _convert(timeline,
-                                      beatMap),
-                             _makeMeterTable(timeline,
-                                             beatMap),
-                             _makeKeyTable(keyEvents,
-                                           beatMap))
+        return .keyboardScore(_convert(voices,
+                                       balances,
+                                       scoreMap,
+                                       joinsTracks: joinsTracks,
+                                       instruments: instruments),
+                              _convert(timeline,
+                                       scoreMap),
+                              _makeMeterTable(timeline,
+                                              scoreMap),
+                              _makeKeyTable(keyEvents,
+                                            scoreMap))
     }
 
     // A part per channel, a strand per track that plays on it, in track order (with
@@ -354,22 +354,22 @@ extension MIDI.Importer {
         return []
     }
 
-    private static func _makeBeatMap(_ division: MIDI.Division,
-                                     _ timeline: [MIDI.Event]) throws(MIDI.Error) -> MIDI.BeatMap {
-        var beatMap = MIDI.BeatMap(division: division)
+    private static func _makeScoreMap(_ division: MIDI.Division,
+                                      _ timeline: [MIDI.Event]) throws(MIDI.Error) -> MIDI.ScoreMap {
+        var scoreMap = MIDI.ScoreMap(division: division)
 
         for event in timeline {
             switch event {
             case let .meta(eventTime, .tempo(tempo)):
-                try beatMap.append(eventTime: eventTime,
-                                   tempo: tempo.uintValue)
+                try scoreMap.append(eventTime: eventTime,
+                                    tempo: tempo.uintValue)
 
             default:
                 continue
             }
         }
 
-        return beatMap
+        return scoreMap
     }
 
     // The file's timecode division, if any, describes the whole file, so
@@ -453,7 +453,7 @@ extension MIDI.Importer {
     // quarter are kept in a `midiTimeSignature` extra unless they're the
     // defaults. Time signatures never affect timing.
     private static func _makeMeterTable(_ timeline: [MIDI.Event],
-                                        _ beatMap: MIDI.BeatMap) -> MeterTable {
+                                        _ scoreMap: MIDI.ScoreMap) -> MeterTable {
         var ticks: [MIDI.EventTime] = []
         var timeSignatures: [MIDI.EventTime: MIDI.TimeSignature] = [:]
         var markers: [MIDI.EventTime: Meter] = [:]
@@ -478,13 +478,13 @@ extension MIDI.Importer {
             }
         }
 
-        let barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)] = ticks.compactMap { tick in
+        let barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)] = ticks.compactMap { tick in
             let timeSignature = timeSignatures[tick]
 
             guard let meter = markers[tick] ?? timeSignature.flatMap(convertToMeter)
             else { return nil }
 
-            return (beatMap[tick], meter, timeSignature.flatMap(convertToMIDITimeSignatureExtras))
+            return (scoreMap[tick], meter, timeSignature.flatMap(convertToMIDITimeSignatureExtras))
         }
 
         return makeMeterTable(barlines)

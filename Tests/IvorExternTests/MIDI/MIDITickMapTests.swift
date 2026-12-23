@@ -19,7 +19,7 @@ extension MIDITickMapTests {
         let tickMap = MIDI.TickMap(tickRate: SMFTickRate(480))
 
         #expect(tickMap[.zero] == .zero)
-        #expect(tickMap[beat(3, 8)] == SMFEventTime(720))
+        #expect(tickMap[scoreTime(3, 8)] == SMFEventTime(720))
     }
 
     @Test
@@ -27,7 +27,7 @@ extension MIDITickMapTests {
         let timeCode = try #require(SMFTimeCode(frameRate: .fps25, ticksPerFrame: 40))
         let tickMap = MIDI.TickMap(timeCode: timeCode, tempoChanges: [])
 
-        #expect(tickMap[beat(1, 2)] == SMFEventTime(1_000))
+        #expect(tickMap[scoreTime(1, 2)] == SMFEventTime(1_000))
     }
 
     @Test
@@ -36,24 +36,24 @@ extension MIDITickMapTests {
         let tickMap = MIDI.TickMap(timeCode: timeCode, tempoChanges: [])
 
         // Two beats at 120 BPM is one second: 119.88 ticks.
-        #expect(tickMap[beat(1, 2)] == SMFEventTime(120))
+        #expect(tickMap[scoreTime(1, 2)] == SMFEventTime(120))
     }
 
     @Test
-    func subscript_timeCode_invertsBeatMap() throws {
+    func subscript_timeCode_invertsScoreMap() throws {
         let timeCode = try #require(SMFTimeCode(frameRate: .fps2997Drop, ticksPerFrame: 80))
-        var beatMap = MIDI.BeatMap(division: .timeCode(timeCode))
+        var scoreMap = MIDI.ScoreMap(division: .timeCode(timeCode))
 
-        try beatMap.append(eventTime: SMFEventTime(1_234), tempo: 461_538)
-        try beatMap.append(eventTime: SMFEventTime(5_678), tempo: 700_001)
+        try scoreMap.append(eventTime: SMFEventTime(1_234), tempo: 461_538)
+        try scoreMap.append(eventTime: SMFEventTime(5_678), tempo: 700_001)
 
         let tickMap = MIDI.TickMap(timeCode: timeCode,
-                                   tempoChanges: [(BeatTime.zero, SMFTempo(500_000)),
-                                                  (beatMap[SMFEventTime(1_234)], SMFTempo(461_538)),
-                                                  (beatMap[SMFEventTime(5_678)], SMFTempo(700_001))])
+                                   tempoChanges: [(ScoreTime.zero, SMFTempo(500_000)),
+                                                  (scoreMap[SMFEventTime(1_234)], SMFTempo(461_538)),
+                                                  (scoreMap[SMFEventTime(5_678)], SMFTempo(700_001))])
 
         for ticks in stride(from: UInt(0), to: 20_000, by: 37) {
-            #expect(tickMap[beatMap[SMFEventTime(ticks)]] == SMFEventTime(ticks))
+            #expect(tickMap[scoreMap[SMFEventTime(ticks)]] == SMFEventTime(ticks))
         }
     }
 
@@ -61,11 +61,11 @@ extension MIDITickMapTests {
     func subscript_timeCode_tempoChanges() throws {
         let timeCode = try #require(SMFTimeCode(frameRate: .fps25, ticksPerFrame: 40))
         let tickMap = MIDI.TickMap(timeCode: timeCode,
-                                   tempoChanges: [(BeatTime.zero, SMFTempo(250_000)),
-                                                  (beat(1), SMFTempo(1_000_000))])
+                                   tempoChanges: [(ScoreTime.zero, SMFTempo(250_000)),
+                                                  (scoreTime(1), SMFTempo(1_000_000))])
 
-        #expect(tickMap[beat(1, 2)] == SMFEventTime(500))
-        #expect(tickMap[beat(1)] == SMFEventTime(1_000))
-        #expect(tickMap[beat(5, 4)] == SMFEventTime(2_000))
+        #expect(tickMap[scoreTime(1, 2)] == SMFEventTime(500))
+        #expect(tickMap[scoreTime(1)] == SMFEventTime(1_000))
+        #expect(tickMap[scoreTime(5, 4)] == SMFEventTime(2_000))
     }
 }

@@ -14,8 +14,8 @@ internal struct ExportSlice {
 
     // MARK: Internal Instance Properties
 
-    internal let end: BeatTime
-    internal let start: BeatTime
+    internal let end: ScoreTime
+    internal let start: ScoreTime
     internal let tones: [ExportTone]
 }
 
@@ -30,7 +30,7 @@ extension ExportSlice {
     // from `boundaries[i]` to `boundaries[i + 1]`. A slice's tones keep the
     // order of `tones`.
     internal static func slices(of tones: [ExportTone],
-                                at boundaries: [BeatTime]) -> [Self] {
+                                at boundaries: [ScoreTime]) -> [Self] {
         var slices: [Self] = []
         var active: [ExportTone] = []
         var nextIndex = 0

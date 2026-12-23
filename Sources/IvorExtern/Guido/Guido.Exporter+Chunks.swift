@@ -10,15 +10,15 @@ extension Guido.Exporter {
     // MARK: Internal Type Methods
 
     // A ramp that ends with the music ends after its last note.
-    internal static func appendTrailingTempos(_ tempos: ArraySlice<(BeatTime, GMNTag)>,
-                                              to chunks: inout [(start: BeatTime, symbols: [GMNSymbol])]) {
+    internal static func appendTrailingTempos(_ tempos: ArraySlice<(ScoreTime, GMNTag)>,
+                                              to chunks: inout [(start: ScoreTime, symbols: [GMNSymbol])]) {
         if let last = chunks.indices.last, case .tempoChange = tempos.first?.1 {
             chunks[last].symbols += tempos.map { .tag($0.1) }
         }
     }
 
     // A rest, or if it's hidden, an `empty`: a note that takes its time but isn't drawn.
-    internal static func makeRestSymbols(duration: BeatDuration,
+    internal static func makeRestSymbols(duration: ScoreDuration,
                                          isHidden: Bool) throws(Guido.Error) -> [GMNSymbol] {
         guard let length = convertToGuidoDuration(duration)
         else { throw Guido.Error.unrepresentableDuration("\(duration)") }
@@ -34,7 +34,7 @@ extension Guido.Exporter {
     // a chord segment can hold them, so a lone tone with either is written
     // as a one-tone chord.
     internal static func makeSymbols(tones: [ExportTone],
-                                     duration: BeatDuration,
+                                     duration: ScoreDuration,
                                      beginIdents: [Int: GMNTag.Ident],
                                      endIdents: [Int: GMNTag.Ident]) throws(Guido.Error) -> [GMNSymbol] {
         guard let length = convertToGuidoDuration(duration)

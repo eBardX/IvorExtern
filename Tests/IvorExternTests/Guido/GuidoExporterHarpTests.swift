@@ -17,17 +17,17 @@ struct GuidoExporterHarpTests {
 extension GuidoExporterHarpTests {
     @Test
     func convert_harpPedalChangesOnBothFeet_joinTheirLines() throws {
-        let work = try harpWork(harpPedalTable([(.zero, "---|----"), (beat(1, 2), "-v-|v---")]))
+        let work = try harpWork(harpPedalTable([(.zero, "---|----"), (scoreTime(1, 2), "-v-|v---")]))
 
         #expect(try textTags(in: Guido.Exporter().convert(work)).last == "E♯ / C♯")
     }
 
     @Test
     func convert_harpPedalsAndMuffles_areTextTags() throws {
-        var work = try harpWork(harpPedalTable([(.zero, "---|----"), (beat(1, 2), "-v-|----")]))
+        var work = try harpWork(harpPedalTable([(.zero, "---|----"), (scoreTime(1, 2), "-v-|----")]))
 
-        _ = try work.modifyPart(work.partIDs[0], as: Part<BeatTime, Pitch>.self) {
-            $0.harpMuffles.insert(time: beat(1, 4), muffle: .all)
+        _ = try work.modifyPart(work.partIDs[0], as: Part<ScoreTime, Pitch>.self) {
+            $0.harpMuffles.insert(time: scoreTime(1, 4), muffle: .all)
         }
 
         #expect(try textTags(in: Guido.Exporter().convert(work)) == ["D♮ C♮ B♮ | E♮ F♮ G♮ A♮", "damp all", "C♯"])

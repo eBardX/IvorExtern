@@ -26,7 +26,7 @@ extension MIDIExporterChannelsTests {
 
     @Test
     func channelUsers_strandOnItsOwnChannel_namesPartAndStrand() {
-        var violin = InstrumentTable<BeatTime>()
+        var violin = InstrumentTable<ScoreTime>()
 
         violin.insert(time: .zero, instrumentID: instrumentID("Violin"))
 
@@ -41,16 +41,16 @@ extension MIDIExporterChannelsTests {
 
     @Test
     func channelUsers_tooManyChannels_namesTheStrands() {
-        var lower = NoteTable<BeatTime, NoteNumber>()
-        var violin = InstrumentTable<BeatTime>()
+        var lower = NoteTable<ScoreTime, NoteNumber>()
+        var violin = InstrumentTable<ScoreTime>()
 
         lower.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(48))
         violin.insert(time: .zero, instrumentID: instrumentID("Violin"))
 
-        let parts = (1...15).map { Part(name: "P\($0)", noteTable: NoteTable<BeatTime, NoteNumber>()) }
+        let parts = (1...15).map { Part(name: "P\($0)", noteTable: NoteTable<ScoreTime, NoteNumber>()) }
             + [Part(name: "Piano", strands: [Strand(name: "RH"), Strand(name: "LH", noteTable: lower, instrumentTable: violin)])]
         let work = Work(name: "TooMany",
-                        content: .keyboardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore(parts, TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 

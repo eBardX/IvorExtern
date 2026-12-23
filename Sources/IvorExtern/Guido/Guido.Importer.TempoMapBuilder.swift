@@ -37,22 +37,22 @@ extension Guido.Importer {
 
         internal init(events: [TempoEvent],
                       changes: [TempoChange],
-                      attacks: [BeatTime]) {
+                      attacks: [ScoreTime]) {
             self.attacks = attacks
             self.changes = Self._separate(changes)
             self.events = events.enumerated()
-                .sorted { ($0.element.beatTime, $0.offset) < ($1.element.beatTime, $1.offset) }
+                .sorted { ($0.element.scoreTime, $0.offset) < ($1.element.scoreTime, $1.offset) }
                 .map(\.element)
         }
 
         // MARK: Private Instance Properties
 
-        private let attacks: [BeatTime]
+        private let attacks: [ScoreTime]
         private let changes: [TempoChange]
 
         private var events: [TempoEvent]
         private var isMarked = true
-        private var last: (beatTime: BeatTime, tempo: Tempo)?
+        private var last: (scoreTime: ScoreTime, tempo: Tempo)?
         private var returnTempo: Tempo?
         private var tempo: Tempo = .default
         private var tempoMap = TempoMap()
@@ -67,7 +67,7 @@ extension Guido.Importer.TempoMapBuilder {
 
     internal mutating func build() -> TempoMap {
         for change in changes {
-            while let event = events.first, event.beatTime <= change.start {
+            while let event = events.first, event.scoreTime <= change.start {
                 _step(events.removeFirst())
             }
 
@@ -121,13 +121,13 @@ extension Guido.Importer.TempoMapBuilder {
     // MARK: Private Instance Methods
 
     private mutating func _insert(_ tempo: Tempo,
-                                  at beatTime: BeatTime,
+                                  at scoreTime: ScoreTime,
                                   text: String? = nil) {
-        tempoMap.insert(beatTime: beatTime,
+        tempoMap.insert(scoreTime: scoreTime,
                         tempo: tempo,
                         extras: text.map { Extras(elements: [Extra(name: Extra.tempoText.name, values: [.string($0)])]) })
 
-        last = (beatTime, tempo)
+        last = (scoreTime, tempo)
         self.tempo = tempo
     }
 
@@ -136,9 +136,9 @@ extension Guido.Importer.TempoMapBuilder {
 
         // A numbered `\tempo` inside the span ends it there; words inside it
         // ("poco a poco") mean nothing here.
-        let end = events.first { $0.tempo != nil && $0.beatTime < change.end }?.beatTime ?? change.end
+        let end = events.first { $0.tempo != nil && $0.scoreTime < change.end }?.scoreTime ?? change.end
 
-        events.removeAll { $0.beatTime < end }
+        events.removeAll { $0.scoreTime < end }
 
         if isMarked || returnTempo == nil {
             returnTempo = start
@@ -149,8 +149,8 @@ extension Guido.Importer.TempoMapBuilder {
         if let next = events.first,
            let nextTempo = next.tempo,
            Self._isTarget(nextTempo, of: change.direction, from: start),
-           !attacks.contains(where: { end <= $0 && $0 < next.beatTime }) {
-            let isAtEnd = next.beatTime == end
+           !attacks.contains(where: { end <= $0 && $0 < next.scoreTime }) {
+            let isAtEnd = next.scoreTime == end
 
             _insert(nextTempo, at: end, text: isAtEnd ? next.text : nil)
 
@@ -179,11 +179,11 @@ extension Guido.Importer.TempoMapBuilder {
         }
     }
 
-    // Inserts the tempo in force again at `beatTime`, unless the map already
+    // Inserts the tempo in force again at `scoreTime`, unless the map already
     // has it there, so that what follows starts from it.
-    private mutating func _restate(at beatTime: BeatTime) {
-        if last.map({ $0 != (beatTime, tempo) }) ?? true {
-            _insert(tempo, at: beatTime)
+    private mutating func _restate(at scoreTime: ScoreTime) {
+        if last.map({ $0 != (scoreTime, tempo) }) ?? true {
+            _insert(tempo, at: scoreTime)
         }
     }
 
@@ -197,12 +197,12 @@ extension Guido.Importer.TempoMapBuilder {
             returnTempo = nil
         }
 
-        if event.beatTime != .zero, next != tempo {
-            _restate(at: event.beatTime)
+        if event.scoreTime != .zero, next != tempo {
+            _restate(at: event.scoreTime)
         }
 
         if event.text != nil || next != tempo || last == nil {
-            _insert(next, at: event.beatTime, text: event.text)
+            _insert(next, at: event.scoreTime, text: event.text)
         }
 
         isMarked = true

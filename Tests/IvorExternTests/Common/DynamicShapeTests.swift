@@ -15,7 +15,7 @@ struct DynamicShapeTests {
 extension DynamicShapeTests {
     @Test
     func shapes_emptyMap_isEmpty() {
-        #expect(dynamicShapeSummary(DynamicMap<BeatTime>()).isEmpty)
+        #expect(dynamicShapeSummary(DynamicMap<ScoreTime>()).isEmpty)
     }
 
     @Test
@@ -25,7 +25,7 @@ extension DynamicShapeTests {
 
     @Test
     func shapes_levelMarkExtra_isDroppedOnceTheLevelIsANamedOne() {
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
         dynamicMap.insert(time: .zero,
                           dynamic: .f,
@@ -43,10 +43,10 @@ extension DynamicShapeTests {
     func shapes_markExtra_survivesFlatPair() {
         var dynamicMap = makeDynamicMap([(0, .p)])
 
-        dynamicMap.insert(time: BeatTime(4),
+        dynamicMap.insert(time: ScoreTime(4),
                           dynamic: .p,
                           extras: Extras(elements: [Extra(name: Extra.dynamicMark.name, values: [.string("sfz")])]))
-        dynamicMap.insert(time: BeatTime(8),
+        dynamicMap.insert(time: ScoreTime(8),
                           dynamic: .p)
 
         #expect(dynamicShapeSummary(dynamicMap) == ["mark 0 p", "mark 4 p sfz"])
@@ -74,12 +74,12 @@ extension DynamicShapeTests {
 
     @Test
     func shapes_rampFromAMarkExtra_keepsBoth() {
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        dynamicMap.insert(time: BeatTime(4),
+        dynamicMap.insert(time: ScoreTime(4),
                           dynamic: .p,
                           extras: Extras(elements: [Extra(name: Extra.dynamicMark.name, values: [.string("sfz")])]))
-        dynamicMap.insert(time: BeatTime(8),
+        dynamicMap.insert(time: ScoreTime(8),
                           dynamic: .f)
 
         #expect(dynamicShapeSummary(dynamicMap) == ["mark 4 p sfz", "ramp 4 p 8 f"])

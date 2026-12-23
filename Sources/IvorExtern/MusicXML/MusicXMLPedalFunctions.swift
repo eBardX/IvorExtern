@@ -28,9 +28,9 @@ private import XestiNumbers
 // earlier part already shows the same way (see `repeatedPedals(_:)`), so
 // that voices split from one MusicXML part don't repeat its marks, while
 // each part still carries the pedal it plays with.
-internal func makeMusicXMLPedalDirections(_ pedals: [Pedal: PedalTable<BeatTime>],
-                                          hidden: Set<Pedal> = []) -> [(BeatTime, MXLDirection)] {
-    var directions: [(BeatTime, MXLDirection, Int)] = []
+internal func makeMusicXMLPedalDirections(_ pedals: [Pedal: PedalTable<ScoreTime>],
+                                          hidden: Set<Pedal> = []) -> [(ScoreTime, MXLDirection)] {
+    var directions: [(ScoreTime, MXLDirection, Int)] = []
 
     for (order, pedal) in [Pedal.sustain, .sostenuto, .soft].enumerated() {
         guard let table = pedals[pedal]
@@ -80,7 +80,7 @@ internal func makeMusicXMLPedalDirections(_ pedals: [Pedal: PedalTable<BeatTime>
 // part's tables, and this is how their export tells them apart. Two unrelated
 // parts pedalled alike are hidden too, which costs only the later part's
 // marks: its pedal still plays, and re-imports, from the `<sound>` values.
-internal func repeatedPedals(_ pedalsByPart: [[Pedal: PedalTable<BeatTime>]]) -> [Set<Pedal>] {
+internal func repeatedPedals(_ pedalsByPart: [[Pedal: PedalTable<ScoreTime>]]) -> [Set<Pedal>] {
     pedalsByPart.indices.map { index in
         Set([Pedal.sustain, .sostenuto].filter { pedal in
             guard let table = pedalsByPart[index][pedal]
@@ -103,8 +103,8 @@ private let emptyWordsKind = MXLDirection.Kind(content: .words(MXLFormattedTextI
 
 // MARK: Private Functions
 
-private func _hasSameEntries(_ lhs: PedalTable<BeatTime>,
-                             _ rhs: PedalTable<BeatTime>) -> Bool {
+private func _hasSameEntries(_ lhs: PedalTable<ScoreTime>,
+                             _ rhs: PedalTable<ScoreTime>) -> Bool {
     lhs.count == rhs.count
         && zip(lhs, rhs).allSatisfy { $0.time == $1.time && $0.level == $1.level }
 }

@@ -21,9 +21,9 @@ extension ABC.Importer {
 
         internal var arpeggio: ArpeggioGroup?
         internal var fermata = false
-        internal var graceAfter: NoteTable<BeatTime, Pitch>.GraceFigure?
-        internal var graceBefore: NoteTable<BeatTime, Pitch>.GraceFigure?
-        internal var ornament: NoteTable<BeatTime, Pitch>.Ornament.Sign?
+        internal var graceAfter: NoteTable<ScoreTime, Pitch>.GraceFigure?
+        internal var graceBefore: NoteTable<ScoreTime, Pitch>.GraceFigure?
+        internal var ornament: NoteTable<ScoreTime, Pitch>.Ornament.Sign?
         internal var ornamentSide: PartnerSide = .above
         internal var tremoloMarks: UInt?
         internal var tremoloPartner: [Pitch]?
@@ -70,8 +70,8 @@ extension ABC.Importer.Ornaments {
     // flags or beams of the written note: `duration` is the written value.
     //
     internal func ornamentation(isLowest: Bool,
-                                duration: BeatDuration) -> NoteTable<BeatTime, Pitch>.Ornamentation? {
-        var ornament: NoteTable<BeatTime, Pitch>.Ornament?
+                                duration: ScoreDuration) -> NoteTable<ScoreTime, Pitch>.Ornamentation? {
+        var ornament: NoteTable<ScoreTime, Pitch>.Ornament?
 
         if let marks = tremoloMarks {
             //
@@ -79,18 +79,18 @@ extension ABC.Importer.Ornaments {
             //
             let written = tremoloPartner == nil ? duration : duration.divided(by: 2) ?? duration
             let strokes = TremoloStrokes(uintValue: min(8, max(1, marks + convertToFlagCount(written))))
-            let partner: NoteTable<BeatTime, Pitch>.Ornament.Partner = tremoloPartner.map { .pitches($0) } ?? .repeat
+            let partner: NoteTable<ScoreTime, Pitch>.Ornament.Partner = tremoloPartner.map { .pitches($0) } ?? .repeat
 
             ornament = strokes.flatMap { .init(sign: .tremolo(.measured($0)), partner: partner) }
         } else if let sign = self.ornament {
             ornament = .init(sign: sign, partner: .step(ornamentSide, written: nil))
         }
 
-        let ornamentation = NoteTable<BeatTime, Pitch>.Ornamentation(graceBefore: isLowest ? graceBefore : nil,
-                                                                     graceAfter: isLowest ? graceAfter : nil,
-                                                                     ornament: ornament,
-                                                                     arpeggio: arpeggio.map { .init(group: $0) },
-                                                                     fermata: fermata ? Fermata() : nil)
+        let ornamentation = NoteTable<ScoreTime, Pitch>.Ornamentation(graceBefore: isLowest ? graceBefore : nil,
+                                                                      graceAfter: isLowest ? graceAfter : nil,
+                                                                      ornament: ornament,
+                                                                      arpeggio: arpeggio.map { .init(group: $0) },
+                                                                      fermata: fermata ? Fermata() : nil)
 
         return ornamentation.isEmpty ? nil : ornamentation
     }

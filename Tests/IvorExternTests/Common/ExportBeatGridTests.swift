@@ -14,7 +14,7 @@ struct ExportBeatGridTests {
 extension ExportBeatGridTests {
     @Test
     func init_freeMeter_hasNoBeats() {
-        let grid = ExportBeatGrid(ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(5, 4), meter: .free, start: beat(1)))
+        let grid = ExportBeatGrid(ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(5, 4), meter: .free, start: scoreTime(1)))
 
         #expect(grid.edges.isEmpty)
         #expect(grid.beat(at: 0) == nil)
@@ -29,13 +29,18 @@ extension ExportBeatGridTests {
         #expect(grid.start == frac(3, 4))
         #expect(grid.end == 1)
         #expect(grid.middle == frac(1, 2))
-        #expect(grid.position(of: beat(1, 8)) == frac(7, 8))
-        #expect(grid.time(at: frac(7, 8)) == beat(1, 8))
+        #expect(grid.position(of: scoreTime(1, 8)) == frac(7, 8))
+        #expect(grid.time(at: frac(7, 8)) == scoreTime(1, 8))
     }
 
     @Test
     func tupletWindows_areBeatThenPartsThenPairsThenBar() {
-        let grid = ExportBeatGrid(ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(1), meter: meter("4/4"), start: beat(3)))
+        let grid = ExportBeatGrid(ExportBar(extras: nil,
+                                            isMeterWritten: true,
+                                            isPickup: false,
+                                            length: dur(1),
+                                            meter: meter("4/4"),
+                                            start: scoreTime(3)))
         let windows = grid.tupletWindows(around: frac(1, 3))
 
         #expect(windows.map(\.start) == [frac(1, 4), frac(1, 4), frac(5, 16), frac(5, 16), 0, frac(1, 4), 0])

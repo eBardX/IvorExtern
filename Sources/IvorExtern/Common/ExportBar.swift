@@ -16,9 +16,9 @@ internal struct ExportBar {
     internal let extras: Extras?
     internal let isMeterWritten: Bool
     internal let isPickup: Bool
-    internal let length: BeatDuration
+    internal let length: ScoreDuration
     internal let meter: Meter
-    internal let start: BeatTime
+    internal let start: ScoreTime
 }
 
 // MARK: -
@@ -27,7 +27,7 @@ extension ExportBar {
 
     // MARK: Internal Instance Properties
 
-    internal var end: BeatTime {
+    internal var end: ScoreTime {
         start + length
     }
 }

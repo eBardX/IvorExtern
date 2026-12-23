@@ -19,12 +19,12 @@ struct JohnnySonicExporterTests {
 
 extension JohnnySonicExporterTests {
     @Test
-    func convert_absoluteBeatWork_empty() throws {
+    func convert_absoluteScoreWork_empty() throws {
         let work = Work(name: "Test",
-                        content: .absoluteBeat([] as [Part<BeatTime, Frequency>],
-                                               TempoMap(),
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .absoluteScore([] as [Part<ScoreTime, Frequency>],
+                                                TempoMap(),
+                                                MeterTable(),
+                                                KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -32,16 +32,16 @@ extension JohnnySonicExporterTests {
     }
 
     @Test
-    func convert_absoluteBeatWork_note_emitsPitchesNote() throws {
-        var table = NoteTable<BeatTime, Frequency>()
+    func convert_absoluteScoreWork_note_emitsPitchesNote() throws {
+        var table = NoteTable<ScoreTime, Frequency>()
 
-        try table.insert(attack: BeatTime(0),
-                         duration: BeatDuration(1),
+        try table.insert(attack: ScoreTime(0),
+                         duration: ScoreDuration(1),
                          pitch: #require(Frequency(numberValue: Number(440.0))))
 
         let part = Part(name: "Tone", noteTable: table)
         let work = Work(name: "Test",
-                        content: .absoluteBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .absoluteScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try JohnnySonic.Exporter().convert(work)
@@ -59,20 +59,20 @@ extension JohnnySonicExporterTests {
 
     @Test
     func convert_balance_scalesEachNotesVolumeUpTo10() throws {
-        var quietNotes = NoteTable<BeatTime, NoteNumber>()
-        var loudNotes = NoteTable<BeatTime, NoteNumber>()
+        var quietNotes = NoteTable<ScoreTime, NoteNumber>()
+        var loudNotes = NoteTable<ScoreTime, NoteNumber>()
 
-        quietNotes.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
-        loudNotes.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(64))
+        quietNotes.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
+        loudNotes.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(64))
 
         var part = Part(name: "Flute", strands: [Strand(noteTable: quietNotes, balance: -12)])
         var loud = Part(name: "Horn", strands: [Strand(noteTable: loudNotes, balance: 12)])
 
-        part.dynamicMap.insert(time: BeatTime(0), dynamic: .mf)
-        loud.dynamicMap.insert(time: BeatTime(0), dynamic: .ff)
+        part.dynamicMap.insert(time: ScoreTime(0), dynamic: .mf)
+        loud.dynamicMap.insert(time: ScoreTime(0), dynamic: .ff)
 
         let work = Work(name: "Balance",
-                        content: .keyboardBeat([part, loud], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part, loud], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let volumes = try johnnySonicNotes(JohnnySonic.Exporter().convert(work)).map(\.volume)
@@ -84,17 +84,17 @@ extension JohnnySonicExporterTests {
 
     @Test
     func convert_dynamics_emittedOnNote() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        try dynamicMap.insert(time: BeatTime(0), dynamic: #require(Dynamic(numberValue: Number(0.5))))
+        try dynamicMap.insert(time: ScoreTime(0), dynamic: #require(Dynamic(numberValue: Number(0.5))))
 
         let part = Part(name: "Piano", noteTable: table, dynamicMap: dynamicMap)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try JohnnySonic.Exporter().convert(work)
@@ -113,7 +113,7 @@ extension JohnnySonicExporterTests {
     @Test(arguments: [RenderingOptions.FermataMode.notRealized, .stretchedNotes, .tempoChanges])
     func convert_fermata_eachMode(_ mode: RenderingOptions.FermataMode) throws {
         let held = KeyNotes.Ornamentation(fermata: Fermata())
-        let score = try exportJohnnySonicScore([(0, 60, held), (beat(1, 4), 62, nil)], fermataMode: mode)
+        let score = try exportJohnnySonicScore([(0, 60, held), (scoreTime(1, 4), 62, nil)], fermataMode: mode)
         let starts = johnnySonicNotes(score).map(\.startBeat)
         let tempos = johnnySonicTempoLines(score)
 
@@ -138,7 +138,7 @@ extension JohnnySonicExporterTests {
     func convert_grace_beforeANote_isWrittenAsANote() throws {
         let event = try #require(KeyNotes.GraceFigure.Event(pitches: [NoteNumber(62)]))
         let figure = try #require(KeyNotes.GraceFigure(events: [event]))
-        let score = try exportJohnnySonicScore([(beat(1, 4), 60, .init(graceBefore: figure))])
+        let score = try exportJohnnySonicScore([(scoreTime(1, 4), 60, .init(graceBefore: figure))])
 
         #expect(johnnySonicNotes(score).count == 2)
         #expect(johnnySonicNotes(score).first?.startBeat == 1)
@@ -146,17 +146,17 @@ extension JohnnySonicExporterTests {
 
     @Test
     func convert_instrument_emittedOnNote() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Flute"))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("Flute"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try JohnnySonic.Exporter().convert(work)
@@ -175,7 +175,7 @@ extension JohnnySonicExporterTests {
     @Test
     func convert_instrumentAndVolumeFollowEachNotesStrand() throws {
         let work = Work(name: "Strands",
-                        content: .keyboardBeat([ownStrandBeatPart()], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([ownStrandScorePart()], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let notes = try johnnySonicNotes(JohnnySonic.Exporter().convert(work))
@@ -185,14 +185,14 @@ extension JohnnySonicExporterTests {
     }
 
     @Test
-    func convert_keyboardBeat_note_emitsPitchesNote() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+    func convert_keyboardScore_note_emitsPitchesNote() throws {
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: dur(1, 4), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: dur(1, 4), pitch: NoteNumber(60))
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try JohnnySonic.Exporter().convert(work)
@@ -211,20 +211,20 @@ extension JohnnySonicExporterTests {
 
     @Test
     func convert_noteVelocity_winsOverDynamic() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(0),
+                     duration: ScoreDuration(1),
                      pitch: NoteNumber(60),
                      extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(100)])]))
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        dynamicMap.insert(time: BeatTime(0), dynamic: .pp)
+        dynamicMap.insert(time: ScoreTime(0), dynamic: .pp)
 
         let part = Part(name: "Piano", noteTable: table, dynamicMap: dynamicMap)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try JohnnySonic.Exporter().convert(work)
@@ -263,17 +263,17 @@ extension JohnnySonicExporterTests {
 
     @Test
     func convert_pan_emittedOnNote() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0), pan: Pan(horizontal: -45))
+        panMap.insert(time: ScoreTime(0), pan: Pan(horizontal: -45))
 
         let part = Part(name: "Piano", noteTable: table, panMap: panMap)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try JohnnySonic.Exporter().convert(work)
@@ -291,10 +291,10 @@ extension JohnnySonicExporterTests {
 
     @Test
     func convert_roundTrip_ownInstrumentStrand_comesBackAsTwoParts() throws {
-        var upper = NoteTable<BeatTime, NoteNumber>()
-        var lower = NoteTable<BeatTime, NoteNumber>()
-        var piano = InstrumentTable<BeatTime>()
-        var violin = InstrumentTable<BeatTime>()
+        var upper = NoteTable<ScoreTime, NoteNumber>()
+        var lower = NoteTable<ScoreTime, NoteNumber>()
+        var piano = InstrumentTable<ScoreTime>()
+        var violin = InstrumentTable<ScoreTime>()
 
         upper.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(72))
         lower.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(48))
@@ -305,11 +305,11 @@ extension JohnnySonicExporterTests {
                         strands: [Strand(noteTable: upper), Strand(noteTable: lower, instrumentTable: violin)],
                         instrumentTable: piano)
         let work = Work(name: "Duo",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let recovered = try roundTrip(work, exporter: JohnnySonic.Exporter(), importer: JohnnySonic.Importer(), fileFormat: .dkm)
-        let parts = try #require(keyboardBeatParts(of: recovered))
+        let parts = try #require(keyboardScoreParts(of: recovered))
 
         #expect(parts.count == 2)
         #expect(Set(parts.flatMap { instrumentNames($0.instrumentTable, in: recovered) }) == ["Piano", "Violin"])
@@ -317,12 +317,12 @@ extension JohnnySonicExporterTests {
     }
 
     @Test
-    func convert_standardBeatWork_throws() {
+    func convert_standardScoreWork_throws() {
         let work = Work(name: "Test",
-                        content: .standardBeat([] as [Part<BeatTime, Pitch>],
-                                               TempoMap(),
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .standardScore([] as [Part<ScoreTime, Pitch>],
+                                                TempoMap(),
+                                                MeterTable(),
+                                                KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -335,18 +335,18 @@ extension JohnnySonicExporterTests {
     func convert_tempoMap_trailingSegment_isEmitted() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: BeatTime(0), tempo: Tempo(120))
-        tempoMap.insert(beatTime: beat(1), tempo: Tempo(140))
+        tempoMap.insert(scoreTime: ScoreTime(0), tempo: Tempo(120))
+        tempoMap.insert(scoreTime: scoreTime(1), tempo: Tempo(140))
 
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        // Extend the work's beatTimeRange past the last tempo entry so
+        // Extend the work's scoreTimeRange past the last tempo entry so
         // there is a trailing segment to emit.
-        table.insert(attack: beat(2), duration: dur(1, 4), pitch: NoteNumber(60))
+        table.insert(attack: scoreTime(2), duration: dur(1, 4), pitch: NoteNumber(60))
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], tempoMap, MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try JohnnySonic.Exporter().convert(work)
@@ -391,15 +391,15 @@ extension JohnnySonicExporterTests {
     }
 
     @Test
-    func roundTrip_absoluteBeatNotes_preservesAttackDurationAndPitch() throws {
-        var table = NoteTable<BeatTime, Frequency>()
+    func roundTrip_absoluteScoreNotes_preservesAttackDurationAndPitch() throws {
+        var table = NoteTable<ScoreTime, Frequency>()
 
-        try table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: #require(Frequency(numberValue: Number(220.0))))
-        try table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: #require(Frequency(numberValue: Number(440.0))))
+        try table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: #require(Frequency(numberValue: Number(220.0))))
+        try table.insert(attack: ScoreTime(1), duration: ScoreDuration(1), pitch: #require(Frequency(numberValue: Number(440.0))))
 
         let part = Part(name: "Tone", noteTable: table)
         let work = Work(name: "Notes",
-                        content: .absoluteBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .absoluteScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -407,24 +407,24 @@ extension JohnnySonicExporterTests {
                                       exporter: JohnnySonic.Exporter(),
                                       importer: JohnnySonic.Importer(),
                                       fileFormat: .dkm)
-        let recoveredPart = try #require(absoluteBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(absoluteScoreParts(of: recovered)?.first)
 
         expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
     func roundTrip_dynamics_preservesEntries() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        try dynamicMap.insert(time: BeatTime(0), dynamic: #require(Dynamic(numberValue: Number(0.5))))
+        try dynamicMap.insert(time: ScoreTime(0), dynamic: #require(Dynamic(numberValue: Number(0.5))))
 
         let part = Part(name: "Piano", noteTable: table, dynamicMap: dynamicMap)
         let work = Work(name: "Dynamics",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -432,16 +432,16 @@ extension JohnnySonicExporterTests {
                                       exporter: JohnnySonic.Exporter(),
                                       importer: JohnnySonic.Importer(),
                                       fileFormat: .dkm)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         expectDynamicMapsMatch(recoveredPart.dynamicMap, dynamicMap)
     }
 
     @Test
     func roundTrip_info_preservesWork() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
         let info = Work.Info(title: "Aubade",
                              subtitles: ["Dawn Song"],
@@ -454,7 +454,7 @@ extension JohnnySonicExporterTests {
                              remarks: [Remark(text: "A plain remark"),
                                        Remark(text: "First\n\nSecond", label: "history")].compactMap(\.self))
         let work = Work(name: "Sketch",
-                        content: .keyboardBeat([Part(name: "Piano", noteTable: table)], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([Part(name: "Piano", noteTable: table)], TempoMap(), MeterTable(), KeyTable()),
                         info: info,
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
@@ -469,19 +469,19 @@ extension JohnnySonicExporterTests {
 
     @Test
     func roundTrip_instrumentChanges_splitNotesIntoSeparateParts() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
-        table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: NoteNumber(64))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(1), pitch: NoteNumber(64))
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Piano"))
-        instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Flute"))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("Piano"))
+        instrumentTable.insert(time: ScoreTime(1), instrumentID: instrumentID("Flute"))
 
         let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instruments",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -489,7 +489,7 @@ extension JohnnySonicExporterTests {
                                       exporter: JohnnySonic.Exporter(),
                                       importer: JohnnySonic.Importer(),
                                       fileFormat: .dkm)
-        let recoveredParts = try #require(keyboardBeatParts(of: recovered))
+        let recoveredParts = try #require(keyboardScoreParts(of: recovered))
 
         // Every `/Pitches` line carries its own instrument name, and the
         // importer groups notes into parts *by instrument*
@@ -508,16 +508,16 @@ extension JohnnySonicExporterTests {
     }
 
     @Test
-    func roundTrip_keyboardBeatNotes_preservesAttackDurationAndPitch() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+    func roundTrip_keyboardScoreNotes_preservesAttackDurationAndPitch() throws {
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
-        table.insert(attack: BeatTime(1), duration: BeatDuration(2), pitch: NoteNumber(64))
-        table.insert(attack: BeatTime(3), duration: BeatDuration(1), pitch: NoteNumber(67))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(2), pitch: NoteNumber(64))
+        table.insert(attack: ScoreTime(3), duration: ScoreDuration(1), pitch: NoteNumber(67))
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Notes",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -525,28 +525,28 @@ extension JohnnySonicExporterTests {
                                       exporter: JohnnySonic.Exporter(),
                                       importer: JohnnySonic.Importer(),
                                       fileFormat: .dkm)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
     func roundTrip_multiPart_withDistinctInstruments_preservesEachPartsNotes() throws {
-        var table1 = NoteTable<BeatTime, NoteNumber>()
+        var table1 = NoteTable<ScoreTime, NoteNumber>()
 
-        table1.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table1.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
-        var instrumentTable1 = InstrumentTable<BeatTime>()
+        var instrumentTable1 = InstrumentTable<ScoreTime>()
 
-        instrumentTable1.insert(time: BeatTime(0), instrumentID: instrumentID("Piano"))
+        instrumentTable1.insert(time: ScoreTime(0), instrumentID: instrumentID("Piano"))
 
-        var table2 = NoteTable<BeatTime, NoteNumber>()
+        var table2 = NoteTable<ScoreTime, NoteNumber>()
 
-        table2.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: NoteNumber(67))
+        table2.insert(attack: ScoreTime(0), duration: ScoreDuration(2), pitch: NoteNumber(67))
 
-        var instrumentTable2 = InstrumentTable<BeatTime>()
+        var instrumentTable2 = InstrumentTable<ScoreTime>()
 
-        instrumentTable2.insert(time: BeatTime(0), instrumentID: instrumentID("Flute"))
+        instrumentTable2.insert(time: ScoreTime(0), instrumentID: instrumentID("Flute"))
 
         // Distinct instruments are load-bearing here: the importer groups
         // notes into parts by instrument (see
@@ -556,7 +556,7 @@ extension JohnnySonicExporterTests {
         let parts = [Part(name: "P1", noteTable: table1, instrumentTable: instrumentTable1),
                      Part(name: "P2", noteTable: table2, instrumentTable: instrumentTable2)]
         let work = Work(name: "MultiPart",
-                        content: .keyboardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore(parts, TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -564,7 +564,7 @@ extension JohnnySonicExporterTests {
                                       exporter: JohnnySonic.Exporter(),
                                       importer: JohnnySonic.Importer(),
                                       fileFormat: .dkm)
-        let recoveredParts = try #require(keyboardBeatParts(of: recovered))
+        let recoveredParts = try #require(keyboardScoreParts(of: recovered))
 
         try #require(recoveredParts.count == 2)
 
@@ -577,17 +577,17 @@ extension JohnnySonicExporterTests {
 
     @Test
     func roundTrip_pan_preservesEntries() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0), pan: Pan(horizontal: -45))
+        panMap.insert(time: ScoreTime(0), pan: Pan(horizontal: -45))
 
         let part = Part(name: "Piano", noteTable: table, panMap: panMap)
         let work = Work(name: "Pan",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -595,7 +595,7 @@ extension JohnnySonicExporterTests {
                                       exporter: JohnnySonic.Exporter(),
                                       importer: JohnnySonic.Importer(),
                                       fileFormat: .dkm)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         expectPanMapsMatch(recoveredPart.panMap, panMap)
     }
@@ -604,15 +604,15 @@ extension JohnnySonicExporterTests {
     func roundTrip_tempo_preservesFlatValue() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: BeatTime(0), tempo: Tempo(120))
+        tempoMap.insert(scoreTime: ScoreTime(0), tempo: Tempo(120))
 
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Tempo",
-                        content: .keyboardBeat([part], tempoMap, MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -628,8 +628,8 @@ extension JohnnySonicExporterTests {
         // resolution rather than reproducing the exporter's exact anchor
         // points, so a flat tempo (start == end) is the one shape every
         // JohnnySonic round trip can be held to exactly.
-        #expect(recoveredTempoMap[BeatTime(0)] == Tempo(120))
-        #expect(recoveredTempoMap[BeatTime(1)] == Tempo(120))
+        #expect(recoveredTempoMap[ScoreTime(0)] == Tempo(120))
+        #expect(recoveredTempoMap[ScoreTime(1)] == Tempo(120))
     }
 
     // Ramp extras bypass the lossy resample-then-redetect reconstruction
@@ -641,20 +641,20 @@ extension JohnnySonicExporterTests {
     func roundTrip_tempoRamp_preservesRampExtras() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: BeatTime(0),
+        tempoMap.insert(scoreTime: ScoreTime(0),
                         tempo: Tempo(120),
                         extras: Extras(elements: [Extra(name: Extra.rampStartTempo.name, values: [.double(120)]),
                                                   Extra(name: Extra.rampEndTempo.name, values: [.double(160)]),
                                                   Extra(name: Extra.rampDuration.name, values: [.double(4)])]))
-        tempoMap.insert(beatTime: BeatTime(4), tempo: Tempo(160))
+        tempoMap.insert(scoreTime: ScoreTime(4), tempo: Tempo(160))
 
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "TempoRamp",
-                        content: .keyboardBeat([part], tempoMap, MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -668,7 +668,7 @@ extension JohnnySonicExporterTests {
         var foundEnd: Double?
         var foundDuration: Double?
 
-        for entry in recoveredTempoMap where entry.beatTime == BeatTime(0) {
+        for entry in recoveredTempoMap where entry.scoreTime == ScoreTime(0) {
             foundStart = doubleValue(entry.extras, .rampStartTempo)
             foundEnd = doubleValue(entry.extras, .rampEndTempo)
             foundDuration = doubleValue(entry.extras, .rampDuration)
@@ -702,11 +702,11 @@ extension JohnnySonicExporterTests {
     @Test
     func write_multipleWorks_throws() {
         let works = [Work(name: "A",
-                          content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                          content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                           instruments: testInstruments(),
                           defaultInstrumentID: vanillaID),
                      Work(name: "B",
-                          content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                          content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                           instruments: testInstruments(),
                           defaultInstrumentID: vanillaID)]
 
@@ -716,9 +716,9 @@ extension JohnnySonicExporterTests {
     }
 
     @Test
-    func write_singleKeyboardBeatWork_returnsRegularFile() throws {
+    func write_singleKeyboardScoreWork_returnsRegularFile() throws {
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let wrapper = try JohnnySonic.Exporter().write(works: [work],
@@ -731,7 +731,7 @@ extension JohnnySonicExporterTests {
     @Test
     func write_unsupportedFormat_throws() {
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 

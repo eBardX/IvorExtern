@@ -23,9 +23,9 @@ internal func key(_ fifths: Int,
                               mode: mode))
 }
 
-// Each entry of a key table as `"<beat time> <full name>"`, in ASCII:
+// Each entry of a key table as `"<score time> <full name>"`, in ASCII:
 // `"0 B minor"`, `"2 F# C#"`, `"4 Bb F#"`, `"6 Atonal"`.
-internal func keySummary(_ table: KeyTable<BeatTime>?) -> [String] {
+internal func keySummary(_ table: KeyTable<ScoreTime>?) -> [String] {
     guard let table
     else { return ["no table"] }
 
@@ -34,57 +34,57 @@ internal func keySummary(_ table: KeyTable<BeatTime>?) -> [String] {
     }
 }
 
-// A key table with an entry at each beat time.
-internal func keyTable(_ entries: [(Number, Key)]) throws -> KeyTable<BeatTime> {
-    var table = KeyTable<BeatTime>()
+// A key table with an entry at each score time.
+internal func keyTable(_ entries: [(Number, Key)]) throws -> KeyTable<ScoreTime> {
+    var table = KeyTable<ScoreTime>()
 
     for (time, key) in entries {
-        try table.insert(time: #require(BeatTime(numberValue: time)),
+        try table.insert(time: #require(ScoreTime(numberValue: time)),
                          key: key)
     }
 
     return table
 }
 
-// A one-part keyboard-beat work with the given key table: a C4
+// A one-part keyboard-score-time work with the given key table: a C4
 // on every beat for `beats` quarter notes.
-internal func keyedKeyboardWork(_ table: KeyTable<BeatTime>,
+internal func keyedKeyboardWork(_ table: KeyTable<ScoreTime>,
                                 beats: Int = 8) -> Work {
-    var noteTable = NoteTable<BeatTime, NoteNumber>()
+    var noteTable = NoteTable<ScoreTime, NoteNumber>()
 
     for beat in 0..<beats {
-        noteTable.insert(attack: BeatTime.zero + .quarter * Number(beat),
+        noteTable.insert(attack: ScoreTime.zero + .quarter * Number(beat),
                          duration: .quarter,
                          pitch: NoteNumber(60))
     }
 
     return Work(name: "Keyed",
-                content: .keyboardBeat([Part(name: "Piano", noteTable: noteTable)],
-                                       TempoMap(),
-                                       MeterTable(),
-                                       table),
+                content: .keyboardScore([Part(name: "Piano", noteTable: noteTable)],
+                                        TempoMap(),
+                                        MeterTable(),
+                                        table),
                 instruments: testInstruments(),
                 defaultInstrumentID: vanillaID)
 }
 
-// A one-part standard-beat work with the given key table and
+// A one-part standard-score work with the given key table and
 // pitches, one per quarter note from 0.
-internal func keyedStandardWork(_ table: KeyTable<BeatTime>,
+internal func keyedStandardWork(_ table: KeyTable<ScoreTime>,
                                 pitches: [Pitch],
                                 meterTable: MeterTable = MeterTable()) -> Work {
-    var noteTable = NoteTable<BeatTime, Pitch>()
+    var noteTable = NoteTable<ScoreTime, Pitch>()
 
     for (index, pitch) in pitches.enumerated() {
-        noteTable.insert(attack: BeatTime.zero + .quarter * Number(index),
+        noteTable.insert(attack: ScoreTime.zero + .quarter * Number(index),
                          duration: .quarter,
                          pitch: pitch)
     }
 
     return Work(name: "Keyed",
-                content: .standardBeat([Part(name: "Piano", noteTable: noteTable)],
-                                       TempoMap(),
-                                       meterTable,
-                                       table),
+                content: .standardScore([Part(name: "Piano", noteTable: noteTable)],
+                                        TempoMap(),
+                                        meterTable,
+                                        table),
                 instruments: testInstruments(),
                 defaultInstrumentID: vanillaID)
 }

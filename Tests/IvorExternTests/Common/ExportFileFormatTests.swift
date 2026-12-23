@@ -47,7 +47,7 @@ extension ExportFileFormatTests {
     func canWrite_work_matchesTimeBasesAndPitchNotations(tag: String) throws {
         let fmt = try #require(ExportFileFormat.exportFileFormat(for: tag))
 
-        for timeBasis in [TimeBasis.beat, .wall] {
+        for timeBasis in [TimeBasis.score, .wall] {
             for pitchNotation in [PitchNotation.absolute, .keyboard, .standard] {
                 let expected = fmt.timeBases.contains(timeBasis) && fmt.pitchNotations.contains(pitchNotation)
 
@@ -60,23 +60,23 @@ extension ExportFileFormatTests {
     func canWrite_work_midi() throws {
         let fmt = try #require(ExportFileFormat.exportFileFormat(for: "midi"))
 
-        #expect(fmt.canWrite(emptyWork(.beat, .keyboard)))
+        #expect(fmt.canWrite(emptyWork(.score, .keyboard)))
         #expect(fmt.canWrite(emptyWork(.wall, .keyboard)))
-        #expect(!fmt.canWrite(emptyWork(.beat, .standard)))
-        #expect(!fmt.canWrite(emptyWork(.beat, .absolute)))
+        #expect(!fmt.canWrite(emptyWork(.score, .standard)))
+        #expect(!fmt.canWrite(emptyWork(.score, .absolute)))
     }
 
     @Test
     func crossFormat_abcToMusicXML_preservesNotes() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(1), duration: BeatDuration(2), pitch: "E4")
-        table.insert(attack: BeatTime(3), duration: BeatDuration(1), pitch: "G4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(2), pitch: "E4")
+        table.insert(attack: ScoreTime(3), duration: ScoreDuration(1), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "CrossFormat",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -86,7 +86,7 @@ extension ExportFileFormatTests {
                                    fileFormat: .abc)
         let abcPart = try namedStandardPart(viaABC, "Piano")
         let intermediate = Work(name: "CrossFormat",
-                                content: .standardBeat([abcPart], TempoMap(), MeterTable(), KeyTable()),
+                                content: .standardScore([abcPart], TempoMap(), MeterTable(), KeyTable()),
                                 instruments: viaABC.instruments,
                                 defaultInstrumentID: viaABC.defaultInstrumentID)
 
@@ -94,7 +94,7 @@ extension ExportFileFormatTests {
                                         exporter: MusicXML.Exporter(),
                                         importer: MusicXML.Importer(),
                                         fileFormat: .musicXML)
-        let musicXMLPart = try #require(standardBeatParts(of: viaMusicXML)?.first)
+        let musicXMLPart = try #require(standardScoreParts(of: viaMusicXML)?.first)
 
         expectNoteTablesMatch(musicXMLPart.mergedNoteTable, table)
     }
@@ -106,14 +106,14 @@ extension ExportFileFormatTests {
         // grid; each importer recombines the ties on the way back in, so
         // the recovered note tables should agree with each other as well
         // as with the original.
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(3), duration: BeatDuration(4), pitch: "C4")
-        table.insert(attack: BeatTime(7), duration: BeatDuration(1), pitch: "E4")
+        table.insert(attack: ScoreTime(3), duration: ScoreDuration(4), pitch: "C4")
+        table.insert(attack: ScoreTime(7), duration: ScoreDuration(1), pitch: "E4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Barring",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -127,13 +127,13 @@ extension ExportFileFormatTests {
                                      exporter: Guido.Exporter(),
                                      importer: Guido.Importer(),
                                      fileFormat: .gmn)
-        let guidoPart = try #require(standardBeatParts(of: viaGuido)?.first)
+        let guidoPart = try #require(standardScoreParts(of: viaGuido)?.first)
 
         let viaMusicXML = try roundTrip(work,
                                         exporter: MusicXML.Exporter(),
                                         importer: MusicXML.Importer(),
                                         fileFormat: .musicXML)
-        let musicXMLPart = try #require(standardBeatParts(of: viaMusicXML)?.first)
+        let musicXMLPart = try #require(standardScoreParts(of: viaMusicXML)?.first)
 
         expectNoteTablesMatch(abcPart.mergedNoteTable, table)
         expectNoteTablesMatch(guidoPart.mergedNoteTable, table)
@@ -142,15 +142,15 @@ extension ExportFileFormatTests {
 
     @Test
     func crossFormat_guidoToABC_preservesNotes() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: "D4")
-        table.insert(attack: BeatTime(2), duration: BeatDuration(2), pitch: "F4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(1), pitch: "D4")
+        table.insert(attack: ScoreTime(2), duration: ScoreDuration(2), pitch: "F4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "CrossFormat",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -158,9 +158,9 @@ extension ExportFileFormatTests {
                                      exporter: Guido.Exporter(),
                                      importer: Guido.Importer(),
                                      fileFormat: .gmn)
-        let guidoPart = try #require(standardBeatParts(of: viaGuido)?.first)
+        let guidoPart = try #require(standardScoreParts(of: viaGuido)?.first)
         let intermediate = Work(name: "CrossFormat",
-                                content: .standardBeat([guidoPart], TempoMap(), MeterTable(), KeyTable()),
+                                content: .standardScore([guidoPart], TempoMap(), MeterTable(), KeyTable()),
                                 instruments: viaGuido.instruments,
                                 defaultInstrumentID: viaGuido.defaultInstrumentID)
 
@@ -179,17 +179,17 @@ extension ExportFileFormatTests {
     // import.
     @Test
     func crossFormat_midiProgram_consistentAcrossABCAndGuido() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Violin"))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("Violin"))
 
         let part = Part(name: "Solo", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Program",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -203,7 +203,7 @@ extension ExportFileFormatTests {
                                      exporter: Guido.Exporter(),
                                      importer: Guido.Importer(),
                                      fileFormat: .gmn)
-        let guidoPart = try #require(standardBeatParts(of: viaGuido)?.first)
+        let guidoPart = try #require(standardScoreParts(of: viaGuido)?.first)
 
         var abcProgram: Int?
         var guidoProgram: Int?
@@ -230,7 +230,7 @@ extension ExportFileFormatTests {
                                        Credit(name: "T. Scribe", role: .transcriber)].compactMap(\.self),
                              remarks: [Remark(text: "Manuscript", label: RemarkLabel.source)].compactMap(\.self))
         let work = Work(name: "Aubade",
-                        content: .standardBeat([Part(name: "Piano", noteTable: NoteTable())], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([Part(name: "Piano", noteTable: NoteTable())], TempoMap(), MeterTable(), KeyTable()),
                         info: info,
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
@@ -248,15 +248,15 @@ extension ExportFileFormatTests {
 
     @Test
     func crossFormat_musicXMLToMIDI_preservesNotes() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: "E4")
-        table.insert(attack: BeatTime(2), duration: BeatDuration(2), pitch: "G4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(1), pitch: "E4")
+        table.insert(attack: ScoreTime(2), duration: ScoreDuration(2), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "CrossFormat",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -264,10 +264,10 @@ extension ExportFileFormatTests {
                                         exporter: MusicXML.Exporter(),
                                         importer: MusicXML.Importer(),
                                         fileFormat: .musicXML)
-        let musicXMLPart = try #require(standardBeatParts(of: viaMusicXML)?.first)
+        let musicXMLPart = try #require(standardScoreParts(of: viaMusicXML)?.first)
 
-        // MIDI's exporter only accepts `.keyboardBeat` content (pitches as
-        // `NoteNumber`), unlike ABC/Guido/MusicXML's `.standardBeat`
+        // MIDI's exporter only accepts `.keyboardScore` content (pitches as
+        // `NoteNumber`), unlike ABC/Guido/MusicXML's `.standardScore`
         // (pitches as `Pitch`) — this is the one leg of the sweep-up that
         // crosses a pitch-notation boundary, not just a format boundary, so
         // the intermediate part is rebuilt note-by-note via `noteNumber(for:)`.
@@ -275,7 +275,7 @@ extension ExportFileFormatTests {
         let expectedTable = try asNoteNumbers(table)
 
         let intermediate = Work(name: "CrossFormat",
-                                content: .keyboardBeat([Part(name: "Piano", noteTable: midiTable)], TempoMap(), MeterTable(), KeyTable()),
+                                content: .keyboardScore([Part(name: "Piano", noteTable: midiTable)], TempoMap(), MeterTable(), KeyTable()),
                                 instruments: testInstruments(),
                                 defaultInstrumentID: vanillaID)
 
@@ -283,7 +283,7 @@ extension ExportFileFormatTests {
                                     exporter: MIDI.Exporter(),
                                     importer: MIDI.Importer(),
                                     fileFormat: .midi)
-        let midiPart = try #require(keyboardBeatParts(of: viaMIDI)?.first)
+        let midiPart = try #require(keyboardScoreParts(of: viaMIDI)?.first)
 
         expectNoteTablesMatch(midiPart.mergedNoteTable, expectedTable)
     }
@@ -398,7 +398,7 @@ extension ExportFileFormatTests {
     @Test
     func write_beamsEighthsInPairs_joinsAQuarterAtATime() throws {
         let eighths = try exportVoiceNotes("C5 0 2, C5 2 2, C5 4 2, C5 6 2, C5 8 2, C5 10 2, C5 12 2, C5 14 2")
-        let work = standardBeatWork(parts: [Part(name: "P", noteTable: eighths)])
+        let work = standardScoreWork(parts: [Part(name: "P", noteTable: eighths)])
         let pairs = ExportOptions(beamsEighthsInPairs: true)
         let abc = try #require(ExportFileFormat.exportFileFormat(for: "abc"))
         let musicXML = try #require(ExportFileFormat.exportFileFormat(for: "musicxml"))
@@ -414,7 +414,7 @@ extension ExportFileFormatTests {
     func write_invalidMIDIOptions_throwsWriteFailure() throws {
         let fmt = try #require(ExportFileFormat.exportFileFormat(for: "midi"))
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 

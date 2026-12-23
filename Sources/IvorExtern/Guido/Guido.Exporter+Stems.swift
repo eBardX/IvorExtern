@@ -14,7 +14,7 @@ extension Guido.Exporter {
     // several voices of a staff have notes, the first one's stems go up and the others' down.
     // Everywhere else, the choice is left to guidolib.
     internal static func stemDirectives(_ layout: ExportLayout,
-                                        bars: [ExportBar]) -> [[(BeatTime, GMNTag)]] {
+                                        bars: [ExportBar]) -> [[(ScoreTime, GMNTag)]] {
         let soundingBars = layout.voices.map { voice in
             Set(bars.indices.filter { index in
                 voice.noteTable.contains { $0.attack < bars[index].end && $0.release > bars[index].start }
@@ -26,7 +26,7 @@ extension Guido.Exporter {
             let sharedBars = staffMates.reduce(into: Set<Int>()) { $0.formUnion(soundingBars[$1]) }
             let ownKind: GMNStemDirection.Kind = staffMates.contains { $0 < index } ? .down : .up
             var kind = GMNStemDirection.Kind.auto
-            var directives: [(BeatTime, GMNTag)] = []
+            var directives: [(ScoreTime, GMNTag)] = []
 
             for bar in soundingBars[index].sorted() {
                 let barKind = sharedBars.contains(bar) ? ownKind : .auto

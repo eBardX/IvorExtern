@@ -34,20 +34,20 @@ extension MIDIExporterTests {
 
     @Test
     func convert_balance_scalesEachStrandsNoteOnVelocities() throws {
-        var lower = NoteTable<BeatTime, NoteNumber>()
-        var upper = NoteTable<BeatTime, NoteNumber>()
+        var lower = NoteTable<ScoreTime, NoteNumber>()
+        var upper = NoteTable<ScoreTime, NoteNumber>()
 
-        lower.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(48))
-        upper.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(72))
+        lower.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(48))
+        upper.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(72))
 
         var piano = Part(name: "Piano",
                          strands: [Strand(name: "RH", noteTable: upper, balance: 6),
                                    Strand(name: "LH", noteTable: lower)])
 
-        piano.dynamicMap.insert(time: BeatTime(0), dynamic: .mf)
+        piano.dynamicMap.insert(time: ScoreTime(0), dynamic: .mf)
 
         let work = Work(name: "Balance",
-                        content: .keyboardBeat([piano], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([piano], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -66,14 +66,14 @@ extension MIDIExporterTests {
 
     @Test
     func convert_channelIdentity_duplicateClaim_fallsBackToLowestUnclaimed() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
         let parts = [Part(name: "Violin", noteTable: table, extras: channelExtras(3)),
                      Part(name: "Viola", noteTable: table, extras: channelExtras(3))]
         let work = Work(name: "Dup",
-                        content: .keyboardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore(parts, TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -93,23 +93,23 @@ extension MIDIExporterTests {
 
     @Test
     func convert_channelIdentity_nonContiguousChannels_roundTrips() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
         let parts = [Part(name: "Flute", noteTable: table, extras: channelExtras(1)),
                      Part(name: "Oboe", noteTable: table, extras: channelExtras(5)),
                      Part(name: "Clarinet", noteTable: table, extras: channelExtras(9))]
         let work = Work(name: "NonContiguous",
-                        content: .keyboardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore(parts, TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
         let sequence = try MIDI.Exporter().convert(work)
         let recovered = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(recoveredParts, _, _, _) = recovered.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(recoveredParts, _, _, _) = recovered.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         let recoveredChannels = recoveredParts.map { intValue($0.extras, .midiChannel) }
 
@@ -118,14 +118,14 @@ extension MIDIExporterTests {
 
     @Test
     func convert_channelIdentity_partWithoutChannel_takesLowestUnclaimed() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
         let parts = [Part(name: "Channel 5", noteTable: table),
                      Part(name: "Flute", noteTable: table, extras: channelExtras(1))]
         let work = Work(name: "Renamed",
-                        content: .keyboardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore(parts, TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -150,11 +150,11 @@ extension MIDIExporterTests {
     func convert_dottedQuarterTempo_writesMicrosecondsPerQuarter() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: .zero,
+        tempoMap.insert(scoreTime: .zero,
                         tempo: tempo("3/8=80"))
 
         let sequence = try MIDI.Exporter().convert(Work(name: "Test",
-                                                        content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()),
+                                                        content: .keyboardScore([], tempoMap, MeterTable(), KeyTable()),
                                                         instruments: testInstruments(),
                                                         defaultInstrumentID: vanillaID))
         let tempos = sequence.tracks[0].events.compactMap { event -> UInt? in
@@ -170,7 +170,7 @@ extension MIDIExporterTests {
 
     @Test
     func convert_everyPedalExported_portamentoIncluded() throws {
-        var pedals: [Pedal: PedalTable<BeatTime>] = [:]
+        var pedals: [Pedal: PedalTable<ScoreTime>] = [:]
 
         for pedal in Pedal.allCases {
             pedals[pedal, default: PedalTable()].insert(time: 0, level: .down)
@@ -184,7 +184,7 @@ extension MIDIExporterTests {
     @Test(arguments: [RenderingOptions.FermataMode.notRealized, .stretchedNotes, .tempoChanges])
     func convert_fermata_eachMode(_ mode: RenderingOptions.FermataMode) throws {
         let held = KeyNotes.Ornamentation(fermata: Fermata())
-        let sequence = try exportMIDISequence([(0, 60, held), (beat(1, 4), 62, nil)], fermataMode: mode)
+        let sequence = try exportMIDISequence([(0, 60, held), (scoreTime(1, 4), 62, nil)], fermataMode: mode)
         let dAttack = try #require(midiNoteOns(sequence).first { $0.key == 62 }?.tick)
 
         #expect(midiFermataMarkers(sequence) == [(0, "Fermata")].map { MIDIFermataMarker(tick: $0.0, text: $0.1) })
@@ -206,14 +206,14 @@ extension MIDIExporterTests {
 
     @Test
     func convert_fermataMark_onARest_isMarkedToo() throws {
-        var part = Part<BeatTime, NoteNumber>(name: "P")
+        var part = Part<ScoreTime, NoteNumber>(name: "P")
 
         part.strandNoteTable.insert(attack: 0, duration: dur(1, 4), pitch: NoteNumber(60))
-        part.strandNoteTable.insert(attack: beat(1, 2), duration: dur(1, 4), pitch: NoteNumber(62))
-        try part.markTable.insert(time: beat(1, 4), mark: .fermata(Fermata(), span: #require(PositiveDuration(dur(1, 4)))))
+        part.strandNoteTable.insert(attack: scoreTime(1, 2), duration: dur(1, 4), pitch: NoteNumber(62))
+        try part.markTable.insert(time: scoreTime(1, 4), mark: .fermata(Fermata(), span: #require(PositiveDuration(dur(1, 4)))))
 
         let work = Work(name: "Rest",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -243,7 +243,7 @@ extension MIDIExporterTests {
     func convert_grace_beforeANote_soundsFirst() throws {
         let event = try #require(KeyNotes.GraceFigure.Event(pitches: [NoteNumber(62)]))
         let figure = try #require(KeyNotes.GraceFigure(events: [event]))
-        let sequence = try exportMIDISequence([(beat(1, 4), 60, .init(graceBefore: figure))])
+        let sequence = try exportMIDISequence([(scoreTime(1, 4), 60, .init(graceBefore: figure))])
 
         #expect(midiNoteOns(sequence).map(\.key) == [62, 60])
         #expect(midiNoteOns(sequence).first?.tick == 480)
@@ -258,31 +258,31 @@ extension MIDIExporterTests {
 
     @Test
     func convert_halfLevel_roundsToNearestValue() throws {
-        var sustain = PedalTable<BeatTime>()
+        var sustain = PedalTable<ScoreTime>()
 
         sustain.insert(time: 0, level: Pedal.Level(Number(numerator: 64, denominator: 127)))
-        sustain.insert(time: beat(1, 4), level: Pedal.Level(Number(numerator: 1, denominator: 2)))
+        sustain.insert(time: scoreTime(1, 4), level: Pedal.Level(Number(numerator: 1, denominator: 2)))
 
         #expect(try midiExportedPedalEvents([.sustain: sustain]).map(\.value) == [64, 64])
     }
 
     @Test
     func convert_instrumentTable_changesMidPart_emitTwoProgramChanges() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
-        table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: NoteNumber(62))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(1), pitch: NoteNumber(62))
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
-        instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Vibraphone"))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: ScoreTime(1), instrumentID: instrumentID("Vibraphone"))
 
         let part = Part(name: "Piano",
                         noteTable: table,
                         instrumentTable: instrumentTable)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -299,16 +299,16 @@ extension MIDIExporterTests {
 
     @Test
     func convert_instrumentTable_nameUnmatchedByProgram_emitsInstrumentNameEvent() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0),
+        instrumentTable.insert(time: ScoreTime(0),
                                instrumentID: instrumentID("Fiddle", program: 41))
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         instrumentTable: instrumentTable)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -331,15 +331,15 @@ extension MIDIExporterTests {
 
     @Test
     func convert_instrumentTable_present_emitsProgramChange() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Vibraphone"))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("Vibraphone"))
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         instrumentTable: instrumentTable)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -356,15 +356,15 @@ extension MIDIExporterTests {
 
     @Test
     func convert_instrumentTable_unrecognizedName_omitsDirective() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Not A Real Instrument"))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("Not A Real Instrument"))
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         instrumentTable: instrumentTable)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -422,12 +422,12 @@ extension MIDIExporterTests {
     }
 
     @Test
-    func convert_keyboardBeat_empty() throws {
+    func convert_keyboardScore_empty() throws {
         let work = Work(name: "Test",
-                        content: .keyboardBeat([],
-                                               TempoMap(),
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .keyboardScore([],
+                                                TempoMap(),
+                                                MeterTable(),
+                                                KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -437,20 +437,20 @@ extension MIDIExporterTests {
     }
 
     @Test
-    func convert_keyboardBeat_singleNote() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+    func convert_keyboardScore_singleNote() throws {
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0),
+        table.insert(attack: ScoreTime(0),
                      duration: dur(1, 4),
                      pitch: NoteNumber(60))
 
         let part = Part(name: "Piano",
                         noteTable: table)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part],
-                                               TempoMap(),
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .keyboardScore([part],
+                                                TempoMap(),
+                                                MeterTable(),
+                                                KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -482,19 +482,19 @@ extension MIDIExporterTests {
     }
 
     @Test
-    func convert_keyboardBeat_tempoMap() throws {
+    func convert_keyboardScore_tempoMap() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: BeatTime(0),
+        tempoMap.insert(scoreTime: ScoreTime(0),
                         tempo: Tempo(120))
-        tempoMap.insert(beatTime: BeatTime(4),
+        tempoMap.insert(scoreTime: ScoreTime(4),
                         tempo: Tempo(120))
 
         let work = Work(name: "Tempo",
-                        content: .keyboardBeat([],
-                                               tempoMap,
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .keyboardScore([],
+                                                tempoMap,
+                                                MeterTable(),
+                                                KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -510,26 +510,26 @@ extension MIDIExporterTests {
     }
 
     @Test
-    func convert_keyboardBeat_twoParts() throws {
-        var table1 = NoteTable<BeatTime, NoteNumber>()
+    func convert_keyboardScore_twoParts() throws {
+        var table1 = NoteTable<ScoreTime, NoteNumber>()
 
-        table1.insert(attack: BeatTime(0),
-                      duration: BeatDuration(1),
+        table1.insert(attack: ScoreTime(0),
+                      duration: ScoreDuration(1),
                       pitch: NoteNumber(60))
 
-        var table2 = NoteTable<BeatTime, NoteNumber>()
+        var table2 = NoteTable<ScoreTime, NoteNumber>()
 
-        table2.insert(attack: BeatTime(0),
-                      duration: BeatDuration(2),
+        table2.insert(attack: ScoreTime(0),
+                      duration: ScoreDuration(2),
                       pitch: NoteNumber(64))
 
         let parts = [Part(name: "P1", noteTable: table1),
                      Part(name: "P2", noteTable: table2)]
         let work = Work(name: "TwoParts",
-                        content: .keyboardBeat(parts,
-                                               TempoMap(),
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .keyboardScore(parts,
+                                                TempoMap(),
+                                                MeterTable(),
+                                                KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -554,12 +554,12 @@ extension MIDIExporterTests {
         let event = try #require(KeyNotes.GraceFigure.Event(pitches: [NoteNumber(62)]))
         let figure = try #require(KeyNotes.GraceFigure(events: [event],
                                                        execution: .init(fromPrevious: .share(quarter))))
-        var part = Part<BeatTime, NoteNumber>(name: "P")
+        var part = Part<ScoreTime, NoteNumber>(name: "P")
 
         try part.strandNoteTable.insert(attack: 0, duration: dur(1, 4), pitch: NoteNumber(60), ornamentation: .init(graceBefore: figure))
 
         let work = try Work(name: "LeadIn",
-                            content: .keyboardBeat([part], TempoMap(), meterTable([(.zero, "4/4")]), KeyTable()),
+                            content: .keyboardScore([part], TempoMap(), meterTable([(.zero, "4/4")]), KeyTable()),
                             instruments: testInstruments(),
                             defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -584,16 +584,16 @@ extension MIDIExporterTests {
 
     @Test
     func convert_midiBankExtra_emitsBankSelectBeforeProgramChange() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0),
+        instrumentTable.insert(time: ScoreTime(0),
                                instrumentID: instrumentID("Vibraphone", program: 12, bank: 130))
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         instrumentTable: instrumentTable)
         let work = Work(name: "Test",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -632,17 +632,17 @@ extension MIDIExporterTests {
 
     @Test
     func convert_negativeExpressionValue_writesNoExpression() throws {
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
         dynamicMap.insert(time: .zero,
                           dynamic: .mf,
                           extras: Extras(elements: [Extra(name: Extra.expressionValue.name, values: [.int(-1)])]))
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         dynamicMap: dynamicMap)
         let sequence = try MIDI.Exporter().convert(Work(name: "Test",
-                                                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                                                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                                                         instruments: testInstruments(),
                                                         defaultInstrumentID: vanillaID))
 
@@ -653,16 +653,16 @@ extension MIDIExporterTests {
 
     @Test
     func convert_negativeMidiKeyPressure_writesNoPressure() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
         table.insert(attack: .zero,
-                     duration: BeatDuration(1),
+                     duration: ScoreDuration(1),
                      pitch: NoteNumber(60),
                      extras: Extras(elements: [Extra(name: Extra.midiKeyPressure.name, values: [.int(-1)])]))
 
         let part = Part(name: "Piano", noteTable: table)
         let sequence = try MIDI.Exporter().convert(Work(name: "Test",
-                                                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                                                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                                                         instruments: testInstruments(),
                                                         defaultInstrumentID: vanillaID))
 
@@ -673,17 +673,17 @@ extension MIDIExporterTests {
 
     @Test
     func convert_negativeMidiPan_fallsBackToThePan() throws {
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
         panMap.insert(time: .zero,
                       pan: .center,
                       extras: Extras(elements: [Extra(name: Extra.midiPan.name, values: [.int(-1)])]))
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         panMap: panMap)
         let sequence = try MIDI.Exporter().convert(Work(name: "Test",
-                                                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                                                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                                                         instruments: testInstruments(),
                                                         defaultInstrumentID: vanillaID))
         let events = sequence.tracks[1].events
@@ -704,7 +704,7 @@ extension MIDIExporterTests {
     @Test
     func convert_options_invalidTickRate_throws() {
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -730,7 +730,7 @@ extension MIDIExporterTests {
     @Test
     func convert_options_tickRate_setsMetricalDivision() throws {
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work,
@@ -754,9 +754,9 @@ extension MIDIExporterTests {
 
     @Test
     func convert_ownInstrumentStrand_playsOnItsOwnChannel() throws {
-        var upper = NoteTable<BeatTime, NoteNumber>()
-        var lower = NoteTable<BeatTime, NoteNumber>()
-        var violin = InstrumentTable<BeatTime>()
+        var upper = NoteTable<ScoreTime, NoteNumber>()
+        var lower = NoteTable<ScoreTime, NoteNumber>()
+        var violin = InstrumentTable<ScoreTime>()
 
         upper.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(72))
         lower.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(48))
@@ -765,7 +765,7 @@ extension MIDIExporterTests {
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: upper), Strand(noteTable: lower, instrumentTable: violin)])
         let sequence = try MIDI.Exporter().convert(Work(name: "Strands",
-                                                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                                                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                                                         instruments: testInstruments(),
                                                         defaultInstrumentID: vanillaID))
         let noteOnChannels = sequence.tracks.dropFirst().flatMap(\.events).compactMap { event -> UInt? in
@@ -791,12 +791,12 @@ extension MIDIExporterTests {
 
     @Test
     func convert_repedal_keepsUpThenDownAtOneTick() throws {
-        var sustain = PedalTable<BeatTime>()
+        var sustain = PedalTable<ScoreTime>()
 
         sustain.insert(time: 0, level: .down)
-        sustain.insert(time: beat(1, 4), level: .up)
-        sustain.insert(time: beat(1, 4), level: .down)
-        sustain.insert(time: beat(1, 2), level: .up)
+        sustain.insert(time: scoreTime(1, 4), level: .up)
+        sustain.insert(time: scoreTime(1, 4), level: .down)
+        sustain.insert(time: scoreTime(1, 2), level: .up)
 
         let events = try midiExportedPedalEvents([.sustain: sustain])
 
@@ -806,24 +806,24 @@ extension MIDIExporterTests {
 
     @Test
     func convert_roundTrip_twoStrandPart_keepsItsNamesAndOnePedal() throws {
-        var upper = NoteTable<BeatTime, NoteNumber>()
-        var lower = NoteTable<BeatTime, NoteNumber>()
-        var sustain = PedalTable<BeatTime>()
+        var upper = NoteTable<ScoreTime, NoteNumber>()
+        var lower = NoteTable<ScoreTime, NoteNumber>()
+        var sustain = PedalTable<ScoreTime>()
 
         upper.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(72))
         lower.insert(attack: .zero, duration: dur(1, 4), pitch: NoteNumber(48))
         sustain.insert(time: .zero, level: .down)
-        sustain.insert(time: beat(1, 4), level: .up)
+        sustain.insert(time: scoreTime(1, 4), level: .up)
 
         let part = Part(name: "Piano",
                         strands: [Strand(name: "RH", noteTable: upper), Strand(name: "LH", noteTable: lower)],
                         pedals: [.sustain: sustain])
         let work = Work(name: "Duet",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let recovered = try roundTrip(work, exporter: MIDI.Exporter(), importer: MIDI.Importer(), fileFormat: .midi)
-        let parts = try #require(keyboardBeatParts(of: recovered))
+        let parts = try #require(keyboardScoreParts(of: recovered))
 
         #expect(parts.map(\.name) == ["Piano"])
         #expect(parts[0].strands.map(\.name) == ["RH", "LH"])
@@ -834,10 +834,10 @@ extension MIDIExporterTests {
     @Test
     func convert_sixteenParts_succeeds() throws {
         let parts = (1...16).map {
-            Part(name: "P\($0)", noteTable: NoteTable<BeatTime, NoteNumber>())
+            Part(name: "P\($0)", noteTable: NoteTable<ScoreTime, NoteNumber>())
         }
         let work = Work(name: "Sixteen",
-                        content: .keyboardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore(parts, TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -848,7 +848,7 @@ extension MIDIExporterTests {
     @Test
     func convert_smpteOffset_impliedByMetricalDivision_omitted() throws {
         let work = Work(name: "Offset",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -870,7 +870,7 @@ extension MIDIExporterTests {
     func convert_smpteOffset_unimpliedZero_written() throws {
         let startTime = try #require(SMPTETime(string: "00:00:00:00", frameRate: .fps30))
         let work = Work(name: "Offset",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         smpteStartTime: startTime,
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
@@ -881,7 +881,7 @@ extension MIDIExporterTests {
     @Test
     func convert_smpteOffset_unsupportedFrameRate_omitted() throws {
         let work = try Work(name: "Offset",
-                            content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                            content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                             smpteStartTime: #require(SMPTETime(string: "01:00:00:00", frameRate: .fps50)),
                             instruments: testInstruments(),
                             defaultInstrumentID: vanillaID)
@@ -912,7 +912,7 @@ extension MIDIExporterTests {
     func convert_smpteOffset_writesMetaEvent() throws {
         let startTime = try #require(SMPTETime(string: "01:00:00:00", frameRate: .fps25))
         let work = Work(name: "Offset",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         smpteStartTime: startTime,
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
@@ -926,12 +926,12 @@ extension MIDIExporterTests {
     func convert_timeCode_onTempoMapEntry_ignored() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: .zero,
+        tempoMap.insert(scoreTime: .zero,
                         tempo: Tempo(120),
                         extras: timeCodeExtras("25", 40))
 
         let work = Work(name: "TimeCode",
-                        content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()),
+                        content: .keyboardScore([], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -953,7 +953,7 @@ extension MIDIExporterTests {
                                                            division: .timeCode(timeCode),
                                                            tracks: [tempoTrack, noteTrack]))
 
-        try work.reverse(within: nil as ClosedRange<BeatTime>?)
+        try work.reverse(within: nil as ClosedRange<ScoreTime>?)
 
         #expect(try MIDI.Exporter().convert(work).division == .timeCode(timeCode))
     }
@@ -1008,7 +1008,7 @@ extension MIDIExporterTests {
     func convert_timeCode_unencodable_fallsBackToMetrical(frameRate: String,
                                                           ticksPerFrame: Int) throws {
         let work = Work(name: "TimeCode",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         extras: timeCodeExtras(frameRate, ticksPerFrame),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
@@ -1019,18 +1019,18 @@ extension MIDIExporterTests {
 
     @Test
     func convert_timeCode_writesTimeCodeDivision() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: beat(1, 2), duration: dur(3, 4), pitch: NoteNumber(60))
+        table.insert(attack: scoreTime(1, 2), duration: dur(3, 4), pitch: NoteNumber(60))
 
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: .zero, tempo: Tempo(120))
-        tempoMap.insert(beatTime: beat(1), tempo: Tempo(120))
-        tempoMap.insert(beatTime: beat(1), tempo: Tempo(60))
+        tempoMap.insert(scoreTime: .zero, tempo: Tempo(120))
+        tempoMap.insert(scoreTime: scoreTime(1), tempo: Tempo(120))
+        tempoMap.insert(scoreTime: scoreTime(1), tempo: Tempo(60))
 
         let work = Work(name: "TimeCode",
-                        content: .keyboardBeat([Part(name: "Piano", noteTable: table)], tempoMap, MeterTable(), KeyTable()),
+                        content: .keyboardScore([Part(name: "Piano", noteTable: table)], tempoMap, MeterTable(), KeyTable()),
                         extras: timeCodeExtras("25", 40),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
@@ -1057,13 +1057,13 @@ extension MIDIExporterTests {
     func convert_tooManyChannels_throws() {
         let parts = (1...17).map {
             Part(name: "P\($0)",
-                 noteTable: NoteTable<BeatTime, NoteNumber>())
+                 noteTable: NoteTable<ScoreTime, NoteNumber>())
         }
         let work = Work(name: "TooMany",
-                        content: .keyboardBeat(parts,
-                                               TempoMap(),
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .keyboardScore(parts,
+                                                TempoMap(),
+                                                MeterTable(),
+                                                KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1075,10 +1075,10 @@ extension MIDIExporterTests {
     @Test
     func convert_track0_hasTimeSignature() throws {
         let work = Work(name: "",
-                        content: .keyboardBeat([],
-                                               TempoMap(),
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .keyboardScore([],
+                                                TempoMap(),
+                                                MeterTable(),
+                                                KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let sequence = try MIDI.Exporter().convert(work)
@@ -1279,23 +1279,23 @@ extension MIDIExporterTests {
         // C4 (0–1, velocity 100) and D4 (1–2, velocity 50) reversed are D4 at 0 and C4 at 1.
         // While the velocities rode on dynamic entries, D4's moved to C4's new attack.
         //
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(0),
+                     duration: ScoreDuration(1),
                      pitch: NoteNumber(60),
                      extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(100)])]))
-        table.insert(attack: BeatTime(1),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(1),
+                     duration: ScoreDuration(1),
                      pitch: NoteNumber(62),
                      extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(50)])]))
 
         var work = Work(name: "Legato",
-                        content: .keyboardBeat([Part(name: "Piano", noteTable: table)], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([Part(name: "Piano", noteTable: table)], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
-        try work.reverse(within: nil as ClosedRange<BeatTime>?)
+        try work.reverse(within: nil as ClosedRange<ScoreTime>?)
 
         let sequence = try MIDI.Exporter().convert(work)
         let noteOns = sequence.tracks[1].events.compactMap { event -> String? in
@@ -1311,20 +1311,20 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_attackVelocity_preservesExactValue() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(0),
+                     duration: ScoreDuration(1),
                      pitch: NoteNumber(60),
                      extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(77)])]))
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        dynamicMap.insert(time: BeatTime(0), dynamic: .mf)
+        dynamicMap.insert(time: ScoreTime(0), dynamic: .mf)
 
         let part = Part(name: "Piano", noteTable: table, dynamicMap: dynamicMap)
         let work = Work(name: "Velocity",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1332,7 +1332,7 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         #expect(intValue(recoveredPart.mergedNoteTable.first?.extras, .attackVelocity) == 77)
     }
@@ -1391,25 +1391,25 @@ extension MIDIExporterTests {
 
     @Test
     func roundtrip_dynamicRamp_survivesExportReimport() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(4), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(4), pitch: NoteNumber(60))
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        try dynamicMap.insert(time: BeatTime(0), dynamic: #require(Dynamic(numberValue: Number(0.2))))
-        try dynamicMap.insert(time: BeatTime(4), dynamic: #require(Dynamic(numberValue: Number(0.9))))
+        try dynamicMap.insert(time: ScoreTime(0), dynamic: #require(Dynamic(numberValue: Number(0.2))))
+        try dynamicMap.insert(time: ScoreTime(4), dynamic: #require(Dynamic(numberValue: Number(0.9))))
 
         let part = Part(name: "Piano", noteTable: table, dynamicMap: dynamicMap)
         let work = Work(name: "Ramp",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
         let sequence = try MIDI.Exporter().convert(work)
         let recovered = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = recovered.content.cases,
+        guard case let .keyboardScore(parts, _, _, _) = recovered.content.cases,
               let recoveredPart = parts.first
         else { Issue.record("Expected a recovered part"); return }
 
@@ -1418,18 +1418,18 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_dynamicsRamp_preservesShape() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(4), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(4), pitch: NoteNumber(60))
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        try dynamicMap.insert(time: BeatTime(0), dynamic: #require(Dynamic(numberValue: Number(0.25))))
-        try dynamicMap.insert(time: BeatTime(4), dynamic: #require(Dynamic(numberValue: Number(1.0))))
+        try dynamicMap.insert(time: ScoreTime(0), dynamic: #require(Dynamic(numberValue: Number(0.25))))
+        try dynamicMap.insert(time: ScoreTime(4), dynamic: #require(Dynamic(numberValue: Number(1.0))))
 
         let part = Part(name: "Piano", noteTable: table, dynamicMap: dynamicMap)
         let work = Work(name: "Dynamics",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1437,7 +1437,7 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         // MIDI attaches dynamics to note-on/note-off velocity rather than a
         // free-standing ramp, so only the endpoints survive — assert shape,
@@ -1450,11 +1450,11 @@ extension MIDIExporterTests {
         var tempoMap = TempoMap()
 
         // 408,163 µs per quarter: ♩ = 60,000,000/408,163, about 147.0001.
-        tempoMap.insert(beatTime: BeatTime(0),
+        tempoMap.insert(scoreTime: ScoreTime(0),
                         tempo: convertToTempo(SMFTempo(408_163)))
 
         let work = Work(name: "ExactTempo",
-                        content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()),
+                        content: .keyboardScore([], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1464,24 +1464,24 @@ extension MIDIExporterTests {
                                       fileFormat: .midi)
         let recoveredTempoMap = try #require(recovered.tempoMap)
 
-        #expect(recoveredTempoMap[BeatTime(0)] == tempo("1/4=60000000/408163"))
+        #expect(recoveredTempoMap[ScoreTime(0)] == tempo("1/4=60000000/408163"))
     }
 
     @Test
     func roundTrip_expressionValue_preservesExactValue() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(4), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(4), pitch: NoteNumber(60))
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        dynamicMap.insert(time: BeatTime(0),
+        dynamicMap.insert(time: ScoreTime(0),
                           dynamic: .mf,
                           extras: Extras(elements: [Extra(name: Extra.expressionValue.name, values: [.int(100)])]))
 
         let part = Part(name: "Piano", noteTable: table, dynamicMap: dynamicMap)
         let work = Work(name: "Expression",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1489,7 +1489,7 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         var found: Int?
 
@@ -1509,7 +1509,7 @@ extension MIDIExporterTests {
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
         let info = recovered.info
-        let part = try #require(keyboardBeatParts(of: recovered)?.first)
+        let part = try #require(keyboardScoreParts(of: recovered)?.first)
         let entry = try #require(part.instrumentTable.first)
 
         #expect(recovered.name == "Aubade")
@@ -1526,19 +1526,19 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_instrumentChanges_preservesEachSegment() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
-        table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: NoteNumber(64))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(1), pitch: NoteNumber(64))
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("House Piano", program: 1))
-        instrumentTable.insert(time: BeatTime(1), instrumentID: instrumentID("Solo Violin", program: 41))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("House Piano", program: 1))
+        instrumentTable.insert(time: ScoreTime(1), instrumentID: instrumentID("Solo Violin", program: 41))
 
         let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instruments",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1546,25 +1546,25 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         expectInstrumentTablesMatch(recoveredPart.instrumentTable, in: recovered, instrumentTable, in: work)
     }
 
     @Test
     func roundTrip_instrumentName_matchesTheCatalog() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0),
+        instrumentTable.insert(time: ScoreTime(0),
                                instrumentID: instrumentID("Clarinet", program: 72))
 
         let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instrument",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1572,7 +1572,7 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
         let instrument = recovered.instrument(in: recoveredPart, at: .zero)
 
         #expect(instrument.origin?.catalogID == "clarinet-in-b-flat")
@@ -1582,18 +1582,18 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_instrumentName_unmatchedByGeneralMIDIProgram_survives() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0),
+        instrumentTable.insert(time: ScoreTime(0),
                                instrumentID: instrumentID("Fiddle", program: 41))
 
         let part = Part(name: "Lead", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instrument",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1601,7 +1601,7 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         // Program 41 is General MIDI's "Violin" — without the Instrument
         // Name meta event, this would round-trip back as "Violin" instead.
@@ -1616,7 +1616,7 @@ extension MIDIExporterTests {
                                   (frac(3, 2), key(-7, .minor))])
         let work = try MIDI.Importer().convert(MIDI.Exporter().convert(keyedKeyboardWork(table)))
 
-        #expect(keySummary(work.beatKeyTable) == ["0 D minor", "1 E major", "3/2 Ab minor"])
+        #expect(keySummary(work.scoreKeyTable) == ["0 D minor", "1 E major", "3/2 Ab minor"])
     }
 
     @Test
@@ -1627,7 +1627,7 @@ extension MIDIExporterTests {
                                   (frac(3, 2), .atonal)])
         let work = try MIDI.Importer().convert(MIDI.Exporter().convert(keyedKeyboardWork(table)))
 
-        #expect(keySummary(work.beatKeyTable) == ["0 D major", "1 F major", "3/2 C major"])
+        #expect(keySummary(work.scoreKeyTable) == ["0 D major", "1 F major", "3/2 C major"])
     }
 
     @Test
@@ -1664,16 +1664,16 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_midiKeyPressure_preservesPeakValue() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(0),
+                     duration: ScoreDuration(1),
                      pitch: NoteNumber(60),
                      extras: Extras(elements: [Extra(name: Extra.midiKeyPressure.name, values: [.int(90)])]))
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "KeyPressure",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1681,7 +1681,7 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         var pressure: Int?
 
@@ -1694,17 +1694,17 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_midiPan_preservesCombined14BitValue() throws {
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0),
+        panMap.insert(time: ScoreTime(0),
                       pan: .center,
                       extras: Extras(elements: [Extra(name: Extra.midiPan.name, values: [.int(9_001)])]))
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         panMap: panMap)
         let work = Work(name: "MidiPan",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1712,7 +1712,7 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         var midiPan: Int?
 
@@ -1725,18 +1725,18 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_multiPart_preservesEachPartsNotes() throws {
-        var table1 = NoteTable<BeatTime, NoteNumber>()
+        var table1 = NoteTable<ScoreTime, NoteNumber>()
 
-        table1.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
+        table1.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
 
-        var table2 = NoteTable<BeatTime, NoteNumber>()
+        var table2 = NoteTable<ScoreTime, NoteNumber>()
 
-        table2.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: NoteNumber(67))
+        table2.insert(attack: ScoreTime(0), duration: ScoreDuration(2), pitch: NoteNumber(67))
 
         let parts = [Part(name: "P1", noteTable: table1),
                      Part(name: "P2", noteTable: table2)]
         let work = Work(name: "MultiPart",
-                        content: .keyboardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore(parts, TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1744,7 +1744,7 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredParts = try #require(keyboardBeatParts(of: recovered))
+        let recoveredParts = try #require(keyboardScoreParts(of: recovered))
 
         #expect(recoveredParts.count == 2)
 
@@ -1754,15 +1754,15 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_notes_preservesAttackDurationAndPitch() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: NoteNumber(60))
-        table.insert(attack: BeatTime(1), duration: BeatDuration(2), pitch: NoteNumber(64))
-        table.insert(attack: BeatTime(3), duration: BeatDuration(1), pitch: NoteNumber(67))
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: NoteNumber(60))
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(2), pitch: NoteNumber(64))
+        table.insert(attack: ScoreTime(3), duration: ScoreDuration(1), pitch: NoteNumber(67))
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Notes",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1770,23 +1770,23 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
 
     @Test
     func roundTrip_pan_preservesEntries() throws {
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0), pan: .left)
-        panMap.insert(time: BeatTime(4), pan: .right)
+        panMap.insert(time: ScoreTime(0), pan: .left)
+        panMap.insert(time: ScoreTime(4), pan: .right)
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         panMap: panMap)
         let work = Work(name: "Pan",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1794,36 +1794,36 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
-        var steppedPanMap = PanMap<BeatTime>()
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
+        var steppedPanMap = PanMap<ScoreTime>()
 
         // A file's Pan events are steps, so the second reads as one.
-        steppedPanMap.insert(time: BeatTime(0), pan: .left)
-        steppedPanMap.insert(time: BeatTime(4), pan: .left)
-        steppedPanMap.insert(time: BeatTime(4), pan: .right)
+        steppedPanMap.insert(time: ScoreTime(0), pan: .left)
+        steppedPanMap.insert(time: ScoreTime(4), pan: .left)
+        steppedPanMap.insert(time: ScoreTime(4), pan: .right)
 
         expectPanMapsMatch(recoveredPart.panMap, steppedPanMap)
     }
 
     @Test
     func roundtrip_panRamp_survivesExportReimport() throws {
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0), pan: .left)
-        panMap.insert(time: BeatTime(4), pan: .right)
+        panMap.insert(time: ScoreTime(0), pan: .left)
+        panMap.insert(time: ScoreTime(4), pan: .right)
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         panMap: panMap)
         let work = Work(name: "PanRamp",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
         let sequence = try MIDI.Exporter().convert(work)
         let recovered = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = recovered.content.cases,
+        guard case let .keyboardScore(parts, _, _, _) = recovered.content.cases,
               let recoveredPart = parts.first
         else { Issue.record("Expected a recovered part"); return }
 
@@ -1832,24 +1832,24 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_panStep_writesOneEventAndStaysAStep() throws {
-        var panMap = PanMap<BeatTime>()
+        var panMap = PanMap<ScoreTime>()
 
-        panMap.insert(time: BeatTime(0), pan: .left)
-        panMap.insert(time: BeatTime(4), pan: .left)
-        panMap.insert(time: BeatTime(4), pan: .right)
+        panMap.insert(time: ScoreTime(0), pan: .left)
+        panMap.insert(time: ScoreTime(4), pan: .left)
+        panMap.insert(time: ScoreTime(4), pan: .right)
 
         let part = Part(name: "Piano",
-                        noteTable: NoteTable<BeatTime, NoteNumber>(),
+                        noteTable: NoteTable<ScoreTime, NoteNumber>(),
                         panMap: panMap)
         let work = Work(name: "PanStep",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let recovered = try roundTrip(work,
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         expectPanMapsMatch(recoveredPart.panMap, panMap)
     }
@@ -1859,7 +1859,7 @@ extension MIDIExporterTests {
         let works = try MIDI.Importer().read(from: FileWrapper(regularFileWithContents: Fixtures.pedalMIDI()),
                                              as: .midi)
         let work = try #require(works.first)
-        let pedals = try pedalSummary(keyboardBeatParts(of: work))
+        let pedals = try pedalSummary(keyboardScoreParts(of: work))
 
         #expect(pedals == [.legato: ["down @ 0", "up @ 2"],
                            .soft: ["down @ 1", "up @ 1 3/4"],
@@ -1879,21 +1879,21 @@ extension MIDIExporterTests {
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
 
-        #expect(try pedalSummary(keyboardBeatParts(of: recovered)) == pedals)
+        #expect(try pedalSummary(keyboardScoreParts(of: recovered)) == pedals)
     }
 
     @Test(arguments: [nil, 1, 40, 127])
     func roundTrip_releaseVelocity_preservesValue(_ velocity: Int?) throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
-        table.insert(attack: BeatTime(0),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(0),
+                     duration: ScoreDuration(1),
                      pitch: NoteNumber(60),
                      extras: velocity.map { Extras(elements: [Extra(name: Extra.releaseVelocity.name, values: [.int($0)])]) })
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "ReleaseVelocity",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -1901,7 +1901,7 @@ extension MIDIExporterTests {
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let recoveredPart = try #require(keyboardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(keyboardScoreParts(of: recovered)?.first)
 
         var recoveredVelocities: [Int?] = []
 
@@ -1928,11 +1928,11 @@ extension MIDIExporterTests {
     func roundtrip_tempoMap_accelerando_isStableAfterFirstPass() throws {
         var smoothTempoMap = TempoMap()
 
-        smoothTempoMap.insert(beatTime: BeatTime(0), tempo: Tempo(120))
-        smoothTempoMap.insert(beatTime: BeatTime(8), tempo: Tempo(160))
+        smoothTempoMap.insert(scoreTime: ScoreTime(0), tempo: Tempo(120))
+        smoothTempoMap.insert(scoreTime: ScoreTime(8), tempo: Tempo(160))
 
         let originalWork = Work(name: "Accel",
-                                content: .keyboardBeat([], smoothTempoMap, MeterTable(), KeyTable()),
+                                content: .keyboardScore([], smoothTempoMap, MeterTable(), KeyTable()),
                                 instruments: testInstruments(),
                                 defaultInstrumentID: vanillaID)
 
@@ -1941,10 +1941,10 @@ extension MIDIExporterTests {
 
         let tempoMap1 = try #require(work1.tempoMap)
 
-        var entries1: [(beatTime: BeatTime, tempo: Tempo)] = []
+        var entries1: [(scoreTime: ScoreTime, tempo: Tempo)] = []
 
         for entry in tempoMap1 {
-            entries1.append((entry.beatTime, entry.tempo))
+            entries1.append((entry.scoreTime, entry.tempo))
         }
 
         let sequence2 = try MIDI.Exporter().convert(work1)
@@ -1952,17 +1952,17 @@ extension MIDIExporterTests {
 
         let tempoMap2 = try #require(work2.tempoMap)
 
-        var entries2: [(beatTime: BeatTime, tempo: Tempo)] = []
+        var entries2: [(scoreTime: ScoreTime, tempo: Tempo)] = []
 
         for entry in tempoMap2 {
-            entries2.append((entry.beatTime, entry.tempo))
+            entries2.append((entry.scoreTime, entry.tempo))
         }
 
         #expect(entries2.count == entries1.count)
 
         for i in 0..<min(entries1.count, entries2.count) {
-            #expect(entries2[i].beatTime == entries1[i].beatTime,
-                    "entry \(i) beatTime mismatch on second pass")
+            #expect(entries2[i].scoreTime == entries1[i].scoreTime,
+                    "entry \(i) scoreTime mismatch on second pass")
             #expect(entries2[i].tempo == entries1[i].tempo,
                     "entry \(i) tempo mismatch on second pass")
         }
@@ -1974,21 +1974,21 @@ extension MIDIExporterTests {
 
         // 120, 150 and 160 quarter notes per minute are whole numbers of
         // microseconds per quarter, so they come back exactly.
-        canonicalTempoMap.insert(beatTime: BeatTime(0), tempo: Tempo(120))
-        canonicalTempoMap.insert(beatTime: beat(1), tempo: Tempo(120))
-        canonicalTempoMap.insert(beatTime: beat(1), tempo: Tempo(150))
-        canonicalTempoMap.insert(beatTime: beat(2), tempo: Tempo(150))
-        canonicalTempoMap.insert(beatTime: beat(2), tempo: Tempo(160))
+        canonicalTempoMap.insert(scoreTime: ScoreTime(0), tempo: Tempo(120))
+        canonicalTempoMap.insert(scoreTime: scoreTime(1), tempo: Tempo(120))
+        canonicalTempoMap.insert(scoreTime: scoreTime(1), tempo: Tempo(150))
+        canonicalTempoMap.insert(scoreTime: scoreTime(2), tempo: Tempo(150))
+        canonicalTempoMap.insert(scoreTime: scoreTime(2), tempo: Tempo(160))
 
         let originalWork = Work(name: "Roundtrip",
-                                content: .keyboardBeat([], canonicalTempoMap, MeterTable(), KeyTable()),
+                                content: .keyboardScore([], canonicalTempoMap, MeterTable(), KeyTable()),
                                 instruments: testInstruments(),
                                 defaultInstrumentID: vanillaID)
 
-        var originalEntries: [(beatTime: BeatTime, tempo: Tempo)] = []
+        var originalEntries: [(scoreTime: ScoreTime, tempo: Tempo)] = []
 
         for entry in canonicalTempoMap {
-            originalEntries.append((entry.beatTime, entry.tempo))
+            originalEntries.append((entry.scoreTime, entry.tempo))
         }
 
         let sequence = try MIDI.Exporter().convert(originalWork)
@@ -1996,17 +1996,17 @@ extension MIDIExporterTests {
 
         let recoveredTempoMap = try #require(recoveredWork.tempoMap)
 
-        var recoveredEntries: [(beatTime: BeatTime, tempo: Tempo)] = []
+        var recoveredEntries: [(scoreTime: ScoreTime, tempo: Tempo)] = []
 
         for entry in recoveredTempoMap {
-            recoveredEntries.append((entry.beatTime, entry.tempo))
+            recoveredEntries.append((entry.scoreTime, entry.tempo))
         }
 
         #expect(recoveredEntries.count == originalEntries.count)
 
         for i in 0..<min(originalEntries.count, recoveredEntries.count) {
-            #expect(recoveredEntries[i].beatTime == originalEntries[i].beatTime,
-                    "entry \(i) beatTime mismatch")
+            #expect(recoveredEntries[i].scoreTime == originalEntries[i].scoreTime,
+                    "entry \(i) scoreTime mismatch")
             #expect(recoveredEntries[i].tempo == originalEntries[i].tempo,
                     "entry \(i) tempo mismatch")
         }
@@ -2016,12 +2016,12 @@ extension MIDIExporterTests {
     func roundTrip_tempoRamp_preservesStepChanges() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: BeatTime(0), tempo: Tempo(120))
-        tempoMap.insert(beatTime: BeatTime(4), tempo: Tempo(120))
-        tempoMap.insert(beatTime: BeatTime(4), tempo: Tempo(160))
+        tempoMap.insert(scoreTime: ScoreTime(0), tempo: Tempo(120))
+        tempoMap.insert(scoreTime: ScoreTime(4), tempo: Tempo(120))
+        tempoMap.insert(scoreTime: ScoreTime(4), tempo: Tempo(160))
 
         let work = Work(name: "Tempo",
-                        content: .keyboardBeat([], tempoMap, MeterTable(), KeyTable()),
+                        content: .keyboardScore([], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -2036,31 +2036,31 @@ extension MIDIExporterTests {
 
     @Test
     func roundTrip_velocities_importAsSteps() throws {
-        var table = NoteTable<BeatTime, NoteNumber>()
+        var table = NoteTable<ScoreTime, NoteNumber>()
 
         for (beat, velocity) in [(Number(0), 100), (Number(4), 50), (Number(8), 50)] {
-            table.insert(attack: BeatTime(beat),
-                         duration: BeatDuration(1),
+            table.insert(attack: ScoreTime(beat),
+                         duration: ScoreDuration(1),
                          pitch: NoteNumber(60),
                          extras: Extras(elements: [Extra(name: Extra.attackVelocity.name, values: [.int(velocity)])]))
         }
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Velocities",
-                        content: .keyboardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let recovered = try roundTrip(work,
                                       exporter: MIDI.Exporter(),
                                       importer: MIDI.Importer(),
                                       fileFormat: .midi)
-        let dynamicMap = try #require(keyboardBeatParts(of: recovered)?.first).dynamicMap
+        let dynamicMap = try #require(keyboardScoreParts(of: recovered)?.first).dynamicMap
 
         // Beat 4 reasserts the old level; beat 8 changes nothing, so its reassert collapses.
-        #expect(dynamicMap.map(\.time) == [BeatTime(0), BeatTime(4), BeatTime(4), BeatTime(8)])
-        #expect(dynamicMap[BeatTime(3)] == dynamicMap[BeatTime(0)])
-        #expect(dynamicMap[BeatTime(6)] == dynamicMap[BeatTime(4)])
-        #expect(dynamicMap[BeatTime(0)] != dynamicMap[BeatTime(4)])
+        #expect(dynamicMap.map(\.time) == [ScoreTime(0), ScoreTime(4), ScoreTime(4), ScoreTime(8)])
+        #expect(dynamicMap[ScoreTime(3)] == dynamicMap[ScoreTime(0)])
+        #expect(dynamicMap[ScoreTime(6)] == dynamicMap[ScoreTime(4)])
+        #expect(dynamicMap[ScoreTime(0)] != dynamicMap[ScoreTime(4)])
     }
 
     @Test
@@ -2098,11 +2098,11 @@ extension MIDIExporterTests {
     @Test
     func write_multipleWorks_throws() {
         let works = [Work(name: "A",
-                          content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                          content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                           instruments: testInstruments(),
                           defaultInstrumentID: vanillaID),
                      Work(name: "B",
-                          content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                          content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                           instruments: testInstruments(),
                           defaultInstrumentID: vanillaID)]
 
@@ -2114,7 +2114,7 @@ extension MIDIExporterTests {
     @Test
     func write_singleWork_returnsRegularFile() throws {
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let wrapper = try MIDI.Exporter().write(works: [work], as: .midi)
@@ -2126,7 +2126,7 @@ extension MIDIExporterTests {
     @Test
     func write_unsupportedFormat_throws() {
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 

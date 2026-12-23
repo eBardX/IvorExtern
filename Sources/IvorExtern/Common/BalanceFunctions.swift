@@ -40,7 +40,7 @@ internal func balanceFactor(_ balance: Int) -> Double {
 // silence always is.
 internal func importedBalance(volume: Double,
                               reference: Double) -> (balance: Int, isClamped: Bool) {
-    let range = Strand<BeatTime, Pitch>.balanceRange
+    let range = Strand<ScoreTime, Pitch>.balanceRange
 
     guard let balance = balance(volume: volume, reference: reference),
           balance >= range.lowerBound

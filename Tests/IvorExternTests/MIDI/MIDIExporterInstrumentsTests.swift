@@ -16,7 +16,7 @@ struct MIDIExporterInstrumentsTests {
 extension MIDIExporterInstrumentsTests {
     @Test
     func instrumentEvents_bank_selectsMSBThenLSBFirst() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Strings 1", program: 49, bank: 130))
@@ -34,7 +34,7 @@ extension MIDIExporterInstrumentsTests {
 
     @Test
     func instrumentEvents_defaultProgram_writesNameThenProgramChange() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Flute 1", program: 74))
@@ -49,11 +49,11 @@ extension MIDIExporterInstrumentsTests {
 
     @Test
     func instrumentEvents_eachEntry_atItsTick() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Flute 1", program: 74))
-        instrumentTable.insert(time: beat(1),
+        instrumentTable.insert(time: scoreTime(1),
                                instrumentID: instrumentID("Oboe 1", program: 69))
 
         let events = MIDI.Exporter.instrumentEvents(instrumentTable,
@@ -70,7 +70,7 @@ extension MIDIExporterInstrumentsTests {
     @Test
     func instrumentEvents_nilEntry_readsTheWorksDefault() {
         let flute = instrumentID("Flute 1", program: 74)
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero, instrumentID: nil)
 
@@ -85,7 +85,7 @@ extension MIDIExporterInstrumentsTests {
 
     @Test
     func instrumentEvents_noProgram_writesNothing() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Theremin Ensemble"))

@@ -13,11 +13,11 @@ extension MIDI {
 
     internal enum Error {
         case convertFailure((any EnhancedError)?)
-        case emptyBeatMap
+        case emptyScoreMap
         case formatFailure((any EnhancedError)?)
-        case invalidBeatDuration(BeatDuration)
         case invalidEventTime(EventTime)
         case invalidNoteNumber(IvorTuning.NoteNumber)
+        case invalidScoreDuration(ScoreDuration)
         case invalidTempo(UInt)
         case invalidTickRate(UInt)
         case invalidTimeCode(SMPTEFrameRate, UInt)
@@ -61,20 +61,20 @@ extension MIDI.Error: EnhancedError {
         case .convertFailure:
             "Unable to convert Ivor work to SMF sequence"
 
-        case .emptyBeatMap:
-            "Empty beat map"
+        case .emptyScoreMap:
+            "Empty score map"
 
         case .formatFailure:
             "Unable to format SMF sequence"
-
-        case let .invalidBeatDuration(beatDuration):
-            "Invalid beat duration: \(beatDuration)"
 
         case let .invalidEventTime(eventTime):
             "Invalid SMF event time: \(eventTime)"
 
         case let .invalidNoteNumber(noteNumber):
             "Invalid note number: \(noteNumber)"
+
+        case let .invalidScoreDuration(scoreDuration):
+            "Invalid score duration: \(scoreDuration)"
 
         case let .invalidTempo(tempo):
             "Invalid SMF tempo: \(tempo) microseconds per quarter note"

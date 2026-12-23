@@ -14,13 +14,13 @@ private import XestiNumbers
 
 // A `MusicXML.Duration` is a fraction of a whole note (see
 // `MusicXML.Importer.Rhythm.resolve(count:activeDivisions:context:)`), as
-// beat times and durations are.
-internal func convertToBeatDuration(_ duration: MusicXML.Duration) -> BeatDuration {
-    BeatDuration(duration.numberValue)
+// score times and durations are.
+internal func convertToScoreDuration(_ duration: MusicXML.Duration) -> ScoreDuration {
+    ScoreDuration(duration.numberValue)
 }
 
-internal func convertToBeatTime(_ duration: MusicXML.Duration) -> BeatTime {
-    BeatTime(duration.numberValue)
+internal func convertToScoreTime(_ duration: MusicXML.Duration) -> ScoreTime {
+    ScoreTime(duration.numberValue)
 }
 
 // A `<direction>`'s notated dynamics mark, expressed as our own `Dynamic`
@@ -216,12 +216,12 @@ internal func convertToMusicXMLClef(_ name: String) -> MXLClef.Content? {
     }
 }
 
-// A `BeatDuration` (in whole notes) expressed in the work's own
+// A `ScoreDuration` (in whole notes) expressed in the work's own
 // `<divisions>` resolution (divisions per quarter note), rounded to the
 // nearest whole division and promoted up to `1` division if it would
 // otherwise round to `0`, so a vanishingly short segment never disappears
 // entirely.
-internal func convertToMusicXMLDivisions(_ duration: BeatDuration,
+internal func convertToMusicXMLDivisions(_ duration: ScoreDuration,
                                          _ divisions: Int) -> MXLPositiveDivisions? {
     let raw = (duration.numberValue * 4 * Number(divisions)).doubleValue
     let rounded = max(1, Int(raw.rounded()))

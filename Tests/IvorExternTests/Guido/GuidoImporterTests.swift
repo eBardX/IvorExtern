@@ -92,8 +92,8 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(parts.map(\.name) == ["Piano"])
     }
@@ -104,8 +104,8 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         let part = try #require(parts.first)
 
@@ -124,8 +124,8 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(parts.first?.instrumentTable.map(\.time) == [.zero])
         #expect(try instrumentNames(#require(parts.first?.instrumentTable), in: work) == ["Piano"])
@@ -141,15 +141,15 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         let instrumentTable = try #require(parts.first?.instrumentTable)
 
-        #expect(instrumentTable.map(\.time) == [beat(1, 4)])
+        #expect(instrumentTable.map(\.time) == [scoreTime(1, 4)])
         #expect(instrumentTable[.zero] == nil)
         #expect(work.resolvedInstrumentID(instrumentTable[.zero]) == work.defaultInstrumentID)
-        #expect(instrument(instrumentTable[BeatTime(1)], in: work).name == "Piano")
+        #expect(instrument(instrumentTable[ScoreTime(1)], in: work).name == "Piano")
     }
 
     @Test
@@ -158,8 +158,8 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(parts.map(\.name) == ["Flute"])
         #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Flute")
@@ -168,7 +168,7 @@ extension GuidoImporterTests {
     @Test
     func convert_instrumentTagWithMIDI_givesTheDefinitionItsProgram() throws {
         let work = try readGuido(#"[ \instr<"Flauto 1", MIDI=73> c ]"#)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let instrument = work.instrument(in: part, at: .zero)
 
         #expect(instrument.name == "Flauto 1")
@@ -177,18 +177,18 @@ extension GuidoImporterTests {
 
     @Test
     func convert_intensityChange_isAStep() throws {
-        let part = try #require(standardBeatParts(of: readGuido(#"[ \intens<"p"> c d \intens<"f"> e ]"#))?.first)
+        let part = try #require(standardScoreParts(of: readGuido(#"[ \intens<"p"> c d \intens<"f"> e ]"#))?.first)
 
-        #expect(part.dynamicMap.map(\.time) == [.zero, beat(1, 2), beat(1, 2)])
+        #expect(part.dynamicMap.map(\.time) == [.zero, scoreTime(1, 2), scoreTime(1, 2)])
         #expect(part.dynamicMap.map(\.dynamic) == [.p, .p, .f])
     }
 
     @Test
     func convert_intensityWithoutACanonicalLevel_keepsItsMark() throws {
-        let part = try #require(standardBeatParts(of: readGuido(#"[ \intens<"p"> c \intens<"sfz"> d ]"#))?.first)
+        let part = try #require(standardScoreParts(of: readGuido(#"[ \intens<"p"> c \intens<"sfz"> d ]"#))?.first)
         let marks = part.dynamicMap.map { stringValue($0.extras, .dynamicMark) }
 
-        #expect(part.dynamicMap.map(\.time) == [.zero, beat(1, 4)])
+        #expect(part.dynamicMap.map(\.time) == [.zero, scoreTime(1, 4)])
         #expect(part.dynamicMap.map(\.dynamic) == [.p, .p])
         #expect(marks == [nil, "sfz"])
     }
@@ -197,7 +197,7 @@ extension GuidoImporterTests {
     func convert_libraryInstruments_tagNameMatches() throws {
         let score = try Guido.Parser().parse(Data(#"[\instr<"Shawm"> c/4]"#.utf8))
         let work = try Guido.Importer().convert(score, options: shawmLibraryOptions())
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).name == "Shawm")
         #expect(work.instrument(in: part, at: .zero).profile.family == .brass)
@@ -209,8 +209,8 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(parts.map(\.name) == ["Voice 1", "Bass", "Voice 3"])
     }
@@ -230,7 +230,7 @@ extension GuidoImporterTests {
     @Test
     func convert_noteTiedAcrossBarAndMeterChange_staysOneNote() throws {
         let work = try readGuido(#"[ \meter<"4/4"> c*1/1 \tieEnd \bar \meter<"3/4"> c*3/4 ]"#)
-        let notes = try notes(in: #require(standardBeatParts(of: work)?.first))
+        let notes = try notes(in: #require(standardScoreParts(of: work)?.first))
 
         #expect(meterSummary(work.meterTable) == ["0 4/4", "1 3/4"])
         #expect(notes.map(\.duration) == [dur(7, 4)])
@@ -241,15 +241,15 @@ extension GuidoImporterTests {
         let part = try guidoPedalPart("[ \\pedalOn c d \\pedalOff e f ]")
 
         #expect(Array(part.pedals.keys) == [.sustain])
-        #expect(part.pedals[.sustain]?.map(\.time) == [beat(0), beat(1, 2)])
+        #expect(part.pedals[.sustain]?.map(\.time) == [scoreTime(0), scoreTime(1, 2)])
         #expect(part.pedals[.sustain]?.map(\.level) == [.down, .up])
     }
 
     @Test
     func convert_rampTag_leavesAGlideBetweenItsEndpoints() throws {
-        let part = try #require(standardBeatParts(of: readGuido(#"[ \cresc( c d ) e ]"#))?.first)
+        let part = try #require(standardScoreParts(of: readGuido(#"[ \cresc( c d ) e ]"#))?.first)
 
-        #expect(part.dynamicMap.map(\.time) == [.zero, beat(1, 2)])
+        #expect(part.dynamicMap.map(\.time) == [.zero, scoreTime(1, 2)])
         #expect(part.dynamicMap.map(\.dynamic) == [.mp, .f])
     }
 
@@ -257,7 +257,7 @@ extension GuidoImporterTests {
     func convert_repedal_keepsUpThenDown() throws {
         let part = try guidoPedalPart("[ \\pedalOn c d \\pedalOff \\pedalOn e \\pedalOff ]")
 
-        #expect(part.pedals[.sustain]?.map(\.time) == [beat(0), beat(1, 2), beat(1, 2), beat(3, 4)])
+        #expect(part.pedals[.sustain]?.map(\.time) == [scoreTime(0), scoreTime(1, 2), scoreTime(1, 2), scoreTime(3, 4)])
         #expect(part.pedals[.sustain]?.map(\.level) == [.down, .up, .down, .up])
     }
 
@@ -292,8 +292,8 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(parts.map(\.name) == [""])
     }
@@ -302,10 +302,10 @@ extension GuidoImporterTests {
     func convert_tempoChange_isAStep() throws {
         let work = try readGuido(#"[ \tempo<"Fast", "1/4=120"> c \tempo<"Slow", "1/4=60"> d ]"#)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
-        #expect(tempoMap.map(\.beatTime) == [.zero, beat(1, 4), beat(1, 4)])
+        #expect(tempoMap.map(\.scoreTime) == [.zero, scoreTime(1, 4), scoreTime(1, 4)])
         #expect(tempoMap.map(\.tempo) == [Tempo(120), Tempo(120), Tempo(60)])
     }
 
@@ -315,8 +315,8 @@ extension GuidoImporterTests {
         let score = try Guido.Parser().parse(data)
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(!tempoMap.isEmpty)
     }
@@ -324,7 +324,7 @@ extension GuidoImporterTests {
     @Test
     func convert_tieAcrossIntensity_staysOneNote() throws {
         let work = try readGuido(#"[ c1/4 \tieEnd \intens<"p"> c ]"#)
-        let notes = try notes(in: #require(standardBeatParts(of: work)?.first))
+        let notes = try notes(in: #require(standardScoreParts(of: work)?.first))
 
         #expect(notes.map(\.duration) == [dur(1, 2)])
     }
@@ -354,25 +354,25 @@ extension GuidoImporterTests {
                       #"[ { c1/4, e } \tieEnd { c, g } ]"#])
     func convert_tieOnOneToneOfAChord_continuesOnlyThatTone(_ gmn: String) throws {
         let work = try readGuido(gmn)
-        var expected = NoteTable<BeatTime, Pitch>()
+        var expected = NoteTable<ScoreTime, Pitch>()
 
         expected.insert(attack: .zero, duration: dur(1, 2), pitch: "C4")
         expected.insert(attack: .zero, duration: .quarter, pitch: "E4")
-        expected.insert(attack: BeatTime.zero + .quarter, duration: .quarter, pitch: "G4")
+        expected.insert(attack: ScoreTime.zero + .quarter, duration: .quarter, pitch: "G4")
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).mergedNoteTable, expected)
+        try expectNoteTablesMatch(#require(standardScoreParts(of: work)?.first).mergedNoteTable, expected)
     }
 
     @Test
     func convert_untiedToneOfAChord_isAttackedAgain() throws {
         let work = try readGuido(#"[ { c1/4, \tieBegin:1 e } { c, e \tieEnd:1 } ]"#)
-        var expected = NoteTable<BeatTime, Pitch>()
+        var expected = NoteTable<ScoreTime, Pitch>()
 
         expected.insert(attack: .zero, duration: .quarter, pitch: "C4")
         expected.insert(attack: .zero, duration: dur(1, 2), pitch: "E4")
-        expected.insert(attack: BeatTime.zero + .quarter, duration: .quarter, pitch: "C4")
+        expected.insert(attack: ScoreTime.zero + .quarter, duration: .quarter, pitch: "C4")
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: work)?.first).mergedNoteTable, expected)
+        try expectNoteTablesMatch(#require(standardScoreParts(of: work)?.first).mergedNoteTable, expected)
     }
 
     @Test(arguments: [("B&", "clarinet-in-b-flat"),
@@ -381,7 +381,7 @@ extension GuidoImporterTests {
     func import_clarinet_transpPicksTheEntry(transp: String,
                                              catalogID: String) throws {
         let work = try readGuido("[ \\instr<\"Clarinet\", transp=\"\(transp)\"> c1/4 ]")
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).origin?.catalogID == Instrument.CatalogID(stringValue: catalogID))
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4])
@@ -390,7 +390,7 @@ extension GuidoImporterTests {
     @Test
     func import_clarinetInA() throws {
         let work = try readGuido("[ \\instr<\"Clarinet\", transp=\"A\"> c1/4 ]")
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-a")
     }
@@ -398,7 +398,7 @@ extension GuidoImporterTests {
     @Test
     func import_noTransp_matchesThePrimaryEntry() throws {
         let work = try readGuido("[ \\instr<\"Clarinet\"> c1/4 ]")
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-b-flat")
     }
@@ -406,7 +406,7 @@ extension GuidoImporterTests {
     @Test
     func import_unknownName_transposesDownToThePitchClass() throws {
         let work = try readGuido("[ \\instr<\"Melody\", transp=\"E&\"> c1/4 ]")
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let instrument = work.instrument(in: part, at: .zero)
 
         #expect(instrument.origin == nil)
@@ -416,7 +416,7 @@ extension GuidoImporterTests {
     @Test
     func import_unreadableTransp_isIgnored() throws {
         let work = try readGuido("[ \\instr<\"Melody\", transp=\"3\"> c1/4 ]")
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(work.instrument(in: part, at: .zero).profile.transposition == nil)
     }
@@ -441,7 +441,7 @@ extension GuidoImporterTests {
     @Test
     func read_instrument_namesTheDefinition() throws {
         let work = try readGuido(#"[ \instr<"Flauto 1"> c ]"#)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let entry = try #require(part.instrumentTable.first)
 
         #expect(entry.extras == nil)

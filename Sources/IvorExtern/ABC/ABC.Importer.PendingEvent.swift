@@ -17,7 +17,7 @@ extension ABC.Importer {
 
         // MARK: Internal Instance Properties
 
-        internal var attack: BeatTime
+        internal var attack: ScoreTime
         internal var event: ABC.Event
         internal var extras: [Extra]
         internal var ornaments: ABC.Importer.Ornaments

@@ -57,7 +57,7 @@ extension ABCExporterLayoutTests {
             [V:F2] c d|
             """)
         let abc = try writeABC(Work(name: "Flutes",
-                                    content: .standardBeat(original, TempoMap(), MeterTable(), KeyTable()),
+                                    content: .standardScore(original, TempoMap(), MeterTable(), KeyTable()),
                                     instruments: testInstruments(),
                                     defaultInstrumentID: vanillaID))
         let flutes = try onlyABCPart(abc)

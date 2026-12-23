@@ -146,10 +146,10 @@ extension ABCFunctionsTests {
     }
 
     @Test
-    func convertToBeatDuration() throws {
+    func convertToScoreDuration() throws {
         let duration = ABC.Duration(numberValue: Number(numerator: 1, denominator: 4))
 
-        #expect(try IvorExtern.convertToBeatDuration(duration) == dur(1, 4))
+        #expect(try IvorExtern.convertToScoreDuration(duration) == dur(1, 4))
     }
 
     @Test

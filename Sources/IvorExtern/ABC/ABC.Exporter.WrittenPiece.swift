@@ -15,7 +15,7 @@ extension ABC.Exporter {
 
         // How long the written note, chord or rest sounds, or each half of a
         // two-note tremolo.
-        internal let duration: BeatDuration
+        internal let duration: ScoreDuration
 
         // Its length in `L:1/4` units, before any tuplet's ratio, or `nil` for
         // a rest too short to write, which is left out.

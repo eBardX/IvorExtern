@@ -32,13 +32,13 @@ extension ExportSpellerTests {
 
         for _ in 0..<300 {
             var items: [String] = []
-            var total = BeatDuration.zero
+            var total = ScoreDuration.zero
 
             while total < barLength {
                 state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
 
                 let item = lengths[Int((state >> 33) % UInt64(lengths.count))]
-                let length = BeatDuration(plain: String(item.drop { $0 == "r" })).require()
+                let length = ScoreDuration(plain: String(item.drop { $0 == "r" })).require()
                 let remainder = barLength.numberValue - total.numberValue
 
                 items.append(length.numberValue <= remainder ? item : "\(remainder.numerator)/\(remainder.denominator)")
@@ -46,7 +46,7 @@ extension ExportSpellerTests {
             }
 
             let pieces = try exportBarPieces(plainMeter, items.joined(separator: " "))
-            var end = BeatTime.zero
+            var end = ScoreTime.zero
             var nextIndex = 0
 
             for piece in pieces {
@@ -112,13 +112,13 @@ extension ExportSpellerTests {
 
     @Test
     func pieces_severalBars_followEachBarsMeter() {
-        let slices = ExportSlice.slices(of: [], at: [beat(0), beat(3, 4), beat(9, 8), beat(3, 2)])
-        let bars = [ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(3, 4), meter: meter("3/4"), start: beat(0)),
-                    ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(3, 4), meter: meter("6/8"), start: beat(3, 4))]
+        let slices = ExportSlice.slices(of: [], at: [scoreTime(0), scoreTime(3, 4), scoreTime(9, 8), scoreTime(3, 2)])
+        let bars = [ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(3, 4), meter: meter("3/4"), start: scoreTime(0)),
+                    ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(3, 4), meter: meter("6/8"), start: scoreTime(3, 4))]
         let pieces = ExportSpeller.pieces(of: slices, in: bars)
 
         #expect(pieces.map(\.isBarRest) == [true, false, false])
-        #expect(pieces.map(\.slice.start) == [beat(0), beat(3, 4), beat(9, 8)])
+        #expect(pieces.map(\.slice.start) == [scoreTime(0), scoreTime(3, 4), scoreTime(9, 8)])
     }
 
     @Test(arguments: [("4/4", "1", "1"),
@@ -152,8 +152,8 @@ extension ExportSpellerTests {
     @Test
     func pieces_tremolos_stayWhole() throws {
         let strokes = try #require(TremoloStrokes(uintValue: 3))
-        let single = try #require(NoteTable<BeatTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)), partner: .repeat))
-        let double = try #require(NoteTable<BeatTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4])))
+        let single = try #require(NoteTable<ScoreTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)), partner: .repeat))
+        let double = try #require(NoteTable<ScoreTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4])))
 
         #expect(try exportSpelling("6/8", "1/2 1/4") == "4.~ 8 4")
         #expect(try exportSpelling("6/8", "1/2 1/4", ornament: single) == "2 4")

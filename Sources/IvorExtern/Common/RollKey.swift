@@ -11,7 +11,7 @@ internal struct RollKey {
 
     // MARK: Internal Instance Properties
 
-    internal let attack: BeatTime
+    internal let attack: ScoreTime
     internal let group: ArpeggioGroup
 }
 
@@ -26,7 +26,7 @@ extension RollKey {
     // first voice it's in: the notation formats roll a chord within one voice only, so each
     // voice writes its own.
     //
-    internal static func sharedRolls(_ parts: [Part<BeatTime, Pitch>]) -> [Self: Int] {
+    internal static func sharedRolls(_ parts: [Part<ScoreTime, Pitch>]) -> [Self: Int] {
         var partsByRoll: [Self: Set<Int>] = [:]
 
         for (index, part) in parts.enumerated() {
@@ -46,7 +46,7 @@ extension RollKey {
     // first voice it's in. Each group is one part's voices: a roll never spans parts, so a group
     // number that recurs in another part is another roll.
     //
-    internal static func sharedRolls(inGroups voiceGroups: [[Part<BeatTime, Pitch>]]) -> [Self: Int] {
+    internal static func sharedRolls(inGroups voiceGroups: [[Part<ScoreTime, Pitch>]]) -> [Self: Int] {
         var sharedRolls: [Self: Int] = [:]
         var base = 0
 

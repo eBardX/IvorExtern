@@ -15,7 +15,7 @@ extension GuidoExporterSextupletWriterTests {
     @Test
     func begin_rampEdgeInside_leavesTheTagsAlone() throws {
         let pieces = try exportBarPieces("2/4", "1/24 1/24 1/24 1/24 1/24 1/24 1/4")
-        var writer = Guido.Exporter.SextupletWriter(rampEdges: [beat(1, 8)])
+        var writer = Guido.Exporter.SextupletWriter(rampEdges: [scoreTime(1, 8)])
         var symbols = [GMNSymbol.tag(.intensity(makeGuidoIntensity("p")))]
 
         writer.begin(at: 0, of: pieces, after: &symbols)
@@ -46,7 +46,7 @@ extension GuidoExporterSextupletWriterTests {
         let pieces = try exportBarPieces("2/4", "1/24 1/24 1/24 1/24 1/24 1/24 1/4")
         let before = GMNSymbol.tag(.intensity(makeGuidoIntensity("p")))
         let rest = try #require(Guido.Exporter.makeRestSymbols(duration: dur(1, 24), isHidden: false).first)
-        var writer = Guido.Exporter.SextupletWriter(rampEdges: [.zero, beat(1, 4)])
+        var writer = Guido.Exporter.SextupletWriter(rampEdges: [.zero, scoreTime(1, 4)])
         var symbols = [before]
 
         writer.begin(at: 0, of: pieces, after: &symbols)
@@ -55,7 +55,7 @@ extension GuidoExporterSextupletWriterTests {
 
         let chunks = pieces.map { writer.chunk(of: $0, [rest]) }
 
-        #expect(chunks.map { $0?.start } == [nil, nil, nil, nil, nil, .zero, beat(1, 4)])
+        #expect(chunks.map { $0?.start } == [nil, nil, nil, nil, nil, .zero, scoreTime(1, 4)])
         #expect(chunks[5]?.symbols == [before, .tag(.tuplet(makeGuidoSextuplet(Array(repeating: rest, count: 6))))])
         #expect(chunks[6]?.symbols == [rest])
     }

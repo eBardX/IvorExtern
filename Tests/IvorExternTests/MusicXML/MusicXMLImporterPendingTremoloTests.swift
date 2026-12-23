@@ -16,14 +16,14 @@ extension MusicXMLImporterPendingTremoloTests {
     @Test
     func init_storesValues() throws {
         let strokes = try #require(TremoloStrokes(uintValue: 3))
-        let pending = MusicXML.Importer.PendingTremolo(attack: beat(1, 2),
+        let pending = MusicXML.Importer.PendingTremolo(attack: scoreTime(1, 2),
                                                        duration: dur(1, 4),
                                                        extras: channelExtras(4),
                                                        ornamentation: nil,
                                                        pitch: "G4",
                                                        strokes: strokes)
 
-        #expect(pending.attack == beat(1, 2))
+        #expect(pending.attack == scoreTime(1, 2))
         #expect(pending.duration == dur(1, 4))
         #expect(pending.extras == channelExtras(4))
         #expect(pending.ornamentation == nil)

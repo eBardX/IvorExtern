@@ -6,7 +6,7 @@ extension MIDI {
 
     // MARK: Internal Nested Types
 
-    // Maps SMF event times to model times on import: `MIDI.BeatMap` to beat
+    // Maps SMF event times to model times on import: `MIDI.ScoreMap` to score
     // times, `MIDI.WallMap` to wall times.
     internal protocol ImportTimeMap: Sendable {
 

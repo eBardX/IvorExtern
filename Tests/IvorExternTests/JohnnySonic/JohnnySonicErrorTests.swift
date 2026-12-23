@@ -95,9 +95,9 @@ extension JohnnySonicErrorTests {
 
     @Test
     func unsupportedTimeBasis_message() {
-        let error = JohnnySonic.Error.unsupportedTimeBasis(.beat)
+        let error = JohnnySonic.Error.unsupportedTimeBasis(.score)
 
-        #expect(error.message == "Unsupported time basis: beat")
+        #expect(error.message == "Unsupported time basis: score")
     }
 
     @Test

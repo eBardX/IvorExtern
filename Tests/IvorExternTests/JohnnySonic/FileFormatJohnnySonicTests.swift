@@ -33,6 +33,6 @@ extension FileFormatJohnnySonicTests {
 
     @Test
     func dkm_timeBases() {
-        #expect(FileFormat.dkm.timeBases == [.beat])
+        #expect(FileFormat.dkm.timeBases == [.score])
     }
 }

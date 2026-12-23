@@ -36,8 +36,8 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         let defaultProgram = try work.instrument(in: #require(parts.first), at: .zero).profile.defaultProgram
 
@@ -95,8 +95,8 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
     }
@@ -113,8 +113,8 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Fiddle")
     }
@@ -153,7 +153,7 @@ extension MIDIImporterTests {
                                                            division: .metrical(SMFTickRate(480)),
                                                            tracks: [conductor, notes]))
 
-        #expect(keySummary(work.beatKeyTable) == ["1/2 D major"])
+        #expect(keySummary(work.scoreKeyTable) == ["1/2 D major"])
     }
 
     @Test
@@ -167,14 +167,14 @@ extension MIDIImporterTests {
                                                            division: .metrical(SMFTickRate(480)),
                                                            tracks: [conductor, notes]))
 
-        #expect(keySummary(work.beatKeyTable) == ["0 Eb major"])
+        #expect(keySummary(work.scoreKeyTable) == ["0 Eb major"])
     }
 
     @Test
     func convert_key_noKeys_givesEmptyTable() throws {
         let work = try MIDI.Importer().convert(MIDI.Exporter().convert(keyedKeyboardWork(KeyTable())))
 
-        #expect(work.beatKeyTable?.isEmpty == true)
+        #expect(work.scoreKeyTable?.isEmpty == true)
     }
 
     @Test
@@ -187,7 +187,7 @@ extension MIDIImporterTests {
                                             .midi(.zero, .programChange(channel, MIDIProgram(69)))] + midiVolumeNote(channel),
                                            []])
         let work = try MIDI.Importer().convert(sequence, options: shawmLibraryOptions())
-        let instrumentID = try #require(keyboardBeatParts(of: work)?.first?.instrumentTable.first?.instrumentID)
+        let instrumentID = try #require(keyboardScoreParts(of: work)?.first?.instrumentTable.first?.instrumentID)
 
         #expect(work.instruments[instrumentID]?.name == "Oboe")
         #expect(work.instruments[instrumentID]?.shortName == nil)
@@ -203,7 +203,7 @@ extension MIDIImporterTests {
                                            []])
         let work = try MIDI.Importer().convert(sequence, options: shawmLibraryOptions())
 
-        let instrumentID = try #require(keyboardBeatParts(of: work)?.first?.instrumentTable.first?.instrumentID)
+        let instrumentID = try #require(keyboardScoreParts(of: work)?.first?.instrumentTable.first?.instrumentID)
 
         #expect(work.instruments[instrumentID]?.name == "Shawm")
         #expect(work.instruments[instrumentID]?.profile.defaultProgram?.program == 69)
@@ -233,7 +233,7 @@ extension MIDIImporterTests {
                                                            division: .metrical(SMFTickRate(480)),
                                                            tracks: [conductor, melody]))
         let info = work.info
-        let part = try #require(keyboardBeatParts(of: work)?.first)
+        let part = try #require(keyboardScoreParts(of: work)?.first)
         let entry = try #require(part.instrumentTable.first)
 
         #expect(info.title == "Aubade")
@@ -280,9 +280,9 @@ extension MIDIImporterTests {
         let work = try MIDI.Importer().convert(sequence)
         let separate = try MIDI.Importer().convert(sequence, options: ImportOptions(joinTracksSharingChannel: false))
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases,
-              case let .keyboardBeat(separateParts, _, _, _) = separate.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases,
+              case let .keyboardScore(separateParts, _, _, _) = separate.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(parts.map(\.name) == ["Right Hand"])
         #expect(parts.first?.strands.map(\.name) == ["Right Hand", "Left Hand"])
@@ -320,8 +320,8 @@ extension MIDIImporterTests {
                                    tracks: [rightHandTrack, leftHandTrack])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(parts.map(\.name) == ["Right Hand, Channel 1",
                                       "Right Hand, Channel 2",
@@ -346,8 +346,8 @@ extension MIDIImporterTests {
                                    tracks: [paddedTrack, otherTrack])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(parts.first?.strands.map(\.name) == ["Right Hand", "Left Hand"])
     }
@@ -368,7 +368,7 @@ extension MIDIImporterTests {
         let sequence = SMFSequence(format: .format1,
                                    division: .metrical(SMFTickRate(480)),
                                    tracks: [track])
-        let part = try #require(keyboardBeatParts(of: MIDI.Importer().convert(sequence))?.first)
+        let part = try #require(keyboardScoreParts(of: MIDI.Importer().convert(sequence))?.first)
         var noteVelocities: [UInt: Int?] = [:]
         var dynamicVelocities: [Int?] = []
 
@@ -404,7 +404,7 @@ extension MIDIImporterTests {
 
         #expect(Set(pedals.keys) == Set(Pedal.allCases))
         #expect(pedals[.sostenuto]?.map(\.level) == [.down, .up])
-        #expect(pedals[.sostenuto]?.map(\.time) == [beat(0), beat(1, 4)])
+        #expect(pedals[.sostenuto]?.map(\.time) == [scoreTime(0), scoreTime(1, 4)])
     }
 
     @Test
@@ -417,8 +417,8 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(try work.instrument(in: #require(parts.first), at: .zero).name == "Violin")
     }
@@ -434,8 +434,8 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         var entryChannels: [Int?] = []
 
@@ -465,7 +465,7 @@ extension MIDIImporterTests {
                                    division: .metrical(SMFTickRate(480)),
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
-        let part = try #require(keyboardBeatParts(of: work)?.first)
+        let part = try #require(keyboardScoreParts(of: work)?.first)
         let definitions = part.instrumentTable.map { instrument($0.instrumentID, in: work) }
 
         #expect(definitions.map(\.name) == ["Violin", "Cello", "Violin"])
@@ -481,7 +481,7 @@ extension MIDIImporterTests {
                                              (480, .sustain, 127),
                                              (960, .sustain, 0)])
 
-        #expect(pedals[.sustain]?.map(\.time) == [beat(0), beat(1, 4), beat(1, 4), beat(1, 2)])
+        #expect(pedals[.sustain]?.map(\.time) == [scoreTime(0), scoreTime(1, 4), scoreTime(1, 4), scoreTime(1, 2)])
         #expect(pedals[.sustain]?.map(\.level) == [.down, .up, .down, .up])
     }
 
@@ -500,8 +500,8 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(work.name == "My Song")
         #expect(parts.map(\.name) == ["Channel 1", "Channel 2"])
@@ -595,8 +595,8 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(_, tempoMap, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(_, tempoMap, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(!tempoMap.isEmpty)
     }
@@ -615,8 +615,8 @@ extension MIDIImporterTests {
                                    division: .timeCode(timeCode),
                                    tracks: [tempoTrack, noteTrack])
         let work = try MIDI.Importer().convert(sequence)
-        let parts = try #require(keyboardBeatParts(of: work))
-        var notes: [(BeatTime, BeatDuration)] = []
+        let parts = try #require(keyboardScoreParts(of: work))
+        var notes: [(ScoreTime, ScoreDuration)] = []
 
         for note in parts.first?.mergedNoteTable ?? NoteTable() {
             notes.append((note.attack, note.duration))
@@ -624,9 +624,9 @@ extension MIDIImporterTests {
 
         // 1,000 ticks per second: one second at 120 BPM, then one at 60 BPM.
         #expect(notes.count == 1)
-        #expect(notes.first?.0 == beat(1, 2))
+        #expect(notes.first?.0 == scoreTime(1, 2))
         #expect(notes.first?.1 == dur(3, 4))
-        #expect(work.tempoMap?[BeatTime(4)] == Tempo(60))
+        #expect(work.tempoMap?[ScoreTime(4)] == Tempo(60))
         #expect(timeCodeValues(work.extras) == [.string("25"), .int(40)])
         #expect(timeCodeValues(tempoMapExtras(work, at: .zero)) == nil)
     }
@@ -643,8 +643,8 @@ extension MIDIImporterTests {
                                    division: .timeCode(timeCode),
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
-        let parts = try #require(keyboardBeatParts(of: work))
-        var attack: BeatTime?
+        let parts = try #require(keyboardScoreParts(of: work))
+        var attack: ScoreTime?
 
         for note in parts.first?.mergedNoteTable ?? NoteTable() {
             attack = note.attack
@@ -687,7 +687,7 @@ extension MIDIImporterTests {
         let keyTable = try #require(work.wallKeyTable)
 
         // 1,000 ticks per second.
-        #expect(work.beatKeyTable == nil)
+        #expect(work.scoreKeyTable == nil)
         #expect(keyTable.map(\.time) == [WallTime.zero, WallTime(2_000_000)])
         #expect(try keyTable.map(\.key) == [key(2, .major), key(-3, .major)])
     }
@@ -802,8 +802,8 @@ extension MIDIImporterTests {
                                    tracks: [track])
         let work = try MIDI.Importer().convert(sequence)
 
-        guard case let .keyboardBeat(parts, _, _, _) = work.content.cases
-        else { Issue.record("Expected keyboardBeat content"); return }
+        guard case let .keyboardScore(parts, _, _, _) = work.content.cases
+        else { Issue.record("Expected keyboardScore content"); return }
 
         #expect(parts.map(\.name) == ["Channel 1"])
     }
@@ -840,7 +840,7 @@ extension MIDIImporterTests {
         let sequence = SMFSequence(format: .format1,
                                    division: .metrical(SMFTickRate(480)),
                                    tracks: [track])
-        let parts = try #require(keyboardBeatParts(of: MIDI.Importer().convert(sequence)))
+        let parts = try #require(keyboardScoreParts(of: MIDI.Importer().convert(sequence)))
 
         #expect(parts.first?.name == "Channel 7")
         #expect(intValue(parts.first?.extras, .midiChannel) == 7)

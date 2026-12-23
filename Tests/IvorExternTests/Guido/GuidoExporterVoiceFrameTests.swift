@@ -16,11 +16,11 @@ extension GuidoExporterVoiceFrameTests {
         let frame = Guido.Exporter.VoiceFrame(hidesRests: true,
                                               part: Part(name: "Violin"),
                                               showsInstrument: false,
-                                              stemDirectives: [(beat(1), .stemDirection(GMNStemDirection(kind: .down)))])
+                                              stemDirectives: [(scoreTime(1), .stemDirection(GMNStemDirection(kind: .down)))])
 
         #expect(frame.hidesRests)
         #expect(frame.part.name == "Violin")
         #expect(!frame.showsInstrument)
-        #expect(frame.stemDirectives.map(\.0) == [beat(1)])
+        #expect(frame.stemDirectives.map(\.0) == [scoreTime(1)])
     }
 }

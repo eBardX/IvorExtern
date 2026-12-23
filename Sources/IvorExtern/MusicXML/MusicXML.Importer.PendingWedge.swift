@@ -13,8 +13,8 @@ extension MusicXML.Importer {
 
         // MARK: Internal Instance Properties
 
-        internal let beatTime: BeatTime
         internal let kind: MXLWedge.Kind
+        internal let scoreTime: ScoreTime
         internal let staff: UInt?
     }
 }

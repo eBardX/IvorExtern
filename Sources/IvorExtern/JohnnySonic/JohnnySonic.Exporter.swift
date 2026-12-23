@@ -51,7 +51,7 @@ extension JohnnySonic.Exporter {
 
     // MARK: Private Type Methods
 
-    private static func _convert(part: Part<BeatTime, Frequency>,
+    private static func _convert(part: Part<ScoreTime, Frequency>,
                                  index: Int,
                                  work: Work) throws(JohnnySonic.Error) -> [DKMCommand] {
         var comment = "Part #\(index)"
@@ -89,7 +89,7 @@ extension JohnnySonic.Exporter {
         return commands
     }
 
-    private static func _convert(part: Part<BeatTime, NoteNumber>,
+    private static func _convert(part: Part<ScoreTime, NoteNumber>,
                                  index: Int,
                                  work: Work) throws(JohnnySonic.Error) -> [DKMCommand] {
         var comment = "Part #\(index)"
@@ -127,7 +127,7 @@ extension JohnnySonic.Exporter {
         return commands
     }
 
-    private static func _convert(parts: [Part<BeatTime, Frequency>],
+    private static func _convert(parts: [Part<ScoreTime, Frequency>],
                                  work: Work) throws(JohnnySonic.Error) -> [DKMCommand] {
         var commands: [DKMCommand] = []
 
@@ -140,7 +140,7 @@ extension JohnnySonic.Exporter {
         return commands
     }
 
-    private static func _convert(parts: [Part<BeatTime, NoteNumber>],
+    private static func _convert(parts: [Part<ScoreTime, NoteNumber>],
                                  work: Work) throws(JohnnySonic.Error) -> [DKMCommand] {
         var commands: [DKMCommand] = []
 
@@ -164,10 +164,10 @@ extension JohnnySonic.Exporter {
                                             endTempo: tempo))]
         }
 
-        var tmpSeq: [(BeatTime, Tempo, Extras?)] = []
+        var tmpSeq: [(ScoreTime, Tempo, Extras?)] = []
 
         for entry in tempoMap {
-            tmpSeq.append((entry.beatTime, entry.tempo, entry.extras))
+            tmpSeq.append((entry.scoreTime, entry.tempo, entry.extras))
         }
 
         var commands: [DKMCommand] = zip(tmpSeq.dropLast(),
@@ -200,10 +200,10 @@ extension JohnnySonic.Exporter {
         // The loop above only covers the intervals *between* consecutive
         // entries, dropping the segment from the last entry through the
         // end of the piece. Emit a trailing flat segment covering it,
-        // reusing the same `work.beatTimeRange` upper bound as
+        // reusing the same `work.scoreTimeRange` upper bound as
         // `_makeTrailer(work:)`.
         if let lastEntry = tmpSeq.last,
-           let timeRange = work.beatTimeRange {
+           let timeRange = work.scoreTimeRange {
             let startBeat = convertToJohnnySonicBeat(lastEntry.0)
             let endBeat   = convertToJohnnySonicBeat(timeRange.upperBound)
             let duration  = endBeat - startBeat
@@ -229,15 +229,15 @@ extension JohnnySonic.Exporter {
         }
 
         switch work.content.cases {
-        case let .absoluteBeat(parts, _, _, _):
+        case let .absoluteScore(parts, _, _, _):
             commands += try _convert(parts: parts,
                                      work: work)
 
-        case let .keyboardBeat(parts, _, _, _):
+        case let .keyboardScore(parts, _, _, _):
             commands += try _convert(parts: parts,
                                      work: work)
 
-        case .standardBeat:
+        case .standardScore:
             throw JohnnySonic.Error.unsupportedPitchNotation(work.pitchNotation)
 
         default:
@@ -277,7 +277,7 @@ extension JohnnySonic.Exporter {
         let startBeat: JohnnySonic.Beat
         let endBeat: JohnnySonic.Beat
 
-        if let timeRange = work.beatTimeRange {
+        if let timeRange = work.scoreTimeRange {
             startBeat = convertToJohnnySonicBeat(timeRange.lowerBound)
             endBeat   = convertToJohnnySonicBeat(timeRange.upperBound)
         } else {

@@ -67,7 +67,7 @@ extension ABC.Importer {
         let directives = _findMIDIDirectives(tune, fileHeader: fileHeader)
         let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { determinePartName($0.identity) }),
                                               library: options.libraryInstruments)
-        var voices: [Part<BeatTime, Pitch>] = []
+        var voices: [Part<ScoreTime, Pitch>] = []
         var clefs: [String?] = []
         var identities: [ABC.Voice?] = []
         var voiceIndices: [[Int]] = []
@@ -148,10 +148,10 @@ extension ABC.Importer {
         let tempoEvents = results.flatMap(\.context.tempoEvents)
 
         return Work(name: determineWorkName(tune),
-                    content: .standardBeat(fillEmptyPartNames(parts),
-                                           _makeTempoMap(tempoEvents),
-                                           _makeMeterTable(results),
-                                           _makeKeyTable(results)),
+                    content: .standardScore(fillEmptyPartNames(parts),
+                                            _makeTempoMap(tempoEvents),
+                                            _makeMeterTable(results),
+                                            _makeKeyTable(results)),
                     info: _makeInfo(tune,
                                     fileHeader: fileHeader,
                                     version: version),
@@ -239,10 +239,10 @@ extension ABC.Importer {
     // the order written. The walk records them in order of time, except
     // inside a `&` overlay, which goes back in time, so they're sorted
     // (stably) all the same.
-    private static func _groupedByTime(_ directives: [(beatTime: BeatTime, directive: ABCDirective)]) -> [(BeatTime, [ABCDirective])] {
-        var groups: [(BeatTime, [ABCDirective])] = []
+    private static func _groupedByTime(_ directives: [(scoreTime: ScoreTime, directive: ABCDirective)]) -> [(ScoreTime, [ABCDirective])] {
+        var groups: [(ScoreTime, [ABCDirective])] = []
 
-        for (time, directive) in directives.sorted(by: { $0.beatTime < $1.beatTime }) {
+        for (time, directive) in directives.sorted(by: { $0.scoreTime < $1.scoreTime }) {
             if groups.last?.0 == time {
                 groups[groups.count - 1].1.append(directive)
             } else {
@@ -482,13 +482,13 @@ extension ABC.Importer {
     // instrument and the transposition in force there.
     private static func _makeInstrumentTableAndExtras(voiceID: ABC.Voice.ID?,
                                                       voiceName: String,
-                                                      transpositionEvents: [(beatTime: BeatTime, transposition: Instrument.Transposition?)],
-                                                      instrumentDirectives: [(beatTime: BeatTime, directive: ABCDirective)],
+                                                      transpositionEvents: [(scoreTime: ScoreTime, transposition: Instrument.Transposition?)],
+                                                      instrumentDirectives: [(scoreTime: ScoreTime, directive: ABCDirective)],
                                                       directives: MIDIDirectives,
-                                                      instruments: InstrumentCollector) -> (InstrumentTable<BeatTime>, Extras?) {
+                                                      instruments: InstrumentCollector) -> (InstrumentTable<ScoreTime>, Extras?) {
         let own = directives.byVoice[voiceID] ?? []
         let programBase = directives.all.compactMap(convertToProgramBase).last ?? 0
-        let opening = instrumentDirectives.filter { $0.beatTime == .zero }.map(\.directive)
+        let opening = instrumentDirectives.filter { $0.scoreTime == .zero }.map(\.directive)
 
         func first<T>(_ convert: (ABCDirective) -> T?) -> T? {
             _first(in: own, convert) ?? _first(in: directives.header, convert)
@@ -517,7 +517,7 @@ extension ABC.Importer {
         // The later changes, one per moment: the moment's `%%MIDI voice` if it has one, or its
         // `%%MIDI program`.
         //
-        var sourceChanges: [(time: BeatTime, source: ABC.Importer.InstrumentSource)] = []
+        var sourceChanges: [(time: ScoreTime, source: ABC.Importer.InstrumentSource)] = []
 
         for (time, group) in _groupedByTime(instrumentDirectives) where time > .zero {
             if let voice = _first(in: group, ownVoice) {
@@ -527,8 +527,8 @@ extension ABC.Importer {
             }
         }
 
-        var hintChanges: [(time: BeatTime, hint: InstrumentCatalog.TranspositionHint?)] = transpositionEvents.map {
-            (time: $0.beatTime, hint: .exact($0.transposition))
+        var hintChanges: [(time: ScoreTime, hint: InstrumentCatalog.TranspositionHint?)] = transpositionEvents.map {
+            (time: $0.scoreTime, hint: .exact($0.transposition))
         }
 
         if hintChanges.first.map({ $0.time > .zero }) ?? true {
@@ -576,7 +576,7 @@ extension ABC.Importer {
             }
         }
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
         var previousID: InstrumentID?
 
         for (index, time) in times.enumerated() {
@@ -601,15 +601,15 @@ extension ABC.Importer {
     // The key is work-wide, so, like the meter, it's read from the
     // first voice that becomes a part. A `K:` at or after the end of that
     // voice's music is dropped, except at time 0.
-    private static func _makeKeyTable(_ results: [(identity: ABC.Voice?, context: ABC.Importer.Context)]) -> KeyTable<BeatTime> {
+    private static func _makeKeyTable(_ results: [(identity: ABC.Voice?, context: ABC.Importer.Context)]) -> KeyTable<ScoreTime> {
         guard let context = results.first(where: { $0.identity != nil || !_isEmptyImplicitVoice($0.context) })?.context
-        else { return KeyTable<BeatTime>() }
+        else { return KeyTable<ScoreTime>() }
 
-        let end = context.currentBeatTime
+        let end = context.currentScoreTime
 
         return makeKeyTable(context.keyEvents
-            .filter { $0.beatTime < end || $0.beatTime == .zero }
-            .map { (time: $0.beatTime, key: $0.key) })
+            .filter { $0.scoreTime < end || $0.scoreTime == .zero }
+            .map { (time: $0.scoreTime, key: $0.key) })
     }
 
     // The meter is work-wide, so it's read from the first voice that becomes
@@ -622,9 +622,9 @@ extension ABC.Importer {
         guard let context = results.first(where: { $0.identity != nil || !_isEmptyImplicitVoice($0.context) })?.context
         else { return MeterTable() }
 
-        let end = context.currentBeatTime
+        let end = context.currentScoreTime
 
-        return makeMeterTable(context.barlines.filter { $0.beatTime < end || $0.beatTime == .zero })
+        return makeMeterTable(context.barlines.filter { $0.scoreTime < end || $0.scoreTime == .zero })
     }
 
     // The same prev/curr double-insert step MIDI's and Guido's `TempoMap`
@@ -633,20 +633,20 @@ extension ABC.Importer {
     // has to be reasserted at the change's own beat position before the new
     // tempo is inserted there too — otherwise the lookup would report the
     // new tempo one instant too early.
-    private static func _makeTempoMap(_ events: [(beatTime: BeatTime, tempo: Tempo, text: String?)]) -> TempoMap {
+    private static func _makeTempoMap(_ events: [(scoreTime: ScoreTime, tempo: Tempo, text: String?)]) -> TempoMap {
         var tempoMap = TempoMap()
         var previousTempo: Tempo = .default
 
-        for event in events.sorted(by: { $0.beatTime < $1.beatTime }) {
-            if event.beatTime != .zero {
-                tempoMap.insert(beatTime: event.beatTime, tempo: previousTempo)
+        for event in events.sorted(by: { $0.scoreTime < $1.scoreTime }) {
+            if event.scoreTime != .zero {
+                tempoMap.insert(scoreTime: event.scoreTime, tempo: previousTempo)
             }
 
             let extras = event.text.map {
                 Extras(elements: [Extra(name: Extra.tempoText.name, values: [.string($0)])])
             }
 
-            tempoMap.insert(beatTime: event.beatTime, tempo: event.tempo, extras: extras)
+            tempoMap.insert(scoreTime: event.scoreTime, tempo: event.tempo, extras: extras)
             previousTempo = event.tempo
         }
 

@@ -16,8 +16,8 @@ extension ExportVoiceSplitter {
 
         // MARK: Internal Instance Properties
 
-        internal let attack: BeatTime
-        internal let end: BeatTime
+        internal let attack: ScoreTime
+        internal let end: ScoreTime
 
         // The slurs that end and start here, each by its number, or an empty string if it has none.
         internal let endingSlurs: Set<String>
@@ -29,7 +29,7 @@ extension ExportVoiceSplitter {
 
         // MARK: Private Type Aliases
 
-        private typealias Note = NoteTable<BeatTime, Pitch>.Note
+        private typealias Note = NoteTable<ScoreTime, Pitch>.Note
 
         // MARK: Private Nested Types
 
@@ -37,7 +37,7 @@ extension ExportVoiceSplitter {
 
             // MARK: Fileprivate Instance Properties
 
-            fileprivate let attack: BeatTime
+            fileprivate let attack: ScoreTime
             fileprivate let roll: ArpeggioGroup
         }
     }
@@ -50,9 +50,9 @@ extension ExportVoiceSplitter.Unit {
     // MARK: Internal Type Methods
 
     // The units of `noteTable`, in order of attack, then highest first.
-    internal static func units(of noteTable: NoteTable<BeatTime, Pitch>) -> [Self] {
+    internal static func units(of noteTable: NoteTable<ScoreTime, Pitch>) -> [Self] {
         var rolls: [RollKey: [Note]] = [:]
-        var struck: [BeatTime: [Note]] = [:]
+        var struck: [ScoreTime: [Note]] = [:]
 
         for note in noteTable {
             if let roll = note.ornamentation?.arpeggio?.group {

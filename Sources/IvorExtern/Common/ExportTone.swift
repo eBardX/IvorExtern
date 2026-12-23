@@ -13,11 +13,11 @@ internal struct ExportTone {
 
     // MARK: Internal Instance Properties
 
-    internal let attack: BeatTime
-    internal let duration: BeatDuration
+    internal let attack: ScoreTime
+    internal let duration: ScoreDuration
     internal let extras: Extras?
     internal let index: Int
-    internal let ornamentation: NoteTable<BeatTime, Pitch>.Ornamentation?
+    internal let ornamentation: NoteTable<ScoreTime, Pitch>.Ornamentation?
     internal let pitch: Pitch
 }
 
@@ -29,7 +29,7 @@ extension ExportTone {
 
     // Every note of `noteTable`, in attack order; notes sharing an attack
     // keep the table's own order.
-    internal static func tones(of noteTable: NoteTable<BeatTime, Pitch>) -> [Self] {
+    internal static func tones(of noteTable: NoteTable<ScoreTime, Pitch>) -> [Self] {
         let notes = noteTable.enumerated().sorted { ($0.element.attack, $0.offset) < ($1.element.attack, $1.offset) }
 
         return notes.enumerated().map { index, entry in
@@ -44,7 +44,7 @@ extension ExportTone {
 
     // MARK: Internal Instance Properties
 
-    internal var end: BeatTime {
+    internal var end: ScoreTime {
         attack + duration
     }
 }

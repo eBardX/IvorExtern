@@ -21,22 +21,22 @@ internal func transposingWork(_ instruments: [(Int, InstrumentCatalog.Entry)],
                               pitches: [Pitch],
                               partName: String = "Winds",
                               plainMeter: String = "4/4") throws -> Work {
-    var noteTable = NoteTable<BeatTime, Pitch>()
+    var noteTable = NoteTable<ScoreTime, Pitch>()
 
     for (index, pitch) in pitches.enumerated() {
-        noteTable.insert(attack: BeatTime.zero + .quarter * Number(index),
+        noteTable.insert(attack: ScoreTime.zero + .quarter * Number(index),
                          duration: .quarter,
                          pitch: pitch)
     }
 
     var definitions: [InstrumentID: Instrument] = [:]
-    var instrumentTable = InstrumentTable<BeatTime>()
+    var instrumentTable = InstrumentTable<ScoreTime>()
 
     for (bar, entry) in instruments {
         let instrumentID = InstrumentID()
 
         definitions[instrumentID] = entry.instrument()
-        instrumentTable.insert(time: BeatTime.zero + .quarter * Number(4 * bar),
+        instrumentTable.insert(time: ScoreTime.zero + .quarter * Number(4 * bar),
                                instrumentID: instrumentID)
     }
 
@@ -44,24 +44,24 @@ internal func transposingWork(_ instruments: [(Int, InstrumentCatalog.Entry)],
 
     definitions[defaultID] = .vanilla
 
-    var keyTable = KeyTable<BeatTime>()
+    var keyTable = KeyTable<ScoreTime>()
 
     for (bar, fifths) in keys {
-        try keyTable.insert(time: BeatTime.zero + .quarter * Number(4 * bar),
+        try keyTable.insert(time: ScoreTime.zero + .quarter * Number(4 * bar),
                             key: key(fifths, nil))
     }
 
     var meterTable = MeterTable()
 
-    try meterTable.insert(beatTime: .zero, meter: Meter(plain: plainMeter).require())
+    try meterTable.insert(scoreTime: .zero, meter: Meter(plain: plainMeter).require())
 
     return Work(name: "Transposing",
-                content: .standardBeat([Part(name: partName,
-                                             noteTable: noteTable,
-                                             instrumentTable: instrumentTable)],
-                                       TempoMap(),
-                                       meterTable,
-                                       keyTable),
+                content: .standardScore([Part(name: partName,
+                                              noteTable: noteTable,
+                                              instrumentTable: instrumentTable)],
+                                        TempoMap(),
+                                        meterTable,
+                                        keyTable),
                 instruments: definitions,
                 defaultInstrumentID: defaultID)
 }
@@ -152,10 +152,10 @@ internal func musicXMLWrittenPitches(in score: MusicXML.Score) -> [String] {
 // The sole part of `work`, as the ABC exporter writes it, in the work's concert keys.
 //
 internal func writtenVoice(_ work: Work) throws -> ABC.Exporter.WrittenVoice {
-    let part = try #require(standardBeatParts(of: work)?.first)
+    let part = try #require(standardScoreParts(of: work)?.first)
 
     return try ABC.Exporter.WrittenVoice(WrittenPart(part, in: work),
-                                         concertKeyTable: work.beatKeyTable ?? KeyTable())
+                                         concertKeyTable: work.scoreKeyTable ?? KeyTable())
 }
 
 //
@@ -188,7 +188,7 @@ internal func mxlTranspose(chromatic: Double,
 internal func statedClefs(_ entry: InstrumentCatalog.Entry,
                           _ pitches: [Pitch]) throws -> [String?] {
     let work = try transposingWork([(0, entry)], keys: [(0, 0)], pitches: pitches)
-    let part = try #require(standardBeatParts(of: work)?.first)
+    let part = try #require(standardScoreParts(of: work)?.first)
 
     return ExportLayout.statingClefs(of: part, in: work).strands.map { stringValue($0.extras, .exportClef) }
 }

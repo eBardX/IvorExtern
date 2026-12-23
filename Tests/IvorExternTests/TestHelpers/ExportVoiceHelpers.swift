@@ -11,8 +11,8 @@ import XestiTools
 // Notes separated by commas, each `pitch attack length`, in 16ths, with `(` or
 // `)` after it for a slur that starts or ends on it and the slur's number, if
 // any, and `~` for a roll.
-internal func exportVoiceNotes(_ text: String) throws -> NoteTable<BeatTime, Pitch> {
-    var noteTable = NoteTable<BeatTime, Pitch>()
+internal func exportVoiceNotes(_ text: String) throws -> NoteTable<ScoreTime, Pitch> {
+    var noteTable = NoteTable<ScoreTime, Pitch>()
 
     for item in text.split(separator: ",") {
         let words = item.split(separator: " ").map(String.init)
@@ -22,7 +22,7 @@ internal func exportVoiceNotes(_ text: String) throws -> NoteTable<BeatTime, Pit
                   values: mark.count > 1 ? [.string(String(mark.dropFirst()))] : [])
         }
 
-        try noteTable.insert(attack: beat(Int(words[1]).require(), 16),
+        try noteTable.insert(attack: scoreTime(Int(words[1]).require(), 16),
                              duration: dur(Int(words[2]).require(), 16),
                              pitch: Pitch(stringValue: words[0]),
                              extras: extras.isEmpty ? nil : Extras(elements: extras),

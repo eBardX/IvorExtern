@@ -94,8 +94,8 @@ internal func convertToMusicXMLTime(_ meter: Meter,
 // staff's), and its symbol only if the measure writes a `<time>` of its own
 // (see `MusicXML.Importer.Context.barlines`).
 internal func makeMusicXMLBarline(_ measure: MXLScorePartwise.Part.Measure,
-                                  at beatTime: BeatTime,
-                                  times: [UInt?: MXLTime]) -> (beatTime: BeatTime, meter: Meter, extras: Extras?)? {
+                                  at scoreTime: ScoreTime,
+                                  times: [UInt?: MXLTime]) -> (scoreTime: ScoreTime, meter: Meter, extras: Extras?)? {
     guard let time = times[nil] ?? times[1] ?? times.values.first,
           let meter = convertToMeter(time)
     else { return nil }
@@ -104,7 +104,7 @@ internal func makeMusicXMLBarline(_ measure: MXLScorePartwise.Part.Measure,
         if case let .attributes(attributes) = $0 { !attributes.time.isEmpty } else { false }
     }
 
-    return (beatTime,
+    return (scoreTime,
             meter,
             isTimeWritten ? convertToMeterExtras(time) : nil)
 }

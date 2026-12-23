@@ -37,24 +37,24 @@ extension MusicXMLExporterScorePartTests {
 
     @Test
     func makeScorePart_instrumentChange_declaresBothAndChangesAtItsTime() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero, instrumentID: instrumentID("Flute"))
-        instrumentTable.insert(time: BeatTime(2), instrumentID: instrumentID("Piccolo"))
-        instrumentTable.insert(time: BeatTime(3), instrumentID: instrumentID("Flute"))
+        instrumentTable.insert(time: ScoreTime(2), instrumentID: instrumentID("Piccolo"))
+        instrumentTable.insert(time: ScoreTime(3), instrumentID: instrumentID("Flute"))
 
         let part = Part(name: "Flute", noteTable: quarterNotes([.c5, .d5, .e5, .f5]), instrumentTable: instrumentTable)
         let (scorePart, partInstruments) = MusicXML.Exporter.makeScorePart(id: "P1", part: part, work: testWork())
         let changes = partInstruments.changes(forStrand: 0)
 
         #expect(scorePart.instrument.map(\.name) == ["Flute", "Piccolo"])
-        #expect(try #require(partInstruments.strandTimelines.first).map(\.time) == [.zero, BeatTime(2), BeatTime(3)])
-        #expect(changes.map(\.0) == [BeatTime(2), BeatTime(3)])
+        #expect(try #require(partInstruments.strandTimelines.first).map(\.time) == [.zero, ScoreTime(2), ScoreTime(3)])
+        #expect(changes.map(\.0) == [ScoreTime(2), ScoreTime(3)])
         #expect(changes.map { $0.1.group.first?.instrumentChange?.id } == ["P1-I2", "P1-I1"])
         #expect(changes.map { $0.1.group.first?.midiInstrument?.midiProgram?.uintValue } == [73, 74])
-        #expect(partInstruments.instrument(forStrand: 0, at: BeatTime(1)) == nil)
-        #expect(partInstruments.instrument(forStrand: 0, at: BeatTime(2))?.id == "P1-I2")
-        #expect(partInstruments.instrument(forStrand: 0, at: BeatTime(3)) == nil)
+        #expect(partInstruments.instrument(forStrand: 0, at: ScoreTime(1)) == nil)
+        #expect(partInstruments.instrument(forStrand: 0, at: ScoreTime(2))?.id == "P1-I2")
+        #expect(partInstruments.instrument(forStrand: 0, at: ScoreTime(3)) == nil)
     }
 
     @Test
@@ -70,7 +70,7 @@ extension MusicXMLExporterScorePartTests {
 
     @Test
     func makeScorePart_partInstrument_isTheFirstScoreInstrument() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero, instrumentID: instrumentID("Flute"))
 
@@ -83,7 +83,7 @@ extension MusicXMLExporterScorePartTests {
 
     @Test
     func makeScorePart_strandBalance_declaresItsInstrumentAtItsVolume() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Piano"))
@@ -102,8 +102,8 @@ extension MusicXMLExporterScorePartTests {
 
     @Test
     func makeScorePart_strandInstrument_addsAScoreInstrument() {
-        var piano = InstrumentTable<BeatTime>()
-        var celesta = InstrumentTable<BeatTime>()
+        var piano = InstrumentTable<ScoreTime>()
+        var celesta = InstrumentTable<ScoreTime>()
 
         piano.insert(time: .zero, instrumentID: instrumentID("Piano"))
         celesta.insert(time: .zero, instrumentID: instrumentID("Celesta"))
@@ -122,7 +122,7 @@ extension MusicXMLExporterScorePartTests {
 
     @Test
     func makeScorePart_strandNamingThePartsInstrument_reusesItsDeclaration() {
-        var piano = InstrumentTable<BeatTime>()
+        var piano = InstrumentTable<ScoreTime>()
 
         piano.insert(time: .zero, instrumentID: instrumentID("Piano"))
 

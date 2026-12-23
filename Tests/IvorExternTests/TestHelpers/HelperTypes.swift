@@ -9,7 +9,7 @@ import IvorTuning
 
 // One entry of a dynamic map.
 internal struct DynamicLevel {
-    internal let time: BeatTime
+    internal let time: ScoreTime
     internal let dynamic: Dynamic
 }
 

@@ -25,7 +25,7 @@ extension ABC.Exporter {
     // are written in brackets inside the braces. Executions are dropped.
     //
     internal static func graceSymbols(_ tones: [ExportTone],
-                                      carried: NoteTable<BeatTime, Pitch>.GraceFigure?,
+                                      carried: NoteTable<ScoreTime, Pitch>.GraceFigure?,
                                       accidentals: inout AccidentalState,
                                       report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCSymbol] {
         let own = tones.min { $0.pitch < $1.pitch }?.ornamentation?.graceBefore ?? tones.lazy.compactMap(\.ornamentation?.graceBefore).first
@@ -77,7 +77,7 @@ extension ABC.Exporter {
     // written in each, and reported once, by the first part it's in.
     //
     internal static func ornamentSymbols(_ tones: [ExportTone],
-                                         duration: BeatDuration,
+                                         duration: ScoreDuration,
                                          hasFermataMark: Bool,
                                          sharedRolls: [RollKey: Int],
                                          partIndex: Int,
@@ -150,7 +150,7 @@ extension ABC.Exporter {
     //
     internal static func twoNoteTremoloSymbols(_ slice: ExportSlice,
                                                length: ABCLength,
-                                               duration: BeatDuration,
+                                               duration: ScoreDuration,
                                                accidentals: inout AccidentalState) throws(ABC.Error) -> [ABCSymbol] {
         guard let tone = slice.tones.first,
               case let .tremolo(kind)? = tone.ornamentation?.ornament?.sign,

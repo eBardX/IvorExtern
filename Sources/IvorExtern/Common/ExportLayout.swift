@@ -41,7 +41,7 @@ internal struct ExportLayout {
 
     // MARK: Internal Initializers
 
-    internal init(part: Part<BeatTime, Pitch>,
+    internal init(part: Part<ScoreTime, Pitch>,
                   in work: Work) {
         let staffOfStrand = Self._staves(of: part,
                                          in: work)
@@ -114,8 +114,8 @@ extension ExportLayout {
     // staves land on treble and bass; an empty staff takes the clef it would try first. A staff
     // whose instrument has no clefs is left as it is.
     //
-    internal static func statingClefs(of part: Part<BeatTime, Pitch>,
-                                      in work: Work) -> Part<BeatTime, Pitch> {
+    internal static func statingClefs(of part: Part<ScoreTime, Pitch>,
+                                      in work: Work) -> Part<ScoreTime, Pitch> {
         let staffOfStrand = _staves(of: part,
                                     in: work)
         let staffCount = staffOfStrand.max() ?? 1
@@ -165,7 +165,7 @@ extension ExportLayout {
     // MusicXML writes them below it; and every voice keeps the part's marks, but for those in its hidden rests. The first voice takes
     // the part's name, and a strand's first voice after it the strand's.
     //
-    internal func voiceParts(of part: Part<BeatTime, Pitch>) -> [Part<BeatTime, Pitch>] {
+    internal func voiceParts(of part: Part<ScoreTime, Pitch>) -> [Part<ScoreTime, Pitch>] {
         let partDynamicsVoice = voices.firstIndex { part.strands[$0.strandIndex].dynamicMap == nil && $0.isFirstOfStrand }
 
         return voices.enumerated().map { index, voice in
@@ -211,7 +211,7 @@ extension ExportLayout {
     // A strand's notes split by their `exportVoice`, in voice order, or all of them as one voice
     // when none has one. A strand of no notes is one empty voice.
     //
-    private static func _hintedVoiceTables(of noteTable: NoteTable<BeatTime, Pitch>) -> [NoteTable<BeatTime, Pitch>] {
+    private static func _hintedVoiceTables(of noteTable: NoteTable<ScoreTime, Pitch>) -> [NoteTable<ScoreTime, Pitch>] {
         let numbers = noteTable.map { intValue($0.extras, .exportVoice) }
         let distinct = Set(numbers.compactMap(\.self)).sorted()
 
@@ -235,10 +235,10 @@ extension ExportLayout {
     // The clef a staff of `strands` takes from its instrument, or `nil` if the instrument has
     // no clefs (see `statingClefs(of:in:)`).
     //
-    private static func _instrumentClef(of strands: [Strand<BeatTime, Pitch>],
+    private static func _instrumentClef(of strands: [Strand<ScoreTime, Pitch>],
                                         staff: Int,
                                         staffCount: Int,
-                                        part: Part<BeatTime, Pitch>,
+                                        part: Part<ScoreTime, Pitch>,
                                         in work: Work) -> Instrument.Clef? {
         guard let first = strands.first
         else { return nil }
@@ -289,7 +289,7 @@ extension ExportLayout {
     // Whether the part's first instrument (its table's first entry, or the work's default if
     // the table is empty or that entry returns to it) sounds as a keyboard.
     //
-    private static func _isKeyboard(_ part: Part<BeatTime, Pitch>,
+    private static func _isKeyboard(_ part: Part<ScoreTime, Pitch>,
                                     in work: Work) -> Bool {
         let instrumentID = work.resolvedInstrumentID(part.instrumentTable.first?.instrumentID)
         let program = work.instrument(instrumentID)?.generalMIDIProgram.map { Int($0.program.uintValue) }
@@ -300,7 +300,7 @@ extension ExportLayout {
     //
     // Each strand's staff, from 1, numbered without gaps in the order the hints give.
     //
-    private static func _staves(of part: Part<BeatTime, Pitch>,
+    private static func _staves(of part: Part<ScoreTime, Pitch>,
                                 in work: Work) -> [Int] {
         let hints = part.strands.map { intValue($0.extras, .exportStaff).flatMap { $0 >= 1 ? $0 : nil } }
         let isKeyboard = _isKeyboard(part,
@@ -332,7 +332,7 @@ extension ExportLayout {
     // The voices of each strand on one staff: its hinted ones, or, if it has no hints, its
     // overlapping lines, as far as the staff has room for them.
     //
-    private static func _voiceTables(of noteTables: [NoteTable<BeatTime, Pitch>]) -> [[NoteTable<BeatTime, Pitch>]] {
+    private static func _voiceTables(of noteTables: [NoteTable<ScoreTime, Pitch>]) -> [[NoteTable<ScoreTime, Pitch>]] {
         var tables = noteTables.map(_hintedVoiceTables)
 
         for (index, noteTable) in noteTables.enumerated() where noteTable.allSatisfy({ intValue($0.extras, .exportVoice) == nil }) {

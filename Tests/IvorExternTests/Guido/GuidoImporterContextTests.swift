@@ -13,19 +13,19 @@ struct GuidoImporterContextTests {
 
 extension GuidoImporterContextTests {
     @Test
-    func advance_incrementsCurrentBeatTime() {
+    func advance_incrementsCurrentScoreTime() {
         var context = Guido.Importer.Context()
 
-        context.advance(BeatDuration(1))
+        context.advance(ScoreDuration(1))
 
-        #expect(context.currentBeatTime == BeatTime(1))
+        #expect(context.currentScoreTime == ScoreTime(1))
     }
 
     @Test
     func init_defaultState() {
         let context = Guido.Importer.Context()
 
-        #expect(context.currentBeatTime == .zero)
+        #expect(context.currentScoreTime == .zero)
         #expect(context.noteTable.isEmpty)
         #expect(context.sustainTable.isEmpty)
     }

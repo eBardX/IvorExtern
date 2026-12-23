@@ -16,7 +16,7 @@ struct WorkMIDITests {
 
 extension WorkMIDITests {
     @Test
-    func hasMIDITimeCode_importedBeatTime() throws {
+    func hasMIDITimeCode_importedScoreTime() throws {
         let timeCode = try #require(SMFTimeCode(frameRate: .fps25, ticksPerFrame: 40))
         let tempoTrack = SMFTrack(events: [.meta(.zero, .tempo(SMFTempo(500_000))),
                                            .meta(.zero, .endOfTrack)])
@@ -24,7 +24,7 @@ extension WorkMIDITests {
                                                            division: .timeCode(timeCode),
                                                            tracks: [tempoTrack, makeNoteTrack()]))
 
-        #expect(work.timeBasis == .beat)
+        #expect(work.timeBasis == .score)
         #expect(work.hasMIDITimeCode)
     }
 

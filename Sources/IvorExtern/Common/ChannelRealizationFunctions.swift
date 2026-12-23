@@ -45,19 +45,19 @@ internal func addingChannelRealization(_ work: Work,
     }
 
     switch work.content.cases {
-    case let .absoluteBeat(parts, _, _, _):
+    case let .absoluteScore(parts, _, _, _):
         addTables(parts)
 
     case let .absoluteWall(parts, _):
         addTables(parts)
 
-    case let .keyboardBeat(parts, _, _, _):
+    case let .keyboardScore(parts, _, _, _):
         addTables(parts)
 
     case let .keyboardWall(parts, _):
         addTables(parts)
 
-    case let .standardBeat(parts, _, _, _):
+    case let .standardScore(parts, _, _, _):
         addTables(parts)
 
     case let .standardWall(parts, _):

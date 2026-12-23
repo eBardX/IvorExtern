@@ -135,7 +135,7 @@ extension ExportLayoutTests {
     @Test
     func statingClefs_clefHint_wins() throws {
         let work = try transposingWork([(0, .viola)], keys: [(0, 0)], pitches: [.c4])
-        var part = try #require(standardBeatParts(of: work)?.first)
+        var part = try #require(standardScoreParts(of: work)?.first)
 
         part.modifyStrand(part.strandIDs[0]) { $0.extras = staffExtras(1, clef: "bass") }
 
@@ -161,7 +161,7 @@ extension ExportLayoutTests {
     @Test
     func statingClefs_moreStavesThanClefs_repeatsTheLastClef() throws {
         let work = try transposingWork([(0, .piano)], keys: [(0, 0)], pitches: [.c5])
-        let instrumentTable = try #require(standardBeatParts(of: work)?.first).instrumentTable
+        let instrumentTable = try #require(standardScoreParts(of: work)?.first).instrumentTable
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.c5])),
                                   Strand(noteTable: quarterNotes([.c3])),
@@ -181,7 +181,7 @@ extension ExportLayoutTests {
     @Test
     func statingClefs_oneStaffHinted_statesOnlyTheOther() throws {
         let work = try transposingWork([(0, .piano)], keys: [(0, 0)], pitches: [.c5])
-        let instrumentTable = try #require(standardBeatParts(of: work)?.first).instrumentTable
+        let instrumentTable = try #require(standardScoreParts(of: work)?.first).instrumentTable
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.c5]), extras: staffExtras(1, clef: "alto")),
                                   Strand(noteTable: quarterNotes([.c3]), extras: staffExtras(2))],
@@ -194,7 +194,7 @@ extension ExportLayoutTests {
     @Test
     func statingClefs_piano_landsOnTrebleAndBass() throws {
         let work = try transposingWork([(0, .piano)], keys: [(0, 0)], pitches: [.c5])
-        let instrumentTable = try #require(standardBeatParts(of: work)?.first).instrumentTable
+        let instrumentTable = try #require(standardScoreParts(of: work)?.first).instrumentTable
         let part = Part(name: "Piano",
                         strands: [Strand(noteTable: quarterNotes([.c5, .e5])),
                                   Strand(noteTable: quarterNotes([.c4, .d4, .e4]))],
@@ -207,7 +207,7 @@ extension ExportLayoutTests {
     @Test
     func statingClefs_sharedStaff_hintsEveryStrandAndKeepsItsExtras() throws {
         let work = try transposingWork([(0, .viola)], keys: [(0, 0)], pitches: [.c4])
-        let instrumentTable = try #require(standardBeatParts(of: work)?.first).instrumentTable
+        let instrumentTable = try #require(standardScoreParts(of: work)?.first).instrumentTable
         let part = Part(name: "Violas",
                         strands: [Strand(noteTable: quarterNotes([.e4]), extras: staffExtras(1)),
                                   Strand(noteTable: quarterNotes([.c4]), extras: staffExtras(1))],
@@ -221,7 +221,7 @@ extension ExportLayoutTests {
     @Test
     func statingClefs_tenorVoice_readsAtSoundingPitch() throws {
         let work = try transposingWork([(0, .tenor)], keys: [(0, 0)], pitches: [.c4, .g4])
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
         let stated = ExportLayout.statingClefs(of: part, in: work)
 
         #expect(stated.strands.map { stringValue($0.extras, .exportClef) } == ["treble8vb"])
@@ -246,7 +246,7 @@ extension ExportLayoutTests {
         let part = Part(name: "Piano",
                         strands: [Strand(name: "RH", noteTable: quarterNotes([.c5]), extras: staffExtras(1)),
                                   Strand(name: "LH", noteTable: quarterNotes([.c3]), extras: staffExtras(2))],
-                        pedals: [.sustain: beatSustainTable([(.zero, .down), (beat(1, 4), .up)])])
+                        pedals: [.sustain: scoreSustainTable([(.zero, .down), (scoreTime(1, 4), .up)])])
 
         let voiceParts = ExportLayout(part: part, in: testWork()).voiceParts(of: part)
 
@@ -269,8 +269,8 @@ extension ExportLayoutTests {
 
     @Test
     func voiceParts_strandsOwnDynamics_goToItsFirstVoice() {
-        var partDynamics = DynamicMap<BeatTime>()
-        var ownDynamics = DynamicMap<BeatTime>()
+        var partDynamics = DynamicMap<ScoreTime>()
+        var ownDynamics = DynamicMap<ScoreTime>()
 
         partDynamics.insert(time: .zero, dynamic: .f)
         ownDynamics.insert(time: .zero, dynamic: .p)

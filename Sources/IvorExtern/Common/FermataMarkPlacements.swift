@@ -13,14 +13,14 @@ internal struct FermataMarkPlacements {
 
     // MARK: Internal Initializers
 
-    internal init(_ markTable: MarkTable<BeatTime>,
-                  sliceStarts: Set<BeatTime>,
-                  barTimes: Set<BeatTime>,
+    internal init(_ markTable: MarkTable<ScoreTime>,
+                  sliceStarts: Set<ScoreTime>,
+                  barTimes: Set<ScoreTime>,
                   keepsCaesuras: Bool = false,
                   report: (ExternWarning.Kind) -> Void) {
-        var atStart: [BeatTime: Fermata<BeatTime>] = [:]
-        var beforeBar: [BeatTime: Fermata<BeatTime>] = [:]
-        var caesuras: Set<BeatTime> = []
+        var atStart: [ScoreTime: Fermata<ScoreTime>] = [:]
+        var beforeBar: [ScoreTime: Fermata<ScoreTime>] = [:]
+        var caesuras: Set<ScoreTime> = []
 
         for entry in markTable {
             switch entry.mark {
@@ -59,13 +59,13 @@ internal struct FermataMarkPlacements {
     // MARK: Internal Instance Properties
 
     // The marks written on the note or rest starting at their time, by that time.
-    internal let atStart: [BeatTime: Fermata<BeatTime>]
+    internal let atStart: [ScoreTime: Fermata<ScoreTime>]
 
     // The marks written before the bar line they end at, by the bar line's time.
-    internal let beforeBar: [BeatTime: Fermata<BeatTime>]
+    internal let beforeBar: [ScoreTime: Fermata<ScoreTime>]
 
     // The caesuras' times, if `keepsCaesuras`.
-    internal let caesuras: Set<BeatTime>
+    internal let caesuras: Set<ScoreTime>
 }
 
 // MARK: - Sendable

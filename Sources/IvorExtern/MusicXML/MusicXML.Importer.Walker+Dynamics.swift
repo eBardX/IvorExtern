@@ -18,8 +18,8 @@ extension MusicXML.Importer.Walker {
     // nothing to ramp across. One that an `<offset>` moves to where it opened
     // stops where it's written instead.
     internal static func handleWedge(_ wedge: MXLWedge,
-                                     at beatTime: BeatTime,
-                                     writtenAt writtenTime: BeatTime,
+                                     at scoreTime: ScoreTime,
+                                     writtenAt writtenTime: ScoreTime,
                                      staff: UInt?,
                                      _ context: inout MusicXML.Importer.Context) {
         switch wedge.kind {
@@ -28,20 +28,20 @@ extension MusicXML.Importer.Walker {
 
         case .crescendo,
              .diminuendo:
-            context.pendingWedges[wedge.number] = MusicXML.Importer.PendingWedge(beatTime: beatTime,
-                                                                                 kind: wedge.kind,
+            context.pendingWedges[wedge.number] = MusicXML.Importer.PendingWedge(kind: wedge.kind,
+                                                                                 scoreTime: scoreTime,
                                                                                  staff: staff)
 
         case .stop:
             guard let pending = context.pendingWedges.removeValue(forKey: wedge.number)
             else { return }
 
-            let end = beatTime > pending.beatTime ? beatTime : writtenTime
+            let end = scoreTime > pending.scoreTime ? scoreTime : writtenTime
 
-            guard end > pending.beatTime
+            guard end > pending.scoreTime
             else { return }
 
-            context.directionDynamicEvents.append(DynamicEvent(beatTime: pending.beatTime,
+            context.directionDynamicEvents.append(DynamicEvent(scoreTime: pending.scoreTime,
                                                                kind: .hairpin(direction: pending.kind == .crescendo ? .crescendo : .diminuendo,
                                                                               end: end),
                                                                staff: pending.staff))
@@ -55,7 +55,7 @@ extension MusicXML.Importer.Walker {
     // for `p` played at some other level, or for `fp`), so that it can be
     // written again.
     internal static func recordDynamics(_ direction: MXLDirection,
-                                        at beatTime: BeatTime,
+                                        at scoreTime: ScoreTime,
                                         staff: UInt?,
                                         _ context: inout MusicXML.Importer.Context) {
         let kind: DynamicEvent.Kind
@@ -71,20 +71,20 @@ extension MusicXML.Importer.Walker {
             return
         }
 
-        context.directionDynamicEvents.append(DynamicEvent(beatTime: beatTime, kind: kind, staff: staff))
+        context.directionDynamicEvents.append(DynamicEvent(scoreTime: scoreTime, kind: kind, staff: staff))
     }
 
     internal static func recordWords(_ words: DynamicWords,
-                                     at beatTime: BeatTime,
+                                     at scoreTime: ScoreTime,
                                      staff: UInt?,
                                      _ context: inout MusicXML.Importer.Context) {
         if let level = words.level {
-            context.directionDynamicEvents.append(DynamicEvent(beatTime: beatTime,
+            context.directionDynamicEvents.append(DynamicEvent(scoreTime: scoreTime,
                                                                kind: .mark(level),
                                                                staff: staff))
         }
 
-        context.directionDynamicEvents.append(DynamicEvent(beatTime: beatTime,
+        context.directionDynamicEvents.append(DynamicEvent(scoreTime: scoreTime,
                                                            kind: .words(words.text, direction: words.direction),
                                                            staff: staff))
     }

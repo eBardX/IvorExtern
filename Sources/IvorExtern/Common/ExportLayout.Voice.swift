@@ -20,7 +20,7 @@ extension ExportLayout {
 
         // Whether this is its strand's first voice, which writes the strand's own dynamics.
         internal let isFirstOfStrand: Bool
-        internal let noteTable: NoteTable<BeatTime, Pitch>
+        internal let noteTable: NoteTable<ScoreTime, Pitch>
         internal let number: Int
         internal let staff: Int
         internal let strandIndex: Int
@@ -35,7 +35,7 @@ extension ExportLayout.Voice {
 
     // The marks of `part` this voice writes: all but those in its hidden rests, which would put a
     // fermata where there's no rest to see.
-    internal func markTable(of part: Part<BeatTime, Pitch>) -> MarkTable<BeatTime> {
+    internal func markTable(of part: Part<ScoreTime, Pitch>) -> MarkTable<ScoreTime> {
         guard hidesRests
         else { return part.markTable }
 
@@ -50,7 +50,7 @@ extension ExportLayout.Voice {
 
     // MARK: Private Instance Methods
 
-    private func _sounds(at time: BeatTime) -> Bool {
+    private func _sounds(at time: ScoreTime) -> Bool {
         noteTable.contains { $0.attack <= time && time < $0.attack + $0.duration }
     }
 }

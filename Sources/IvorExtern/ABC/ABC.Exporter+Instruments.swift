@@ -35,9 +35,9 @@ extension ABC.Exporter {
     // control 7 v`, channel volume (CC 7) scaled from
     // `defaultChannelVolume` by the balance (see `balanceFactor(_:)`) and
     // kept to 127, so a balance above about +4 dB loses its top.
-    internal static func instrumentDirectives(_ part: Part<BeatTime, Pitch>,
-                                              work: Work) -> [(BeatTime, ABCDirective)] {
-        var directives: [(BeatTime, ABCDirective)] = []
+    internal static func instrumentDirectives(_ part: Part<ScoreTime, Pitch>,
+                                              work: Work) -> [(ScoreTime, ABCDirective)] {
+        var directives: [(ScoreTime, ABCDirective)] = []
         let channel = intValue(part.extras, .midiChannel)
 
         for entry in part.instrumentTable {

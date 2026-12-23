@@ -212,26 +212,26 @@ extension MusicXML.Importer.Walker {
     // A pitched note's attack, for recording the instrument it names: a
     // chord note's is its chord's. A rest or unpitched note has none.
     private static func _pitchedAttack(_ fullNote: MXLFullNote,
-                                       _ context: MusicXML.Importer.Context) -> BeatTime? {
+                                       _ context: MusicXML.Importer.Context) -> ScoreTime? {
         guard case .pitch = fullNote.content
         else { return nil }
 
         let base = fullNote.isChord ? MusicXML.Duration.subtracting(context.cursor, context.lastDuration) ?? context.cursor : context.cursor
 
-        return convertToBeatTime(context.measureStart + base)
+        return convertToScoreTime(context.measureStart + base)
     }
 
     // A chord tone's own `dynamics` is recorded exactly like its lead note's
     // — both are individually written `<note>` elements, each free to carry
     // (or omit) the attribute.
     private static func _recordDynamic(_ note: MXLNote,
-                                       attack: BeatTime,
+                                       attack: ScoreTime,
                                        voiceID: String?,
                                        _ context: inout MusicXML.Importer.Context) {
         guard let dynamic = convertToDynamic(note)
         else { return }
 
-        context.noteDynamicEvents[voiceID, default: []].append((beatTime: attack,
+        context.noteDynamicEvents[voiceID, default: []].append((scoreTime: attack,
                                                                 dynamic: dynamic))
     }
 
@@ -351,11 +351,11 @@ extension MusicXML.Importer.Walker {
             break
 
         case let .direction(direction):
-            let beatTime = convertToBeatTime(context.measureStart + context.cursor)
+            let scoreTime = convertToScoreTime(context.measureStart + context.cursor)
 
             if let sound = direction.sound,
                let pan = convertToPan(sound) {
-                context.panEvents.append((beatTime: beatTime, pan: pan))
+                context.panEvents.append((scoreTime: scoreTime, pan: pan))
             }
 
             // A `<sound>`'s own `tempo` — a MIDI-style playback hint — takes
@@ -363,11 +363,11 @@ extension MusicXML.Importer.Walker {
             // mark, the same precedence its `dynamics` attribute gets over a
             // notated dynamics mark below.
             if let tempo = convertToTempo(sound: direction.sound, metronome: extractMetronome(direction)) {
-                context.tempoEvents.append((beatTime: beatTime, tempo: tempo))
+                context.tempoEvents.append((scoreTime: scoreTime, tempo: tempo))
             }
 
             let staff = direction.staff?.uintValue
-            let dynamicsTime = convertToBeatTime(context.measureStart
+            let dynamicsTime = convertToScoreTime(context.measureStart
                 + context.directionPlacer.place(direction,
                                                 writtenAt: context.cursor,
                                                 divisions: context.activeDivisions))
@@ -379,14 +379,14 @@ extension MusicXML.Importer.Walker {
             }
 
             if let wedge = extractWedge(direction) {
-                Self.handleWedge(wedge, at: dynamicsTime, writtenAt: beatTime, staff: staff, &context)
+                Self.handleWedge(wedge, at: dynamicsTime, writtenAt: scoreTime, staff: staff, &context)
             }
 
-            context.recordPedals(direction, at: beatTime)
-            context.recordHarpPedals(direction, at: beatTime)
+            context.recordPedals(direction, at: scoreTime)
+            context.recordHarpPedals(direction, at: scoreTime)
 
             if let sound = direction.sound {
-                context.recordInstrumentChanges(sound, at: beatTime)
+                context.recordInstrumentChanges(sound, at: scoreTime)
             }
 
         case let .forward(forward):
@@ -402,22 +402,22 @@ extension MusicXML.Importer.Walker {
             try _resolve(note, measureNumber: measureNumber, &context)
 
         case let .sound(sound):
-            let beatTime = convertToBeatTime(context.measureStart + context.cursor)
+            let scoreTime = convertToScoreTime(context.measureStart + context.cursor)
 
             if let tempo = convertToTempo(sound) {
-                context.tempoEvents.append((beatTime: beatTime, tempo: tempo))
+                context.tempoEvents.append((scoreTime: scoreTime, tempo: tempo))
             }
 
             if let pan = convertToPan(sound) {
-                context.panEvents.append((beatTime: beatTime, pan: pan))
+                context.panEvents.append((scoreTime: scoreTime, pan: pan))
             }
 
             if let dynamic = convertToDynamic(sound) {
-                context.directionDynamicEvents.append(DynamicEvent(beatTime: beatTime, kind: .mark(dynamic)))
+                context.directionDynamicEvents.append(DynamicEvent(scoreTime: scoreTime, kind: .mark(dynamic)))
             }
 
-            context.recordPedals(sound, at: beatTime)
-            context.recordInstrumentChanges(sound, at: beatTime)
+            context.recordPedals(sound, at: scoreTime)
+            context.recordInstrumentChanges(sound, at: scoreTime)
         }
     }
 
@@ -492,13 +492,13 @@ extension MusicXML.Importer.Walker {
                 }
 
                 let base = MusicXML.Duration.subtracting(context.cursor, context.lastDuration) ?? context.cursor
-                let attack = convertToBeatTime(context.measureStart + base)
+                let attack = convertToScoreTime(context.measureStart + base)
 
                 insertTone(note,
                            pitch: pitch,
                            written: written,
                            attack: attack,
-                           duration: convertToBeatDuration(context.lastDuration),
+                           duration: convertToScoreDuration(context.lastDuration),
                            tie: tie,
                            isChordTone: true,
                            &context)
@@ -511,13 +511,13 @@ extension MusicXML.Importer.Walker {
             if isDropped {
                 _ = context.noteTable(forVoice: voiceID)  // registers the voice
             } else {
-                let attack = convertToBeatTime(context.measureStart + context.cursor)
+                let attack = convertToScoreTime(context.measureStart + context.cursor)
 
                 insertTone(note,
                            pitch: pitch,
                            written: written,
                            attack: attack,
-                           duration: convertToBeatDuration(duration),
+                           duration: convertToScoreDuration(duration),
                            tie: tie,
                            isChordTone: false,
                            &context)
@@ -533,8 +533,8 @@ extension MusicXML.Importer.Walker {
 
             if !isDropped {
                 Self.placeAtRest(note,
-                                 attack: convertToBeatTime(context.measureStart + context.cursor),
-                                 duration: convertToBeatDuration(duration),
+                                 attack: convertToScoreTime(context.measureStart + context.cursor),
+                                 duration: convertToScoreDuration(duration),
                                  voiceID: voiceID,
                                  &context)
             }
@@ -604,7 +604,7 @@ extension MusicXML.Importer.Walker {
             Self.attachGraceRunsAtMeasureEnd(&context)
 
             if let barline = makeMusicXMLBarline(measure,
-                                                 at: convertToBeatTime(context.measureStart),
+                                                 at: convertToScoreTime(context.measureStart),
                                                  times: context.times) {
                 context.barlines.append(barline)
             }

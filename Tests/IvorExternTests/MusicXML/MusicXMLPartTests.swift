@@ -19,7 +19,7 @@ extension MusicXMLPartTests {
                                      name: MXLPartName(value: "Violin",
                                                        text: .init()))
         let voice = MusicXML.Voice(id: "1",
-                                   noteTable: NoteTable<BeatTime, Pitch>())
+                                   noteTable: NoteTable<ScoreTime, Pitch>())
 
         let part = MusicXML.Part(part: scorePart,
                                  voices: [voice])

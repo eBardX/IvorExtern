@@ -80,37 +80,37 @@ extension ABC.Importer {
 
         internal var activeClef: ABCClef?
         internal var barAccidentals: [ABCPitch.Letter: ABCPitch.Accidental] = [:]
-        internal var barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)] = []
-        internal var barStart: BeatTime = .zero
-        internal var currentBeatTime: BeatTime = .zero
+        internal var barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)] = []
+        internal var barStart: ScoreTime = .zero
+        internal var currentScoreTime: ScoreTime = .zero
         internal var dynamicEvents: [DynamicEvent] = []
         internal var hasExplicitUnitNoteLength = false
         internal var heldTies = HeldTies()
-        internal var instrumentDirectives: [(beatTime: BeatTime, directive: ABCDirective)] = []
+        internal var instrumentDirectives: [(scoreTime: ScoreTime, directive: ABCDirective)] = []
         internal var keyAccidentals: [ABCPitch.Letter: ABCPitch.Accidental] = [:]
-        internal var keyEvents: [(beatTime: BeatTime, key: Key)] = []
-        internal var lastEvent: (attack: BeatTime, duration: BeatDuration)?
+        internal var keyEvents: [(scoreTime: ScoreTime, key: Key)] = []
+        internal var lastEvent: (attack: ScoreTime, duration: ScoreDuration)?
         internal var macros: [ABCMacro] = []
-        internal var markTable = MarkTable<BeatTime>()
+        internal var markTable = MarkTable<ScoreTime>()
         internal var meter: ABCTimeSignature?
         internal var nextArpeggioGroup: UInt = 1
-        internal var noteTable: NoteTable<BeatTime, Pitch> = NoteTable()
+        internal var noteTable: NoteTable<ScoreTime, Pitch> = NoteTable()
         internal var overlayIndex = 0
-        internal var overlayMainEnd: BeatTime?
-        internal var overlays: [Int: (noteTable: NoteTable<BeatTime, Pitch>, heldTies: HeldTies, tieArmed: Bool)] = [:]
+        internal var overlayMainEnd: ScoreTime?
+        internal var overlays: [Int: (noteTable: NoteTable<ScoreTime, Pitch>, heldTies: HeldTies, tieArmed: Bool)] = [:]
         internal var pendingBrokenRhythmRight: (numerator: UInt, denominator: UInt)?
-        internal var pendingCrescendo: BeatTime?
-        internal var pendingDiminuendo: BeatTime?
+        internal var pendingCrescendo: ScoreTime?
+        internal var pendingDiminuendo: ScoreTime?
         internal var pendingEvent: ABC.Importer.PendingEvent?
         internal var pendingNoteExtras: [Extra] = []
         internal var pendingTuplet: (beatCount: UInt, noteCount: UInt, remainingCount: UInt)?
         internal var pendingTwoNoteTremolo: UInt?
         internal var shorthands: [ABCShorthand: ABCUserSymbol.Definition] = Self.defaultShorthands
         internal var stagedOrnaments = ABC.Importer.Ornaments()
-        internal var sustainTable: PedalTable<BeatTime> = PedalTable()
-        internal var tempoEvents: [(beatTime: BeatTime, tempo: Tempo, text: String?)] = []
+        internal var sustainTable: PedalTable<ScoreTime> = PedalTable()
+        internal var tempoEvents: [(scoreTime: ScoreTime, tempo: Tempo, text: String?)] = []
         internal var tieArmed = false
-        internal var transpositionEvents: [(beatTime: BeatTime, transposition: Instrument.Transposition?)] = []
+        internal var transpositionEvents: [(scoreTime: ScoreTime, transposition: Instrument.Transposition?)] = []
         internal var unitNoteLength: (numerator: UInt, denominator: UInt)
     }
 }
@@ -135,54 +135,54 @@ extension ABC.Importer.Context {
     }
 
     // The notes of each `&` overlay voice, in order, once the walk is done.
-    internal var overlayNoteTables: [NoteTable<BeatTime, Pitch>] {
+    internal var overlayNoteTables: [NoteTable<ScoreTime, Pitch>] {
         overlays.keys.filter { $0 > 0 }.sorted().compactMap { overlays[$0]?.noteTable }
     }
 
     // MARK: Internal Instance Methods
 
-    internal mutating func advance(_ duration: BeatDuration) {
-        currentBeatTime += duration
+    internal mutating func advance(_ duration: ScoreDuration) {
+        currentScoreTime += duration
     }
 
     //
-    // A `K:` field, taking effect at `beatTime`: a new key signature, a fresh start for the
+    // A `K:` field, taking effect at `scoreTime`: a new key signature, a fresh start for the
     // bar's accidentals, and any clef it carries (see `ABC.Importer.PitchFolder.clef(from:)`),
     // with its transposition. A key written for a transposing instrument is read back at
     // concert pitch (see `Instrument.Transposition`'s `concertKey(forWritten:)`).
     //
     internal mutating func applyKey(_ keySignature: ABCKeySignature,
                                     clef: ABCClef?,
-                                    at beatTime: BeatTime) {
+                                    at scoreTime: ScoreTime) {
         barAccidentals = [:]
         keyAccidentals = keySignature.accidentals
 
         if let clef {
             activeClef = clef
 
-            recordTransposition(at: beatTime)
+            recordTransposition(at: scoreTime)
         }
 
         if let written = convertToKey(keySignature) {
             let key = activeTransposition.flatMap { $0.concertKey(forWritten: written) } ?? written
 
-            keyEvents.append((beatTime: beatTime,
+            keyEvents.append((scoreTime: scoreTime,
                               key: key))
         }
     }
 
     //
-    // Records the transposition under the active clef as taking effect at `beatTime`, if it
+    // Records the transposition under the active clef as taking effect at `scoreTime`, if it
     // differs from the one in force (see `transpositionEvents`); a voice that never transposes
     // records none.
     //
-    internal mutating func recordTransposition(at beatTime: BeatTime) {
+    internal mutating func recordTransposition(at scoreTime: ScoreTime) {
         let transposition = activeTransposition
 
         guard transposition != transpositionEvents.last?.transposition
         else { return }
 
-        transpositionEvents.append((beatTime: beatTime,
+        transpositionEvents.append((scoreTime: scoreTime,
                                     transposition: transposition))
     }
 

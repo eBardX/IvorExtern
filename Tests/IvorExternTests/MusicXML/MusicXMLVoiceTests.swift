@@ -16,17 +16,17 @@ extension MusicXMLVoiceTests {
     @Test
     func init_nilID_forImplicitVoice() {
         let voice = MusicXML.Voice(id: nil,
-                                   noteTable: NoteTable<BeatTime, Pitch>())
+                                   noteTable: NoteTable<ScoreTime, Pitch>())
 
         #expect(voice.id == nil)
     }
 
     @Test
     func init_storesIDAndNoteTable() {
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
         noteTable.insert(attack: .zero,
-                         duration: BeatDuration(1),
+                         duration: ScoreDuration(1),
                          pitch: "C4")
 
         let voice = MusicXML.Voice(id: "1",

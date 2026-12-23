@@ -15,9 +15,9 @@ extension DynamicShape {
         // MARK: Internal Instance Properties
 
         internal let direction: DynamicEvent.Direction
-        internal let end: BeatTime
+        internal let end: ScoreTime
         internal let endMark: Dynamic?
-        internal let start: BeatTime
+        internal let start: ScoreTime
         internal let startMark: Dynamic?
         internal let words: String?
     }

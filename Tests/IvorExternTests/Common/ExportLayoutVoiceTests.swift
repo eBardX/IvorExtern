@@ -34,12 +34,12 @@ extension ExportLayoutVoiceTests {
     func markTable_leavesOutMarksInHiddenRests() throws {
         var part = try Part(name: "P", noteTable: exportVoiceNotes("C5 0 32, C4 0 8"))
 
-        for time in [beat(0), beat(1)] {
+        for time in [scoreTime(0), scoreTime(1)] {
             part.markTable.insert(time: time, mark: .fermata(Fermata(), span: PositiveDuration(dur(1, 4)).require()))
         }
 
         let voices = ExportLayout(part: part, in: testWork()).voices
 
-        #expect(voices.map { $0.markTable(of: part).map(\.time) } == [[beat(0), beat(1)], [beat(0)]])
+        #expect(voices.map { $0.markTable(of: part).map(\.time) } == [[scoreTime(0), scoreTime(1)], [scoreTime(0)]])
     }
 }

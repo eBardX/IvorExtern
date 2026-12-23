@@ -18,7 +18,7 @@ extension MusicXMLImporterWalkerDynamicsTests {
         var context = MusicXML.Importer.Context()
 
         MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .crescendo), at: .zero, writtenAt: .zero, staff: 1, &context)
-        MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .continue), at: beat(1), writtenAt: beat(1), staff: 1, &context)
+        MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .continue), at: scoreTime(1), writtenAt: scoreTime(1), staff: 1, &context)
 
         #expect(context.pendingWedges.count == 1)
         #expect(context.directionDynamicEvents.isEmpty)
@@ -34,18 +34,18 @@ extension MusicXMLImporterWalkerDynamicsTests {
                                              staff: 1,
                                              &context)
         MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .diminuendo, number: MXLNumberLevel(uintValue: 2)),
-                                             at: beat(1),
-                                             writtenAt: beat(1),
+                                             at: scoreTime(1),
+                                             writtenAt: scoreTime(1),
                                              staff: 2,
                                              &context)
         MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .stop, number: MXLNumberLevel(uintValue: 1)),
-                                             at: beat(2),
-                                             writtenAt: beat(2),
+                                             at: scoreTime(2),
+                                             writtenAt: scoreTime(2),
                                              staff: 1,
                                              &context)
 
-        #expect(context.directionDynamicEvents == [DynamicEvent(beatTime: .zero,
-                                                                kind: .hairpin(direction: .crescendo, end: beat(2)),
+        #expect(context.directionDynamicEvents == [DynamicEvent(scoreTime: .zero,
+                                                                kind: .hairpin(direction: .crescendo, end: scoreTime(2)),
                                                                 staff: 1)])
         #expect(context.pendingWedges.count == 1)
     }
@@ -60,16 +60,16 @@ extension MusicXMLImporterWalkerDynamicsTests {
         #expect(context.directionDynamicEvents.isEmpty)
 
         MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .crescendo), at: .zero, writtenAt: .zero, staff: nil, &context)
-        MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .stop), at: .zero, writtenAt: beat(1), staff: nil, &context)
+        MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .stop), at: .zero, writtenAt: scoreTime(1), staff: nil, &context)
 
-        #expect(context.directionDynamicEvents.map(\.kind) == [.hairpin(direction: .crescendo, end: beat(1))])
+        #expect(context.directionDynamicEvents.map(\.kind) == [.hairpin(direction: .crescendo, end: scoreTime(1))])
     }
 
     @Test
     func handleWedge_stopWithNoStart_isSkipped() {
         var context = MusicXML.Importer.Context()
 
-        MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .stop), at: beat(1), writtenAt: beat(1), staff: nil, &context)
+        MusicXML.Importer.Walker.handleWedge(MXLWedge(kind: .stop), at: scoreTime(1), writtenAt: scoreTime(1), staff: nil, &context)
 
         #expect(context.directionDynamicEvents.isEmpty)
     }
@@ -82,9 +82,9 @@ extension MusicXMLImporterWalkerDynamicsTests {
         let direction = MXLDirection(kind: [MXLDirection.Kind(content: .dynamics([MXLDynamics(items: [item])]))])
         var context = MusicXML.Importer.Context()
 
-        MusicXML.Importer.Walker.recordDynamics(direction, at: beat(1), staff: 2, &context)
+        MusicXML.Importer.Walker.recordDynamics(direction, at: scoreTime(1), staff: 2, &context)
 
-        #expect(context.directionDynamicEvents == [DynamicEvent(beatTime: beat(1), kind: kind, staff: 2)])
+        #expect(context.directionDynamicEvents == [DynamicEvent(scoreTime: scoreTime(1), kind: kind, staff: 2)])
     }
 
     @Test
@@ -113,10 +113,10 @@ extension MusicXMLImporterWalkerDynamicsTests {
     func recordWords_levelAhead_isAMarkOfItsOwn() throws {
         var context = MusicXML.Importer.Context()
 
-        try MusicXML.Importer.Walker.recordWords(#require(DynamicWords("p cresc.")), at: beat(1), staff: 1, &context)
-        try MusicXML.Importer.Walker.recordWords(#require(DynamicWords("dim.")), at: beat(2), staff: nil, &context)
+        try MusicXML.Importer.Walker.recordWords(#require(DynamicWords("p cresc.")), at: scoreTime(1), staff: 1, &context)
+        try MusicXML.Importer.Walker.recordWords(#require(DynamicWords("dim.")), at: scoreTime(2), staff: nil, &context)
 
-        #expect(context.directionDynamicEvents == [DynamicEvent(beatTime: beat(1), kind: .mark(.p), staff: 1),
+        #expect(context.directionDynamicEvents == [DynamicEvent(scoreTime: scoreTime(1), kind: .mark(.p), staff: 1),
                                                    wordsEvent("cresc.", .crescendo, 1, staff: 1),
                                                    wordsEvent("dim.", .diminuendo, 2)])
     }
@@ -161,7 +161,7 @@ extension MusicXMLImporterWalkerDynamicsTests {
 
         #expect(!text.contains("<wedge"))
         #expect(text.matches(of: /<words[^>]*>([^<]*)<\/words>/).map { String($0.output.1) } == marks.compactMap { DynamicWords($0)?.text })
-        let maps = [work, again].map { standardBeatParts(of: $0)?.first?.dynamicMap }
+        let maps = [work, again].map { standardScoreParts(of: $0)?.first?.dynamicMap }
 
         #expect(maps[0]?.map(\.time) == maps[1]?.map(\.time))
         #expect(maps[0]?.map(\.dynamic) == maps[1]?.map(\.dynamic))

@@ -182,9 +182,9 @@ private func _noteKindValue(_ value: Number) -> MXLNoteKindValue? {
 
 // A metronome mark's beat unit in whole notes: its note value, extended by
 // each augmentation dot (`2 - 1/2^dots` times the value).
-private func _wholeNoteValue(_ beatUnit: MXLBeatUnit) -> BeatDuration {
+private func _wholeNoteValue(_ beatUnit: MXLBeatUnit) -> ScoreDuration {
     let dots = max(0, beatUnit.dot)
     let dotFactor = 2 - Number(numerator: 1, denominator: 1 << dots)
 
-    return BeatDuration(_noteKindNumber(beatUnit.beatUnit) * dotFactor)
+    return ScoreDuration(_noteKindNumber(beatUnit.beatUnit) * dotFactor)
 }

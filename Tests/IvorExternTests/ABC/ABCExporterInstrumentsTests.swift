@@ -15,12 +15,12 @@ struct ABCExporterInstrumentsTests {
 extension ABCExporterInstrumentsTests {
     @Test
     func instrumentDirectives_bank_addsVoiceInstrumentDirective() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Church Organ", program: 20, bank: 8))
 
-        let part = Part<BeatTime, Pitch>(name: "", instrumentTable: instrumentTable)
+        let part = Part<ScoreTime, Pitch>(name: "", instrumentTable: instrumentTable)
         let directives = ABC.Exporter.instrumentDirectives(part, work: testWork())
 
         #expect(directives.map(\.1.value) == ["program 20", "voice instrument=20 bank=9"])
@@ -29,14 +29,14 @@ extension ABCExporterInstrumentsTests {
 
     @Test
     func instrumentDirectives_channelExtra_goesInProgramToken() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Acoustic Grand Piano"))
 
-        let part = Part<BeatTime, Pitch>(name: "",
-                                         instrumentTable: instrumentTable,
-                                         extras: channelExtras(5))
+        let part = Part<ScoreTime, Pitch>(name: "",
+                                          instrumentTable: instrumentTable,
+                                          extras: channelExtras(5))
         let directives = ABC.Exporter.instrumentDirectives(part, work: testWork())
 
         #expect(directives.map(\.1.value) == ["program 5 1"])
@@ -44,23 +44,23 @@ extension ABCExporterInstrumentsTests {
 
     @Test
     func instrumentDirectives_eachEntry_atItsTime() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Flute 1", program: 74))
-        instrumentTable.insert(time: beat(1),
+        instrumentTable.insert(time: scoreTime(1),
                                instrumentID: instrumentID("Oboe 1", program: 69))
 
-        let part = Part<BeatTime, Pitch>(name: "", instrumentTable: instrumentTable)
+        let part = Part<ScoreTime, Pitch>(name: "", instrumentTable: instrumentTable)
         let directives = ABC.Exporter.instrumentDirectives(part, work: testWork())
 
-        #expect(directives.map(\.0) == [.zero, beat(1)])
+        #expect(directives.map(\.0) == [.zero, scoreTime(1)])
         #expect(directives.map(\.1.value) == ["program 74", "program 69"])
     }
 
     @Test
     func instrumentDirectives_emptyTableWithoutChannel_writesNothing() {
-        let part = Part<BeatTime, Pitch>(name: "")
+        let part = Part<ScoreTime, Pitch>(name: "")
 
         #expect(ABC.Exporter.instrumentDirectives(part, work: testWork()).isEmpty)
     }
@@ -68,11 +68,11 @@ extension ABCExporterInstrumentsTests {
     @Test
     func instrumentDirectives_nilEntry_readsTheWorksDefault() {
         let flute = instrumentID("Flute 1", program: 74)
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero, instrumentID: nil)
 
-        let part = Part<BeatTime, Pitch>(name: "", instrumentTable: instrumentTable)
+        let part = Part<ScoreTime, Pitch>(name: "", instrumentTable: instrumentTable)
         let work = Work(instruments: testInstruments(),
                         defaultInstrumentID: flute)
 
@@ -81,14 +81,14 @@ extension ABCExporterInstrumentsTests {
 
     @Test
     func instrumentDirectives_noProgram_writesAStandaloneChannel() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Theremin Ensemble"))
 
-        let part = Part<BeatTime, Pitch>(name: "",
-                                         instrumentTable: instrumentTable,
-                                         extras: channelExtras(3))
+        let part = Part<ScoreTime, Pitch>(name: "",
+                                          instrumentTable: instrumentTable,
+                                          extras: channelExtras(3))
         let directives = ABC.Exporter.instrumentDirectives(part, work: testWork())
 
         #expect(directives.map(\.0) == [.zero])
@@ -97,12 +97,12 @@ extension ABCExporterInstrumentsTests {
 
     @Test
     func instrumentDirectives_noProgramWithoutChannel_writesNothing() {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Theremin Ensemble"))
 
-        let part = Part<BeatTime, Pitch>(name: "", instrumentTable: instrumentTable)
+        let part = Part<ScoreTime, Pitch>(name: "", instrumentTable: instrumentTable)
 
         #expect(ABC.Exporter.instrumentDirectives(part, work: testWork()).isEmpty)
     }

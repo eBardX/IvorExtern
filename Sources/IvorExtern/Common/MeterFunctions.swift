@@ -17,7 +17,7 @@ internal import XestiTools
 // `meterSymbol` changes, so a restart (or a redundant entry) is written only
 // as a barline.
 internal func exportBars(_ meterTable: MeterTable,
-                         through end: BeatTime) -> [ExportBar] {
+                         through end: ScoreTime) -> [ExportBar] {
     let table = meterTable.isEmpty ? commonTimeTable : meterTable
 
     guard let first = table.first,
@@ -26,14 +26,14 @@ internal func exportBars(_ meterTable: MeterTable,
 
     var bars: [ExportBar] = []
 
-    if first.beatTime > .zero {
+    if first.scoreTime > .zero {
         bars += _leadingBars(before: first)
     }
 
-    let upper = end > last.beatTime ? end : last.beatTime + (last.meter.barLength ?? .quarter)
+    let upper = end > last.scoreTime ? end : last.scoreTime + (last.meter.barLength ?? .quarter)
 
-    for bar in table.bars(overlapping: first.beatTime..<upper) {
-        bars.append(ExportBar(extras: table.last { $0.beatTime <= bar.range.lowerBound }?.extras,
+    for bar in table.bars(overlapping: first.scoreTime..<upper) {
+        bars.append(ExportBar(extras: table.last { $0.scoreTime <= bar.range.lowerBound }?.extras,
                               isMeterWritten: false,
                               isPickup: bar.isPickup,
                               length: bar.range.upperBound - bar.range.lowerBound,
@@ -69,7 +69,7 @@ internal func exportBars(_ meterTable: MeterTable,
 // A restart keeps the extras of the entry it restarts. Two barlines at the
 // same time: the later one wins. Finally, a short first bar at time 0 becomes
 // the table's pickup.
-internal func makeMeterTable(_ barlines: [(beatTime: BeatTime, meter: Meter, extras: Extras?)]) -> MeterTable {
+internal func makeMeterTable(_ barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)]) -> MeterTable {
     var table = MeterTable()
 
     for barline in barlines {
@@ -88,7 +88,7 @@ private let commonTimeTable: MeterTable = {
 
     if let meter = Meter(numerators: [4],
                          denominator: 4) {
-        _ = try? table.insert(beatTime: .zero,
+        _ = try? table.insert(scoreTime: .zero,
                               meter: meter)
     }
 
@@ -97,14 +97,14 @@ private let commonTimeTable: MeterTable = {
 
 // MARK: Private Functions
 
-private func _add(_ barline: (beatTime: BeatTime, meter: Meter, extras: Extras?),
+private func _add(_ barline: (scoreTime: ScoreTime, meter: Meter, extras: Extras?),
                   to table: inout MeterTable) {
-    let current = table.last { $0.beatTime <= barline.beatTime }
+    let current = table.last { $0.scoreTime <= barline.scoreTime }
 
     if let current {
         let isSameMeter = current.meter == barline.meter
 
-        if current.beatTime == barline.beatTime {
+        if current.scoreTime == barline.scoreTime {
             _ = try? table.update(entryID: current.entryID,
                                   meter: barline.meter,
                                   extras: barline.extras ?? (isSameMeter ? current.extras : nil))
@@ -114,23 +114,23 @@ private func _add(_ barline: (beatTime: BeatTime, meter: Meter, extras: Extras?)
 
         if isSameMeter,
            barline.extras == nil || barline.extras == current.extras,
-           _isBarline(barline.beatTime, in: table) {
+           _isBarline(barline.scoreTime, in: table) {
             return
         }
 
-        _ = try? table.insert(beatTime: barline.beatTime,
+        _ = try? table.insert(scoreTime: barline.scoreTime,
                               meter: barline.meter,
                               extras: barline.extras ?? (isSameMeter ? current.extras : nil))
     } else {
-        _ = try? table.insert(beatTime: barline.beatTime,
+        _ = try? table.insert(scoreTime: barline.scoreTime,
                               meter: barline.meter,
                               extras: barline.extras)
     }
 }
 
-private func _isBarline(_ beatTime: BeatTime,
+private func _isBarline(_ scoreTime: ScoreTime,
                         in table: MeterTable) -> Bool {
-    guard let position = table.position(at: beatTime)
+    guard let position = table.position(at: scoreTime)
     else { return false }
 
     return position.offset.isZero && (position.beat ?? 1) == 1
@@ -140,10 +140,10 @@ private func _isBarline(_ beatTime: BeatTime,
 // starting with a pickup if they don't fit exactly; a free meter gives one
 // free bar instead. Whether each bar's meter is written is worked out later.
 private func _leadingBars(before first: MeterTable.Entry) -> [ExportBar] {
-    let span = first.beatTime - BeatTime.zero
+    let span = first.scoreTime - ScoreTime.zero
 
-    func bar(_ start: BeatTime,
-             _ length: BeatDuration,
+    func bar(_ start: ScoreTime,
+             _ length: ScoreDuration,
              isPickup: Bool) -> ExportBar {
         ExportBar(extras: first.extras,
                   isMeterWritten: false,
@@ -157,16 +157,16 @@ private func _leadingBars(before first: MeterTable.Entry) -> [ExportBar] {
     else { return [bar(.zero, span, isPickup: false)] }
 
     let count = floor(span.numberValue / barLength.numberValue)
-    let pickup = BeatDuration(span.numberValue - count * barLength.numberValue)
+    let pickup = ScoreDuration(span.numberValue - count * barLength.numberValue)
     var bars: [ExportBar] = []
-    var start = BeatTime.zero
+    var start = ScoreTime.zero
 
     if !pickup.isZero {
         bars.append(bar(start, pickup, isPickup: true))
         start += pickup
     }
 
-    while start < first.beatTime {
+    while start < first.scoreTime {
         bars.append(bar(start, barLength, isPickup: false))
         start += barLength
     }
@@ -184,11 +184,11 @@ private func _makePickup(_ table: inout MeterTable) {
     let first = table[table.startIndex]
     let second = table[table.index(after: table.startIndex)]
 
-    guard first.beatTime == .zero,
+    guard first.scoreTime == .zero,
           let barLength = first.meter.barLength
     else { return }
 
-    let pickup = second.beatTime - first.beatTime
+    let pickup = second.scoreTime - first.scoreTime
 
     guard pickup < barLength
     else { return }

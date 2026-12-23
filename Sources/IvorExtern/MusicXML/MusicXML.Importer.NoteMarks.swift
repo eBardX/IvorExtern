@@ -24,7 +24,7 @@ extension MusicXML.Importer {
         internal var hasCaesura = false
         internal var hasNonArpeggiate = false
         internal var isArpeggiated = false
-        internal var ornament: NoteTable<BeatTime, Pitch>.Ornament?
+        internal var ornament: NoteTable<ScoreTime, Pitch>.Ornament?
         internal var slurStops: [UInt] = []
         internal var tremolo: MXLTremolo?
         internal var wavyLineStarts: [UInt] = []

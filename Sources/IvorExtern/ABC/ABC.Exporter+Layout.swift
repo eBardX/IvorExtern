@@ -18,7 +18,7 @@ extension ABC.Exporter {
     // `ABCFunctions.determinePartName`), so re-import regenerates the same
     // fallback from position. A voice whose instrument transposes writes
     // its `transpose=` (see `ABC.Exporter.WrittenVoice`) with its clef.
-    internal static func makeVoice(part: Part<BeatTime, Pitch>,
+    internal static func makeVoice(part: Part<ScoreTime, Pitch>,
                                    index: Int,
                                    count: Int,
                                    clef: ABCClef?,
@@ -53,7 +53,7 @@ extension ABC.Exporter {
     // voices, or a strand with a clef hint, writes a clef; and only a work with a part of
     // several voices writes `%%score`: parentheses around the voices of a staff, and braces
     // around a part's staves.
-    internal static func voiceLayout(parts: [Part<BeatTime, Pitch>],
+    internal static func voiceLayout(parts: [Part<ScoreTime, Pitch>],
                                      in work: Work) -> (clefs: [ABCClef?], score: String?) {
         let layouts = parts.map { ExportLayout(part: $0, in: work) }
         var clefs: [ABCClef?] = []
@@ -83,11 +83,11 @@ extension ABC.Exporter {
     // and `hidesRests` whether it hides its rests.
     // A reader takes a `treble-8` clef's notes to sound an octave lower, so a
     // voice with one is written an octave up.
-    internal static func writtenVoices(_ voices: [Part<BeatTime, Pitch>],
+    internal static func writtenVoices(_ voices: [Part<ScoreTime, Pitch>],
                                        clefs: [ABCClef?],
                                        hidesRests: [Bool],
                                        in work: Work,
-                                       concertKeyTable: KeyTable<BeatTime>) throws(ABC.Error) -> [WrittenVoice] {
+                                       concertKeyTable: KeyTable<ScoreTime>) throws(ABC.Error) -> [WrittenVoice] {
         var result: [WrittenVoice] = []
 
         for (index, voice) in voices.enumerated() {
@@ -98,7 +98,7 @@ extension ABC.Exporter {
 
                 result.append(WrittenVoice(written, concertKeyTable: concertKeyTable, hidesRests: hidesRests[index]))
             } catch {
-                throw ABC.Error.unrepresentablePitch("\(error.pitch) in voice \(index + 1) at beat \(error.time)")
+                throw ABC.Error.unrepresentablePitch("\(error.pitch) in voice \(index + 1) at score time \(error.time)")
             }
         }
 

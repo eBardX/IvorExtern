@@ -16,13 +16,13 @@ import XestiTools
 internal func exportBarPieces(_ plainMeter: String,
                               _ lengths: String,
                               isPickup: Bool = false,
-                              ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil,
+                              ornament: NoteTable<ScoreTime, Pitch>.Ornament? = nil,
                               eighthsInPairs: Bool = false) throws -> [ExportPiece] {
     let slices = try exportBarSlices(lengths, ornament: ornament)
     let bar = ExportBar(extras: nil,
                         isMeterWritten: true,
                         isPickup: isPickup,
-                        length: BeatDuration((slices.last?.end ?? .zero).numberValue),
+                        length: ScoreDuration((slices.last?.end ?? .zero).numberValue),
                         meter: meter(plainMeter),
                         start: .zero)
 
@@ -34,7 +34,7 @@ internal func exportBarPieces(_ plainMeter: String,
 internal func exportBeams(_ plainMeter: String,
                           _ lengths: String,
                           isPickup: Bool = false,
-                          ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil,
+                          ornament: NoteTable<ScoreTime, Pitch>.Ornament? = nil,
                           eighthsInPairs: Bool = false) throws -> String {
     try exportBarPieces(plainMeter, lengths, isPickup: isPickup, ornament: ornament, eighthsInPairs: eighthsInPairs).map { piece in
         let beams = piece.beams.map { beam in
@@ -64,13 +64,13 @@ internal func exportBeams(_ plainMeter: String,
 // The slices of these notes and rests, one after another from 0: each a length
 // in whole notes, such as `"1/4"`, after an `r` for a rest.
 internal func exportBarSlices(_ lengths: String,
-                              ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil) throws -> [ExportSlice] {
-    var noteTable = NoteTable<BeatTime, Pitch>()
-    var boundaries = [BeatTime.zero]
-    var end = BeatTime.zero
+                              ornament: NoteTable<ScoreTime, Pitch>.Ornament? = nil) throws -> [ExportSlice] {
+    var noteTable = NoteTable<ScoreTime, Pitch>()
+    var boundaries = [ScoreTime.zero]
+    var end = ScoreTime.zero
 
     for item in lengths.split(separator: " ") {
-        let duration = BeatDuration(plain: String(item.drop { $0 == "r" })).require()
+        let duration = ScoreDuration(plain: String(item.drop { $0 == "r" })).require()
 
         if !item.hasPrefix("r") {
             try noteTable.insert(attack: end,
@@ -88,18 +88,18 @@ internal func exportBarSlices(_ lengths: String,
 
 // The same slices as whole spans of a bar that starts at 0.
 internal func exportSpans(_ lengths: String,
-                          ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil) throws -> [ExportSpeller.Span] {
+                          ornament: NoteTable<ScoreTime, Pitch>.Ornament? = nil) throws -> [ExportSpeller.Span] {
     try exportBarSlices(lengths, ornament: ornament).map {
         ExportSpeller.Span(end: $0.end.numberValue, slice: $0, start: $0.start.numberValue)
     }
 }
 
 // A measured tremolo of three strokes, on one note or with `partner`.
-internal func measuredTremolo(_ partner: Pitch? = nil) -> NoteTable<BeatTime, Pitch>.Ornament {
+internal func measuredTremolo(_ partner: Pitch? = nil) -> NoteTable<ScoreTime, Pitch>.Ornament {
     let strokes = TremoloStrokes(uintValue: 3).require()
 
-    return NoteTable<BeatTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)),
-                                               partner: partner.map { .pitches([$0]) } ?? .repeat).require()
+    return NoteTable<ScoreTime, Pitch>.Ornament(sign: .tremolo(.measured(strokes)),
+                                                partner: partner.map { .pitches([$0]) } ?? .repeat).require()
 }
 
 // The same pieces, each as 1/n of a whole note and its dots (`4.`), after an
@@ -109,7 +109,7 @@ internal func measuredTremolo(_ partner: Pitch? = nil) -> NoteTable<BeatTime, Pi
 internal func exportSpelling(_ plainMeter: String,
                              _ lengths: String,
                              isPickup: Bool = false,
-                             ornament: NoteTable<BeatTime, Pitch>.Ornament? = nil) throws -> String {
+                             ornament: NoteTable<ScoreTime, Pitch>.Ornament? = nil) throws -> String {
     try exportBarPieces(plainMeter, lengths, isPickup: isPickup, ornament: ornament).map { piece in
         let rest = piece.slice.tones.isEmpty ? "r" : ""
         let tie = piece.slice.isWhollyTied ? "~" : ""
@@ -180,7 +180,7 @@ internal func mxlTremoloMarks(_ items: [MXLMusicItem]) -> [UInt] {
 // `pieces` as ABC writes their rhythm, every note a C with its length spelled
 // out, and what's reported.
 internal func abcRhythm(_ pieces: [ExportPiece],
-                        directiveTimes: [BeatTime] = []) -> (text: String, warnings: [ExternWarning.Kind]) {
+                        directiveTimes: [ScoreTime] = []) -> (text: String, warnings: [ExternWarning.Kind]) {
     var warnings: [ExternWarning.Kind] = []
     let writtenPieces = ABC.Exporter.writtenPieces(pieces, directiveTimes: directiveTimes) { warnings.append($0) }
     let words = writtenPieces.flatMap { piece -> [String] in

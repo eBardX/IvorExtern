@@ -103,20 +103,20 @@ internal func simplifyingPedals(of work: Work,
     var work = work
 
     switch work.content.cases {
-    case let .absoluteBeat(parts, tempoMap, meterTable, keyTable):
-        try work.replaceContent(with: .absoluteBeat(_simplifyingPedals(of: parts, mode), tempoMap, meterTable, keyTable))
+    case let .absoluteScore(parts, tempoMap, meterTable, keyTable):
+        try work.replaceContent(with: .absoluteScore(_simplifyingPedals(of: parts, mode), tempoMap, meterTable, keyTable))
 
     case let .absoluteWall(parts, keyTable):
         try work.replaceContent(with: .absoluteWall(_simplifyingPedals(of: parts, mode), keyTable))
 
-    case let .keyboardBeat(parts, tempoMap, meterTable, keyTable):
-        try work.replaceContent(with: .keyboardBeat(_simplifyingPedals(of: parts, mode), tempoMap, meterTable, keyTable))
+    case let .keyboardScore(parts, tempoMap, meterTable, keyTable):
+        try work.replaceContent(with: .keyboardScore(_simplifyingPedals(of: parts, mode), tempoMap, meterTable, keyTable))
 
     case let .keyboardWall(parts, keyTable):
         try work.replaceContent(with: .keyboardWall(_simplifyingPedals(of: parts, mode), keyTable))
 
-    case let .standardBeat(parts, tempoMap, meterTable, keyTable):
-        try work.replaceContent(with: .standardBeat(_simplifyingPedals(of: parts, mode), tempoMap, meterTable, keyTable))
+    case let .standardScore(parts, tempoMap, meterTable, keyTable):
+        try work.replaceContent(with: .standardScore(_simplifyingPedals(of: parts, mode), tempoMap, meterTable, keyTable))
 
     case let .standardWall(parts, keyTable):
         try work.replaceContent(with: .standardWall(_simplifyingPedals(of: parts, mode), keyTable))

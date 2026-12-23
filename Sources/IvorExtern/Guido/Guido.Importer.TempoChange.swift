@@ -16,7 +16,7 @@ extension Guido.Importer {
 
         internal let after: Tempo?
         internal let direction: GMNTempoChange.Direction
-        internal let end: BeatTime
-        internal let start: BeatTime
+        internal let end: ScoreTime
+        internal let start: ScoreTime
     }
 }

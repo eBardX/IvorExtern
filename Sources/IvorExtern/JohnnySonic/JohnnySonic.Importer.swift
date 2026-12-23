@@ -104,10 +104,10 @@ extension JohnnySonic.Importer {
 
         guard hasPitchesNotes
         else { return Work(name: workName,
-                           content: .keyboardBeat([],
-                                                  tempoMap,
-                                                  MeterTable(),
-                                                  KeyTable()),
+                           content: .keyboardScore([],
+                                                   tempoMap,
+                                                   MeterTable(),
+                                                   KeyTable()),
                            info: info,
                            instruments: instruments.instruments,
                            defaultInstrumentID: instruments.defaultInstrumentID) }
@@ -117,10 +117,10 @@ extension JohnnySonic.Importer {
             let parts = _convertAbsolute(activeCommands, tuning: tuning, instruments: instruments)
 
             return Work(name: workName,
-                        content: .absoluteBeat(parts,
-                                               tempoMap,
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .absoluteScore(parts,
+                                                tempoMap,
+                                                MeterTable(),
+                                                KeyTable()),
                         info: info,
                         instruments: instruments.instruments,
                         defaultInstrumentID: instruments.defaultInstrumentID)
@@ -128,10 +128,10 @@ extension JohnnySonic.Importer {
             let parts = try _convertKeyboard(activeCommands, instruments: instruments)
 
             return Work(name: workName,
-                        content: .keyboardBeat(parts,
-                                               tempoMap,
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .keyboardScore(parts,
+                                                tempoMap,
+                                                MeterTable(),
+                                                KeyTable()),
                         info: info,
                         instruments: instruments.instruments,
                         defaultInstrumentID: instruments.defaultInstrumentID)
@@ -140,7 +140,7 @@ extension JohnnySonic.Importer {
 
     private static func _convertAbsolute(_ commands: [JohnnySonic.Command],
                                          tuning: Tuning,
-                                         instruments: InstrumentCollector) -> [Part<BeatTime, Frequency>] {
+                                         instruments: InstrumentCollector) -> [Part<ScoreTime, Frequency>] {
         let (instrumentOrder, notesByInstrument) = _pitchesNotes(byInstrumentIn: commands)
 
         return instrumentOrder.map { _convertAbsolute(notesByInstrument[$0] ?? [], tuning: tuning, instruments: instruments) }
@@ -148,18 +148,18 @@ extension JohnnySonic.Importer {
 
     private static func _convertAbsolute(_ notes: [DKMPitchesNote],
                                          tuning: Tuning,
-                                         instruments: InstrumentCollector) -> Part<BeatTime, Frequency> {
-        var noteTable = NoteTable<BeatTime, Frequency>()
-        var dynamicMap = DynamicMap<BeatTime>()
-        var panMap = PanMap<BeatTime>()
+                                         instruments: InstrumentCollector) -> Part<ScoreTime, Frequency> {
+        var noteTable = NoteTable<ScoreTime, Frequency>()
+        var dynamicMap = DynamicMap<ScoreTime>()
+        var panMap = PanMap<ScoreTime>()
 
         for note in notes.sorted(by: { $0.startBeat < $1.startBeat }) {
             guard let sfreq = convertToFrequency(tuning.frequency(forPitch: note.startPitch)),
                   let efreq = convertToFrequency(tuning.frequency(forPitch: note.endPitch))
             else { continue }
 
-            let attack = convertToBeatTime(note.startBeat)
-            let bdur = convertToBeatDuration(note.duration)
+            let attack = convertToScoreTime(note.startBeat)
+            let bdur = convertToScoreDuration(note.duration)
 
             noteTable.insert(attack: attack,
                              duration: bdur,
@@ -201,9 +201,9 @@ extension JohnnySonic.Importer {
     }
 
     private static func _convertKeyboard(_ commands: [JohnnySonic.Command],
-                                         instruments: InstrumentCollector) throws(JohnnySonic.Error) -> [Part<BeatTime, NoteNumber>] {
+                                         instruments: InstrumentCollector) throws(JohnnySonic.Error) -> [Part<ScoreTime, NoteNumber>] {
         let (instrumentOrder, notesByInstrument) = _pitchesNotes(byInstrumentIn: commands)
-        var parts: [Part<BeatTime, NoteNumber>] = []
+        var parts: [Part<ScoreTime, NoteNumber>] = []
 
         for instrument in instrumentOrder {
             try parts.append(_convertKeyboard(notesByInstrument[instrument] ?? [],
@@ -214,18 +214,18 @@ extension JohnnySonic.Importer {
     }
 
     private static func _convertKeyboard(_ notes: [DKMPitchesNote],
-                                         instruments: InstrumentCollector) throws(JohnnySonic.Error) -> Part<BeatTime, NoteNumber> {
-        var noteTable = NoteTable<BeatTime, NoteNumber>()
-        var dynamicMap = DynamicMap<BeatTime>()
-        var panMap = PanMap<BeatTime>()
+                                         instruments: InstrumentCollector) throws(JohnnySonic.Error) -> Part<ScoreTime, NoteNumber> {
+        var noteTable = NoteTable<ScoreTime, NoteNumber>()
+        var dynamicMap = DynamicMap<ScoreTime>()
+        var panMap = PanMap<ScoreTime>()
 
         for note in notes.sorted(by: { $0.startBeat < $1.startBeat }) {
             guard let snnum = convertToNoteNumber(note.startPitch),
                   let ennum = convertToNoteNumber(note.endPitch)
             else { throw JohnnySonic.Error.inconsistentPitchNotation }
 
-            let attack = convertToBeatTime(note.startBeat)
-            let bdur = convertToBeatDuration(note.duration)
+            let attack = convertToScoreTime(note.startBeat)
+            let bdur = convertToScoreDuration(note.duration)
 
             noteTable.insert(attack: attack,
                              duration: bdur,
@@ -282,14 +282,14 @@ extension JohnnySonic.Importer {
     // starts at zero instead, and the default doesn't sound, or show up
     // among the part's instruments, for a leading rest.
     private static func _makeInstrumentTable(_ notes: [DKMPitchesNote],
-                                             instruments: InstrumentCollector) -> InstrumentTable<BeatTime> {
-        var instrumentTable = InstrumentTable<BeatTime>()
+                                             instruments: InstrumentCollector) -> InstrumentTable<ScoreTime> {
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         for note in notes {
             guard let instrumentID = instruments.instrumentID(name: note.instrument)
             else { continue }
 
-            instrumentTable.insert(time: instrumentTable.isEmpty ? .zero : convertToBeatTime(note.startBeat),
+            instrumentTable.insert(time: instrumentTable.isEmpty ? .zero : convertToScoreTime(note.startBeat),
                                    instrumentID: instrumentID)
         }
 
@@ -340,7 +340,7 @@ extension JohnnySonic.Importer {
             guard tempo != heldTempo
             else { continue }
 
-            tempoMap.insert(beatTime: convertToBeatTime(Double(beat)),
+            tempoMap.insert(scoreTime: convertToScoreTime(Double(beat)),
                             tempo: heldTempo)
 
             var extras: Extras?
@@ -351,7 +351,7 @@ extension JohnnySonic.Importer {
                                            Extra(name: Extra.rampDuration.name, values: [.double(ramp.duration / 4)])])
             }
 
-            tempoMap.insert(beatTime: convertToBeatTime(Double(beat)),
+            tempoMap.insert(scoreTime: convertToScoreTime(Double(beat)),
                             tempo: tempo,
                             extras: extras)
 

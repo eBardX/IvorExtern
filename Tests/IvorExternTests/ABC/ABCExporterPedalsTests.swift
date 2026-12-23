@@ -42,10 +42,10 @@ extension ABCExporterPedalsTests {
 
     @Test
     func convert_harpPedalsAndMuffles_areAnnotationsBelowTheStaff() throws {
-        var work = try harpWork(harpPedalTable([(.zero, "---|----"), (beat(1, 2), "-v-|----")]))
+        var work = try harpWork(harpPedalTable([(.zero, "---|----"), (scoreTime(1, 2), "-v-|----")]))
 
-        _ = try work.modifyPart(work.partIDs[0], as: Part<BeatTime, Pitch>.self) {
-            $0.harpMuffles.insert(time: beat(1, 4), muffle: .bassWire)
+        _ = try work.modifyPart(work.partIDs[0], as: Part<ScoreTime, Pitch>.self) {
+            $0.harpMuffles.insert(time: scoreTime(1, 4), muffle: .bassWire)
         }
 
         let written = try annotations(in: ABC.Exporter().convert(work))
@@ -61,18 +61,18 @@ extension ABCExporterPedalsTests {
 
     @Test
     func harpAnnotations_noHarpPedalsOrMuffles_isEmpty() {
-        let part = Part<BeatTime, Pitch>(name: "Harp", noteTable: NoteTable())
+        let part = Part<ScoreTime, Pitch>(name: "Harp", noteTable: NoteTable())
 
         #expect(ABC.Exporter.harpAnnotations(part, keyTable: KeyTable()).isEmpty)
     }
 
     @Test
     func harpAnnotationSymbols_laterEntries_waitForTheirTime() {
-        let harpAnnotations: [(time: BeatTime, lines: [String])] = [(.zero, ["a"]), (beat(1, 2), ["b"])]
+        let harpAnnotations: [(time: ScoreTime, lines: [String])] = [(.zero, ["a"]), (scoreTime(1, 2), ["b"])]
         var index = 0
 
         let symbols = ABC.Exporter.harpAnnotationSymbols(harpAnnotations,
-                                                         through: beat(1, 4),
+                                                         through: scoreTime(1, 4),
                                                          index: &index)
 
         #expect(symbols.count == 1)
@@ -81,11 +81,11 @@ extension ABCExporterPedalsTests {
 
     @Test
     func harpAnnotationSymbols_noneDue_leavesIndex() {
-        let harpAnnotations: [(time: BeatTime, lines: [String])] = [(.zero, ["a"]), (beat(1, 2), ["b"])]
+        let harpAnnotations: [(time: ScoreTime, lines: [String])] = [(.zero, ["a"]), (scoreTime(1, 2), ["b"])]
         var index = 2
 
         let symbols = ABC.Exporter.harpAnnotationSymbols(harpAnnotations,
-                                                         through: beat(1),
+                                                         through: scoreTime(1),
                                                          index: &index)
 
         #expect(symbols.isEmpty)
@@ -94,13 +94,13 @@ extension ABCExporterPedalsTests {
 
     @Test
     func harpAnnotationSymbols_throughStart_writesEachLineBelowTheStaff() {
-        let harpAnnotations: [(time: BeatTime, lines: [String])] = [(.zero, ["a"]),
-                                                                    (beat(1, 2), ["b", "c"]),
-                                                                    (beat(1), ["d"])]
+        let harpAnnotations: [(time: ScoreTime, lines: [String])] = [(.zero, ["a"]),
+                                                                     (scoreTime(1, 2), ["b", "c"]),
+                                                                     (scoreTime(1), ["d"])]
         var index = 0
 
         let symbols = ABC.Exporter.harpAnnotationSymbols(harpAnnotations,
-                                                         through: beat(1, 2),
+                                                         through: scoreTime(1, 2),
                                                          index: &index)
         let annotations: [ABCAnnotation] = symbols.compactMap { symbol in
             guard case let .annotation(annotation) = symbol
@@ -116,14 +116,14 @@ extension ABCExporterPedalsTests {
 
     @Test
     func pedalDecorations_downThenUp() {
-        var sustain = PedalTable<BeatTime>()
+        var sustain = PedalTable<ScoreTime>()
 
         sustain.insert(time: .zero, level: .down)
-        sustain.insert(time: beat(1, 2), level: .up)
+        sustain.insert(time: scoreTime(1, 2), level: .up)
 
         let decorations = ABC.Exporter.pedalDecorations(sustain)
 
-        #expect(decorations.map(\.0) == [.zero, beat(1, 2)])
+        #expect(decorations.map(\.0) == [.zero, scoreTime(1, 2)])
         #expect(decorations.map(\.1.name.stringValue) == ["ped", "ped-up"])
     }
 
@@ -134,35 +134,35 @@ extension ABCExporterPedalsTests {
 
     @Test
     func pedalDecorations_repedal_isPedUpThenPed() {
-        var sustain = PedalTable<BeatTime>()
+        var sustain = PedalTable<ScoreTime>()
 
         sustain.insert(time: .zero, level: .down)
-        sustain.insert(time: beat(1, 4), level: .up)
-        sustain.insert(time: beat(1, 4), level: .down)
+        sustain.insert(time: scoreTime(1, 4), level: .up)
+        sustain.insert(time: scoreTime(1, 4), level: .down)
 
         let decorations = ABC.Exporter.pedalDecorations(sustain)
 
-        #expect(decorations.map(\.0) == [.zero, beat(1, 4), beat(1, 4)])
+        #expect(decorations.map(\.0) == [.zero, scoreTime(1, 4), scoreTime(1, 4)])
         #expect(decorations.map(\.1.name.stringValue) == ["ped", "ped-up", "ped"])
     }
 
     @Test
     func pedalSymbols_writesThoseDueAndMovesPastThem() {
-        var sustain = PedalTable<BeatTime>()
+        var sustain = PedalTable<ScoreTime>()
 
         sustain.insert(time: .zero, level: .down)
-        sustain.insert(time: beat(1, 4), level: .up)
-        sustain.insert(time: beat(1, 2), level: .down)
+        sustain.insert(time: scoreTime(1, 4), level: .up)
+        sustain.insert(time: scoreTime(1, 2), level: .down)
 
         let decorations = ABC.Exporter.pedalDecorations(sustain)
         var index = 0
 
-        #expect(ABC.Exporter.pedalSymbols(decorations, through: beat(1, 4), index: &index) == decorations.prefix(2).map { .decoration($0.1) })
+        #expect(ABC.Exporter.pedalSymbols(decorations, through: scoreTime(1, 4), index: &index) == decorations.prefix(2).map { .decoration($0.1) })
         #expect(index == 2)
-        #expect(ABC.Exporter.pedalSymbols(decorations, through: beat(3, 8), index: &index).isEmpty)
+        #expect(ABC.Exporter.pedalSymbols(decorations, through: scoreTime(3, 8), index: &index).isEmpty)
         #expect(index == 2)
-        #expect(ABC.Exporter.pedalSymbols(decorations, through: beat(1), index: &index) == [.decoration(decorations[2].1)])
+        #expect(ABC.Exporter.pedalSymbols(decorations, through: scoreTime(1), index: &index) == [.decoration(decorations[2].1)])
         #expect(index == 3)
-        #expect(ABC.Exporter.pedalSymbols(decorations, through: beat(2), index: &index).isEmpty)
+        #expect(ABC.Exporter.pedalSymbols(decorations, through: scoreTime(2), index: &index).isEmpty)
     }
 }

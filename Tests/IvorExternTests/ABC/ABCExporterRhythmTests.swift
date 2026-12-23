@@ -20,9 +20,9 @@ extension ABCExporterRhythmTests {
         let pieces = try exportBarPieces("4/4", "1/8 r1/8 1/8 1/8 1/2")
         let tremolos = try exportBarPieces("2/4", "1/8 1/8 1/4", ornament: measuredTremolo("E4"))
 
-        #expect(ABC.Exporter.beamBreakTimes(pieces, barTimes: []) == [beat(1, 8), beat(1, 4)])
-        #expect(ABC.Exporter.beamBreakTimes(pieces, barTimes: [beat(1, 4)]) == [beat(1, 8)])
-        #expect(ABC.Exporter.beamBreakTimes(tremolos, barTimes: []) == [beat(1, 8), beat(1, 4)])
+        #expect(ABC.Exporter.beamBreakTimes(pieces, barTimes: []) == [scoreTime(1, 8), scoreTime(1, 4)])
+        #expect(ABC.Exporter.beamBreakTimes(pieces, barTimes: [scoreTime(1, 4)]) == [scoreTime(1, 8)])
+        #expect(ABC.Exporter.beamBreakTimes(tremolos, barTimes: []) == [scoreTime(1, 8), scoreTime(1, 4)])
         #expect(ABC.Exporter.beamBreakTimes([], barTimes: []).isEmpty)
     }
 
@@ -31,13 +31,13 @@ extension ABCExporterRhythmTests {
     func beamBreakTimes_leaveARestInsideABeamAlone() throws {
         let pieces = try exportBarPieces("2/4", "1/8 r1/16 1/16 1/16 1/16 1/8")
 
-        #expect(ABC.Exporter.beamBreakTimes(pieces, barTimes: []) == [beat(1, 4)])
+        #expect(ABC.Exporter.beamBreakTimes(pieces, barTimes: []) == [scoreTime(1, 4)])
     }
 
     // A dynamic mark in the middle of a tied note leaves the tie and its slur alone.
     @Test
     func read_markInsideATiedNote_keepsItsSlurEnd() throws {
-        let part = try #require(standardBeatParts(of: readABC("""
+        let part = try #require(standardScoreParts(of: readABC("""
             X:1
             T:Tune
             L:1/4
@@ -46,7 +46,7 @@ extension ABCExporterRhythmTests {
             """))?.first)
         let names = part.mergedNoteTable.map { $0.extras?.elements.map(\.name) ?? [] }
 
-        #expect(part.mergedNoteTable.map(\.duration) == [beats(frac(1, 4)), beats(frac(3, 8))])
+        #expect(part.mergedNoteTable.map(\.duration) == [scoreDuration(frac(1, 4)), scoreDuration(frac(3, 8))])
         #expect(names == [[Extra.slurStart.name], [Extra.slurEnd.name]])
     }
 
@@ -62,7 +62,7 @@ extension ABCExporterRhythmTests {
             """)
         let text = try writeABC(work)
         let again = try readABC(text)
-        let attacks = [work, again].map { standardBeatParts(of: $0)?.first?.mergedNoteTable.map(\.attack) }
+        let attacks = [work, again].map { standardScoreParts(of: $0)?.first?.mergedNoteTable.map(\.attack) }
 
         #expect(text.contains("(3:2:4"))
         #expect(text.contains("!trem2!"))
@@ -73,29 +73,29 @@ extension ABCExporterRhythmTests {
     // The directive's line break ends the beam, so no space is left at the end of the line.
     @Test
     func write_instrumentChangeBetweenBeams_leavesNoTrailingSpace() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero, instrumentID: instrumentID("Flute"))
-        instrumentTable.insert(time: beat(1, 2), instrumentID: instrumentID("Violin"))
+        instrumentTable.insert(time: scoreTime(1, 2), instrumentID: instrumentID("Violin"))
 
         let noteTable = try exportVoiceNotes("C5 0 2, C5 2 2, C5 4 2, C5 6 2, C5 8 2, C5 10 2, C5 12 2, C5 14 2")
-        let text = try writeABC(standardBeatWork(parts: [Part(name: "P", noteTable: noteTable, instrumentTable: instrumentTable)]))
+        let text = try writeABC(standardScoreWork(parts: [Part(name: "P", noteTable: noteTable, instrumentTable: instrumentTable)]))
 
         #expect(text.contains(/\nc\/c\/c\/c\/\n%%MIDI program \d+\nc\/c\/c\/c\/\|\]/))
     }
 
     @Test
     func write_roundedLength_isReported() throws {
-        var part = Part<BeatTime, Pitch>(name: "P")
+        var part = Part<ScoreTime, Pitch>(name: "P")
 
-        part.strandNoteTable.insert(attack: 0, duration: beats(frac(1, 17)), pitch: .c4)
-        part.strandNoteTable.insert(attack: beatTime(frac(1, 4)), duration: beats(frac(1, 4)), pitch: .d4)
+        part.strandNoteTable.insert(attack: 0, duration: scoreDuration(frac(1, 17)), pitch: .c4)
+        part.strandNoteTable.insert(attack: scoreTime(frac(1, 4)), duration: scoreDuration(frac(1, 4)), pitch: .d4)
 
-        let work = standardBeatWork(parts: [part])
-        let again = try #require(standardBeatParts(of: readABC(writeABC(work)))?.first)
+        let work = standardScoreWork(parts: [part])
+        let again = try #require(standardScoreParts(of: readABC(writeABC(work)))?.first)
 
-        #expect(again.mergedNoteTable.map(\.attack) == [.zero, beatTime(frac(1, 4))])
-        #expect(again.mergedNoteTable.first?.duration == beats(frac(1, 16)))
+        #expect(again.mergedNoteTable.map(\.attack) == [.zero, scoreTime(frac(1, 4))])
+        #expect(again.mergedNoteTable.first?.duration == scoreDuration(frac(1, 16)))
         #expect(try abcExportWarnings(work) == [ExternWarning(kind: .roundedNoteLength, count: 1, workIndex: 0)])
     }
 
@@ -105,7 +105,7 @@ extension ABCExporterRhythmTests {
                       ("C5 0 2, C5 4 2, C5 6 2, C5 8 8", "c/ z/ c/c/c2|]")])
     func write_shortNotes_haveSpacesBetweenBeams(notes: String,
                                                  expected: String) throws {
-        let work = try standardBeatWork(parts: [Part(name: "P", noteTable: exportVoiceNotes(notes))])
+        let work = try standardScoreWork(parts: [Part(name: "P", noteTable: exportVoiceNotes(notes))])
 
         #expect(try writeABC(work).contains("\n" + expected))
     }
@@ -115,7 +115,7 @@ extension ABCExporterRhythmTests {
         let pieces = try exportBarPieces("1/4", "1/12 1/12 1/12")
 
         #expect(abcRhythm(pieces, directiveTimes: [.zero]).text == "(3:2:3 C1/2 C1/2 C1/2")
-        #expect(abcRhythm(pieces, directiveTimes: [beatTime(frac(1, 12))]).text == "(3:2:1 C1/2 (3:2:1 C1/2 (3:2:1 C1/2")
+        #expect(abcRhythm(pieces, directiveTimes: [scoreTime(frac(1, 12))]).text == "(3:2:1 C1/2 (3:2:1 C1/2 (3:2:1 C1/2")
     }
 
     @Test(arguments: [("4/4", "5/8 r3/8", "C2- C1/2 z1/2 z1"),

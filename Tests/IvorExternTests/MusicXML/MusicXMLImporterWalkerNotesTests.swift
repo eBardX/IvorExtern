@@ -16,7 +16,7 @@ extension MusicXMLImporterWalkerNotesTests {
     func flushPendingTies_insertsEveryOpenTie() {
         var context = MusicXML.Importer.Context()
 
-        context.pendingTies["1"] = ["C4": [MusicXML.Importer.PendingTie(attack: beat(0),
+        context.pendingTies["1"] = ["C4": [MusicXML.Importer.PendingTie(attack: scoreTime(0),
                                                                         duration: dur(1, 2),
                                                                         extras: nil,
                                                                         ornamentation: nil)]]
@@ -44,7 +44,7 @@ extension MusicXMLImporterWalkerNotesTests {
             <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration></note>
             """)
 
-        #expect(notes.map(\.attack) == [beat(0), beat(0)])
+        #expect(notes.map(\.attack) == [scoreTime(0), scoreTime(0)])
         #expect(notes.map(\.duration) == [dur(1, 2), dur(1, 2)])
         #expect(Set(notes.map(\.startPitch)) == ["C4", "E4"])
     }
@@ -94,7 +94,7 @@ extension MusicXMLImporterWalkerNotesTests {
             <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="stop"/></note>
             """)
 
-        #expect(notes.map(\.attack) == [beat(0), beat(0)])
+        #expect(notes.map(\.attack) == [scoreTime(0), scoreTime(0)])
         #expect(notes.map(\.duration).sorted() == [dur(1, 2), dur(3, 4)])
     }
 
@@ -114,7 +114,7 @@ extension MusicXMLImporterWalkerNotesTests {
         let note = try #require(notes.first { $0.startPitch == "C4" })
 
         #expect(notes.count == 2)
-        #expect(note.attack == beat(1, 4))
+        #expect(note.attack == scoreTime(1, 4))
         #expect(note.duration == dur(1, 2))
         #expect(note.ornamentation?.ornament?.partner == .pitches(["E4"]))
     }

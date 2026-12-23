@@ -18,10 +18,10 @@ extension Guido.Exporter {
     // write it (see `soundingPitchClass(_:)`). Guido has no bank. Pitches stay at concert
     // pitch, since guidolib transposes them for display itself. One at the start shows its name
     // beside the staff if `showsFirst`, and otherwise hides it; a later one shows where it falls.
-    internal static func instrumentDirectives(_ instrumentTable: InstrumentTable<BeatTime>,
+    internal static func instrumentDirectives(_ instrumentTable: InstrumentTable<ScoreTime>,
                                               work: Work,
-                                              showsFirst: Bool) -> [(BeatTime, GMNTag)] {
-        var directives: [(BeatTime, GMNTag)] = []
+                                              showsFirst: Bool) -> [(ScoreTime, GMNTag)] {
+        var directives: [(ScoreTime, GMNTag)] = []
 
         for entry in instrumentTable {
             let instrument = work.instrument(work.resolvedInstrumentID(entry.instrumentID)) ?? work.defaultInstrument

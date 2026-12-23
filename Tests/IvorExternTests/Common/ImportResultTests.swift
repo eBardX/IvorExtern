@@ -23,7 +23,7 @@ extension ImportResultTests {
     @Test
     func init_storesWorksAndWarnings() {
         let warning = ExternWarning(kind: .droppedCaesura, count: 1, workIndex: 0)
-        let result = ImportResult(works: [emptyWork(.beat, .standard), emptyWork(.wall, .keyboard)],
+        let result = ImportResult(works: [emptyWork(.score, .standard), emptyWork(.wall, .keyboard)],
                                   warnings: [warning])
 
         #expect(result.warnings == [warning])

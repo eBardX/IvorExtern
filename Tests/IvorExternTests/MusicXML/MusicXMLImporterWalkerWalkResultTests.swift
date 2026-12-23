@@ -20,25 +20,25 @@ extension MusicXMLImporterWalkerWalkResultTests {
                                      name: MXLPartName(value: "Violin",
                                                        text: .init()))
         let voice = MusicXML.Voice(id: "1",
-                                   noteTable: NoteTable<BeatTime, Pitch>())
+                                   noteTable: NoteTable<ScoreTime, Pitch>())
         let part = MusicXML.Part(part: scorePart,
                                  voices: [voice])
-        let dynamicEvent = DynamicEvent(beatTime: .zero,
+        let dynamicEvent = DynamicEvent(scoreTime: .zero,
                                         kind: .mark(.mf))
 
-        let result = try MusicXML.Importer.Walker.WalkResult(barlines: [(beatTime: .zero, meter: .free, extras: nil)],
+        let result = try MusicXML.Importer.Walker.WalkResult(barlines: [(scoreTime: .zero, meter: .free, extras: nil)],
                                                              directionDynamicEvents: [dynamicEvent],
-                                                             harpMuffleEvents: [(beatTime: .zero, muffle: .bassWire)],
-                                                             harpPedalEvents: [(beatTime: .zero,
+                                                             harpMuffleEvents: [(scoreTime: .zero, muffle: .bassWire)],
+                                                             harpPedalEvents: [(scoreTime: .zero,
                                                                                 changes: HarpPedals.Changes([.c: .sharp]),
                                                                                 isDiagram: true)],
-                                                             instrumentChangeEvents: [(beatTime: .zero, id: "P1-I2")],
-                                                             keyEvents: [(beatTime: .zero, key: key(2, .major))],
-                                                             panEvents: [(beatTime: .zero, pan: .center)],
+                                                             instrumentChangeEvents: [(scoreTime: .zero, id: "P1-I2")],
+                                                             keyEvents: [(scoreTime: .zero, key: key(2, .major))],
+                                                             panEvents: [(scoreTime: .zero, pan: .center)],
                                                              part: part,
-                                                             pedalEvents: [(beatTime: .zero, pedal: .sustain, level: .down)],
-                                                             tempoEvents: [(beatTime: .zero, tempo: .default)],
-                                                             transpositionEvents: [(beatTime: .zero,
+                                                             pedalEvents: [(scoreTime: .zero, pedal: .sustain, level: .down)],
+                                                             tempoEvents: [(scoreTime: .zero, tempo: .default)],
+                                                             transpositionEvents: [(scoreTime: .zero,
                                                                                     transpose: MXLTranspose.Content(chromatic: -2))],
                                                              warningCounts: [.droppedNonArpeggiate: 1])
 

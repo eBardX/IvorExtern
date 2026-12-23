@@ -967,10 +967,10 @@ extension WorkPerformanceTests {
 
     @Test
     func init_otherWork_isNil() {
-        #expect(WorkPerformance(work: Work(content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
+        #expect(WorkPerformance(work: Work(content: .standardScore([], TempoMap(), MeterTable(), KeyTable()),
                                            instruments: testInstruments(),
                                            defaultInstrumentID: vanillaID)) == nil)
-        #expect(WorkPerformance(work: Work(content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+        #expect(WorkPerformance(work: Work(content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                                            instruments: testInstruments(),
                                            defaultInstrumentID: vanillaID)) == nil)
     }

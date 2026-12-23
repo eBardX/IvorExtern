@@ -34,7 +34,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
         let part = try musicXMLImportedPart([mxlNote("C", 4, 4, notations: "<articulations><caesura/></articulations>"),
                                              mxlNote("D", 4, 4)])
 
-        #expect(part.markTable.map(\.time) == [beat(1, 4)])
+        #expect(part.markTable.map(\.time) == [scoreTime(1, 4)])
         #expect(part.markTable.map(\.mark) == [.caesura(nil)])
     }
 
@@ -43,7 +43,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
         let rest = "<note><rest/><duration>4</duration><voice>1</voice><notations><articulations><caesura/></articulations></notations></note>"
         let part = try musicXMLImportedPart([mxlNote("C", 4, 4), rest, mxlNote("D", 4, 4)])
 
-        #expect(part.markTable.map(\.time) == [beat(1, 2)])
+        #expect(part.markTable.map(\.time) == [scoreTime(1, 2)])
         #expect(part.markTable.map(\.mark) == [.caesura(nil)])
     }
 
@@ -64,13 +64,13 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              #"<barline location="right"><fermata type="inverted">angled</fermata></barline>"#])
 
         #expect(part.mergedNoteTable.allSatisfy { $0.ornamentation == nil })
-        #expect(part.markTable.map(\.time) == [beat(1, 2)])
+        #expect(part.markTable.map(\.time) == [scoreTime(1, 2)])
         #expect(try part.markTable.map(\.mark) == [.fermata(Fermata(shape: .short), span: #require(PositiveDuration(dur(1, 2))))])
     }
 
-    @Test(arguments: [("left", beat(0, 4)), ("middle", beat(1, 4))])
+    @Test(arguments: [("left", scoreTime(0, 4)), ("middle", scoreTime(1, 4))])
     func fermata_onALeftOrMiddleBarLine_marksTheEventEndingThere(location: String,
-                                                                 time: BeatTime) throws {
+                                                                 time: ScoreTime) throws {
         let barline = #"<barline location="\#(location)"><fermata/></barline>"#
         let measures = location == "left" ? [[mxlNote("C", 4, 4)], [barline, mxlNote("D", 4, 4)]]
             : [[mxlNote("B", 3, 4), mxlNote("C", 4, 4), barline, mxlNote("D", 4, 4)]]
@@ -88,7 +88,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
                                              mxlNote("D", 4, 4)])
 
         #expect(part.mergedNoteTable.allSatisfy { $0.ornamentation == nil })
-        #expect(part.markTable.map(\.time) == [beat(1, 4)])
+        #expect(part.markTable.map(\.time) == [scoreTime(1, 4)])
         #expect(try part.markTable.map(\.mark) == [.fermata(Fermata(shape: .long), span: #require(PositiveDuration(dur(1, 4))))])
     }
 

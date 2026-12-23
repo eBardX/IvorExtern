@@ -22,7 +22,7 @@ extension ABC.Importer.Rhythm {
 
     // MARK: Internal Instance Methods
 
-    // The duration `context.currentBeatTime` advances by once a pending
+    // The duration `context.currentScoreTime` advances by once a pending
     // event commits — a chord occupies the position of its first note, per
     // §4.17.
     internal func advanceDuration(_ event: ABC.Event) -> ABC.Duration {

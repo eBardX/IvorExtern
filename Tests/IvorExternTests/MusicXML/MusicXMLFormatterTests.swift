@@ -19,7 +19,7 @@ extension MusicXMLFormatterTests {
     @Test
     func format_compressed_producesZipArchive() throws {
         let work = Work(name: "Test",
-                        content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try MusicXML.Exporter().convert(work)
@@ -48,7 +48,7 @@ extension MusicXMLFormatterTests {
     @Test
     func format_minimalScore_nonEmpty() throws {
         let work = Work(name: "Test",
-                        content: .standardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try MusicXML.Exporter().convert(work)
@@ -61,12 +61,12 @@ extension MusicXMLFormatterTests {
 
     @Test
     func format_roundTrip_preservesPartCount() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
         let work = Work(name: "Test",
-                        content: .standardBeat([Part(name: "Piano", noteTable: table)], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([Part(name: "Piano", noteTable: table)], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try MusicXML.Exporter().convert(work)

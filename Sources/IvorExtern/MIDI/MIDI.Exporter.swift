@@ -33,7 +33,7 @@ extension MIDI.Exporter {
     // The work is rendered first, in its own time basis (see
     // `Work.rendered(options:)`): its ornaments become the notes that sound,
     // and its fermata holds and caesura pauses become time as `fermataMode`
-    // says. A beat work's lead-in grows its pickup, which is written as
+    // says. A score-time work's lead-in grows its pickup, which is written as
     // any pickup is. A marker meta event marks each fermata, in every mode.
     internal func convert(_ work: Work,
                           options: MIDIExportOptions = MIDIExportOptions(),
@@ -133,10 +133,10 @@ extension MIDI.Exporter {
     private static func _convert(name: String,
                                  info: Work.Info,
                                  smpteOffset: SMPTETime?,
-                                 tempoChanges: [(beatTime: BeatTime, tempo: MIDI.Tempo)],
+                                 tempoChanges: [(scoreTime: ScoreTime, tempo: MIDI.Tempo)],
                                  meterTable: MeterTable,
-                                 keyTable: KeyTable<BeatTime>,
-                                 fermataTimes: [BeatTime],
+                                 keyTable: KeyTable<ScoreTime>,
+                                 fermataTimes: [ScoreTime],
                                  tickMap: MIDI.TickMap) throws(MIDI.Error) -> MIDI.Track {
         var events = _headerEvents(name: name,
                                    info: info,
@@ -151,8 +151,8 @@ extension MIDI.Exporter {
         events += _fermataMarkerEvents(fermataTimes,
                                        tickMap: tickMap)
 
-        for (beatTime, tempo) in tempoChanges {
-            if let eventTime = tickMap[beatTime] {
+        for (scoreTime, tempo) in tempoChanges {
+            if let eventTime = tickMap[scoreTime] {
                 events.append(.meta(eventTime, .tempo(tempo)))
             }
         }
@@ -241,13 +241,13 @@ extension MIDI.Exporter {
         let timeCode = determineTimeCode(work)
 
         switch work.content.cases {
-        case let .keyboardBeat(parts, tempoMap, meterTable, keyTable):
+        case let .keyboardScore(parts, tempoMap, meterTable, keyTable):
             return try _convert(work: work,
                                 parts: parts,
                                 tempoMap: tempoMap,
                                 meterTable: meterTable,
                                 keyTable: keyTable,
-                                fermataTimes: fermataTimes.compactMap { if case let .beat(time) = $0 { time } else { nil } },
+                                fermataTimes: fermataTimes.compactMap { if case let .score(time) = $0 { time } else { nil } },
                                 timeCode: timeCode,
                                 tickRate: tickRate)
 
@@ -296,18 +296,18 @@ extension MIDI.Exporter {
                              tracks: tracks)
     }
 
-    // A beat-time work imported from a file with a timecode division (see
+    // A score-time work imported from a file with a timecode division (see
     // `determineTimeCode`) is written back with the same division; every
-    // other beat-time work gets a metrical division at `tickRate`.
+    // other score-time work gets a metrical division at `tickRate`.
     // The work's SMPTE start time is written as an SMPTE Offset (`FF 54`)
     // meta event (see `_smpteOffset`), and its title (or name) and info on
     // the first track.
     private static func _convert(work: Work,
-                                 parts: [Part<BeatTime, NoteNumber>],
+                                 parts: [Part<ScoreTime, NoteNumber>],
                                  tempoMap: TempoMap,
                                  meterTable: MeterTable,
-                                 keyTable: KeyTable<BeatTime>,
-                                 fermataTimes: [BeatTime],
+                                 keyTable: KeyTable<ScoreTime>,
+                                 fermataTimes: [ScoreTime],
                                  timeCode: MIDI.TimeCode?,
                                  tickRate: MIDI.TickRate) throws(MIDI.Error) -> MIDI.Sequence {
         let division: MIDI.Division = timeCode.map { .timeCode($0) } ?? .metrical(tickRate)
@@ -421,7 +421,7 @@ extension MIDI.Exporter {
         guard !meterTable.isEmpty
         else { return [.meta(.zero, .timeSignature(.default))] }
 
-        var entries = meterTable.map { (beatTime: $0.beatTime, meter: $0.meter, extras: $0.extras) }
+        var entries = meterTable.map { (scoreTime: $0.scoreTime, meter: $0.meter, extras: $0.extras) }
         var events: [MIDI.Event] = []
         var previous: MIDI.TimeSignature?
 
@@ -432,7 +432,7 @@ extension MIDI.Exporter {
         }
 
         for entry in entries {
-            guard let eventTime = tickMap[entry.beatTime]
+            guard let eventTime = tickMap[entry.scoreTime]
             else { continue }
 
             if !entry.meter.isFree {
@@ -567,20 +567,20 @@ extension MIDI.Exporter {
         return startTime
     }
 
-    // The distinct beat times in `tempoMap` (last entry wins at any given
-    // beat time, per the step-change convention).
-    private static func _tempoAnchors(_ tempoMap: TempoMap) -> [BeatTime] {
-        var beatTimes: [BeatTime] = []
+    // The distinct score times in `tempoMap` (last entry wins at any given
+    // score time, per the step-change convention).
+    private static func _tempoAnchors(_ tempoMap: TempoMap) -> [ScoreTime] {
+        var scoreTimes: [ScoreTime] = []
 
-        for entry in tempoMap where beatTimes.last != entry.beatTime {
-            beatTimes.append(entry.beatTime)
+        for entry in tempoMap where scoreTimes.last != entry.scoreTime {
+            scoreTimes.append(entry.scoreTime)
         }
 
-        return beatTimes
+        return scoreTimes
     }
 
-    private static func _tempoChanges(from tempoMap: TempoMap) -> [(beatTime: BeatTime, tempo: MIDI.Tempo)] {
-        var changes: [(beatTime: BeatTime, tempo: MIDI.Tempo)] = []
+    private static func _tempoChanges(from tempoMap: TempoMap) -> [(scoreTime: ScoreTime, tempo: MIDI.Tempo)] {
+        var changes: [(scoreTime: ScoreTime, tempo: MIDI.Tempo)] = []
 
         guard !tempoMap.isEmpty
         else {
@@ -591,26 +591,26 @@ extension MIDI.Exporter {
             return changes
         }
 
-        let anchorBeatTimes = _tempoAnchors(tempoMap)
+        let anchorScoreTimes = _tempoAnchors(tempoMap)
 
-        // Build the ordered list of beat times to sample: the anchors
+        // Build the ordered list of score times to sample: the anchors
         // plus every quarter note in the open interval between
         // consecutive anchors.  The quarter notes capture the shape of
         // any smooth accelerando or ritardando between anchors.
-        var sampleBeatTimes: [BeatTime] = []
+        var sampleScoreTimes: [ScoreTime] = []
 
-        for (index, beatTime) in anchorBeatTimes.enumerated() {
-            sampleBeatTimes.append(beatTime)
+        for (index, scoreTime) in anchorScoreTimes.enumerated() {
+            sampleScoreTimes.append(scoreTime)
 
-            if index + 1 < anchorBeatTimes.count {
-                let nextBeatTime = anchorBeatTimes[index + 1]
-                let first = Int((beatTime.doubleValue * 4).rounded(.down)) + 1
-                let last = Int((nextBeatTime.doubleValue * 4).rounded(.up)) - 1
+            if index + 1 < anchorScoreTimes.count {
+                let nextScoreTime = anchorScoreTimes[index + 1]
+                let first = Int((scoreTime.doubleValue * 4).rounded(.down)) + 1
+                let last = Int((nextScoreTime.doubleValue * 4).rounded(.up)) - 1
 
                 if first <= last {
                     for quarter in first...last {
-                        sampleBeatTimes.append(BeatTime(Number(numerator: quarter,
-                                                               denominator: 4)))
+                        sampleScoreTimes.append(ScoreTime(Number(numerator: quarter,
+                                                                 denominator: 4)))
                     }
                 }
             }
@@ -620,14 +620,14 @@ extension MIDI.Exporter {
         // entries with the same tempo.
         var lastEmittedTempo: Tempo?
 
-        for sampleBeatTime in sampleBeatTimes {
-            let tempo = tempoMap[sampleBeatTime]
+        for sampleScoreTime in sampleScoreTimes {
+            let tempo = tempoMap[sampleScoreTime]
 
             guard tempo != lastEmittedTempo
             else { continue }
 
             if let midiTempo = convertToMIDITempo(tempo) {
-                changes.append((sampleBeatTime, midiTempo))
+                changes.append((sampleScoreTime, midiTempo))
 
                 lastEmittedTempo = tempo
             }

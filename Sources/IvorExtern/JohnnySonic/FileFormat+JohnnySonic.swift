@@ -12,5 +12,5 @@ extension FileFormat {
                                                         "johnnysonic"],
                                    pitchNotations: [.absolute,
                                                     .keyboard],
-                                   timeBases: [.beat])
+                                   timeBases: [.score])
 }

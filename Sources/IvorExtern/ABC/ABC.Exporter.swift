@@ -54,10 +54,10 @@ extension ABC.Exporter {
     // MARK: Private Type Methods
 
     private static func _boundaries(tones: [ExportTone],
-                                    barTimes: Set<BeatTime>,
-                                    otherTimes: [BeatTime],
-                                    endTime: BeatTime) -> [BeatTime] {
-        var boundaries: Set<BeatTime> = [.zero, endTime]
+                                    barTimes: Set<ScoreTime>,
+                                    otherTimes: [ScoreTime],
+                                    endTime: ScoreTime) -> [ScoreTime] {
+        var boundaries: Set<ScoreTime> = [.zero, endTime]
 
         for barTime in barTimes {
             boundaries.insert(barTime)
@@ -78,7 +78,7 @@ extension ABC.Exporter {
     private static func _convert(work: Work,
                                  options: ExportOptions,
                                  report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> ABCTune {
-        guard case let .standardBeat(unstatedParts, tempoMap, meterTable, keyTable) = work.content.cases
+        guard case let .standardScore(unstatedParts, tempoMap, meterTable, keyTable) = work.content.cases
         else {
             guard work.pitchNotation == .standard
             else { throw ABC.Error.unsupportedPitchNotation(work.pitchNotation) }
@@ -89,7 +89,7 @@ extension ABC.Exporter {
         let parts = unstatedParts.map { ExportLayout.statingClefs(of: $0, in: work) }
 
         let bars = exportBars(meterTable,
-                              through: work.beatTimeRange?.upperBound ?? .zero)
+                              through: work.scoreTimeRange?.upperBound ?? .zero)
         let layouts = parts.map { ExportLayout(part: $0, in: work) }
         let voiceGroups = zip(layouts, parts).map { $0.voiceParts(of: $1) }
         let concertVoices = voiceGroups.flatMap(\.self)
@@ -146,10 +146,10 @@ extension ABC.Exporter {
     // convert to a decoration name (see `convertToABCDecorationName(_:)`);
     // anything else is silently dropped rather than rounded to the nearest
     // one.
-    private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<BeatTime>) -> [BeatTime: [ABCDecoration.Name]] {
-        var annotations: [BeatTime: [ABCDecoration.Name]] = [:]
+    private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<ScoreTime>) -> [ScoreTime: [ABCDecoration.Name]] {
+        var annotations: [ScoreTime: [ABCDecoration.Name]] = [:]
 
-        func write(_ dynamic: Dynamic?, at time: BeatTime) {
+        func write(_ dynamic: Dynamic?, at time: ScoreTime) {
             annotations[time, default: []] += [dynamic.flatMap { convertToABCDecorationName($0) }].compactMap(\.self)
         }
 
@@ -266,7 +266,7 @@ extension ABC.Exporter {
                                   work: Work,
                                   sharedRolls: [RollKey: Int],
                                   bars: [ExportBar],
-                                  concertKeyTable: KeyTable<BeatTime>,
+                                  concertKeyTable: KeyTable<ScoreTime>,
                                   eighthsInPairs: Bool,
                                   report: (ExternWarning.Kind) -> Void) throws(ABC.Error) -> [ABCBodyEntry] {
         var body: [ABCBodyEntry] = []
@@ -308,7 +308,7 @@ extension ABC.Exporter {
                                     voiceLayout: (clefs: [ABCClef?], score: String?),
                                     tempoMap: TempoMap,
                                     firstBar: ExportBar?,
-                                    keyTable: KeyTable<BeatTime>) -> [ABCHeaderEntry] {
+                                    keyTable: KeyTable<ScoreTime>) -> [ABCHeaderEntry] {
         let parts = voices.map(\.part)
         var header: [ABCHeaderEntry] = [.field(.referenceNumber(ABCReferenceNumber(uintValue: 1).require())),
                                         .field(.tuneTitle(ABCText(stringValue: work.info.title ?? work.name).require()))]
@@ -323,7 +323,7 @@ extension ABC.Exporter {
 
         var tempoTextAtZero: String?
 
-        for entry in tempoMap where entry.beatTime == .zero {
+        for entry in tempoMap where entry.scoreTime == .zero {
             tempoTextAtZero = stringValue(entry.extras, .tempoText)
         }
 
@@ -415,7 +415,7 @@ extension ABC.Exporter {
                                           clefName: clefName)
         var entries: [ABCBodyEntry] = []
         var pending: [ABCSymbol] = []
-        var carriedFigure: NoteTable<BeatTime, Pitch>.GraceFigure?
+        var carriedFigure: NoteTable<ScoreTime, Pitch>.GraceFigure?
         var directiveIndex = 0
         var harpIndex = 0
         var pedalIndex = 0
@@ -551,8 +551,8 @@ extension ABC.Exporter {
 
     // The time signature of each bar after the first whose meter is written
     // (see `exportBars(_:through:)`), by the time it starts at.
-    private static func _meterChanges(_ bars: [ExportBar]) -> [BeatTime: ABCTimeSignature] {
-        var meterChanges: [BeatTime: ABCTimeSignature] = [:]
+    private static func _meterChanges(_ bars: [ExportBar]) -> [ScoreTime: ABCTimeSignature] {
+        var meterChanges: [ScoreTime: ABCTimeSignature] = [:]
 
         for bar in bars.dropFirst() where bar.isMeterWritten {
             meterChanges[bar.start] = convertToABCTimeSignature(bar.meter, bar.extras)
@@ -568,7 +568,7 @@ extension ABC.Exporter {
     // an explicit `V:` field's `id` becomes the imported name whenever it
     // has no name property of its own and isn't a bare voice number. A lone *named* part still needs its
     // `V:` field, since that's ABC's only place to record a part name.
-    private static func _needsVoiceFields(parts: [Part<BeatTime, Pitch>]) -> Bool {
+    private static func _needsVoiceFields(parts: [Part<ScoreTime, Pitch>]) -> Bool {
         parts.count > 1 || parts.first.map { !$0.name.isEmpty } ?? false
     }
 

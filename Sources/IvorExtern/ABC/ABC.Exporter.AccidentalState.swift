@@ -28,8 +28,8 @@ extension ABC.Exporter {
 
         // MARK: Internal Initializers
 
-        internal init(keyTable: KeyTable<BeatTime>,
-                      transposes: [BeatTime: Int] = [:],
+        internal init(keyTable: KeyTable<ScoreTime>,
+                      transposes: [ScoreTime: Int] = [:],
                       clefName: ABCClef.Name? = nil) {
             let first = keyTable.first.flatMap { $0.time == .zero ? $0 : nil }
             let times = Set(keyTable.map(\.time)).union(transposes.keys).filter { $0 > .zero }.sorted()
@@ -45,7 +45,7 @@ extension ABC.Exporter {
         private var byLetter: [Pitch.Letter: Pitch.Accidental] = [:]
         private var byPitch: [Pitch.Letter: [Int: Pitch.Accidental]] = [:]     // by octave
         private var key: Key?
-        private var keyChanges: [(time: BeatTime, key: Key?, transpose: Int?)]
+        private var keyChanges: [(time: ScoreTime, key: Key?, transpose: Int?)]
     }
 }
 
@@ -77,14 +77,14 @@ extension ABC.Exporter.AccidentalState {
         return written
     }
 
-    // The inline `[K:…]` field for each key change at or before `beatTime`
+    // The inline `[K:…]` field for each key change at or before `scoreTime`
     // not yet written. Each brings a new key signature and, as
     // `ABC.Importer` reads it, a fresh start for the bar's accidentals.
-    internal mutating func keyChangeSymbols(through beatTime: BeatTime) -> [ABCSymbol] {
+    internal mutating func keyChangeSymbols(through scoreTime: ScoreTime) -> [ABCSymbol] {
         var symbols: [ABCSymbol] = []
 
         while let entry = keyChanges.first,
-              entry.time <= beatTime {
+              entry.time <= scoreTime {
             symbols += convertToABCKeySignature(entry.key,
                                                 transpose: entry.transpose,
                                                 clefName: clefName).map { .inlineField(.key($0)) }

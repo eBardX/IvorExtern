@@ -28,7 +28,7 @@ internal struct WrittenPart {
     //
     // Throws `UnwritablePitch` for the first pitch with no written form.
     //
-    internal init(_ part: Part<BeatTime, Pitch>,
+    internal init(_ part: Part<ScoreTime, Pitch>,
                   in work: Work,
                   raisesOctave: Bool = false) throws(UnwritablePitch) {
         let work = Self._readingAtPitch(part, in: work)
@@ -64,9 +64,9 @@ internal struct WrittenPart {
 
     // MARK: Internal Instance Properties
 
-    internal let map: Work.WrittenPitchMap<BeatTime>
+    internal let map: Work.WrittenPitchMap<ScoreTime>
     internal let mismatchedStrandCount: Int
-    internal let part: Part<BeatTime, Pitch>
+    internal let part: Part<ScoreTime, Pitch>
 }
 
 // MARK: -
@@ -97,7 +97,7 @@ extension WrittenPart {
     // `work` as `part` is written in it: an instrument doesn't transpose if the part's clef
     // hints all read at sounding pitch for it (see `readsAtPitch(_:profile:)`).
     //
-    private static func _readingAtPitch(_ part: Part<BeatTime, Pitch>,
+    private static func _readingAtPitch(_ part: Part<ScoreTime, Pitch>,
                                         in work: Work) -> Work {
         let clefs = Set(part.strands.compactMap { stringValue($0.extras, .exportClef) })
 
@@ -122,11 +122,11 @@ extension WrittenPart {
         return result
     }
 
-    private static func _written(_ noteTable: NoteTable<BeatTime, Pitch>,
-                                 map: Work.WrittenPitchMap<BeatTime>,
-                                 raisesOctave: Bool) throws(UnwritablePitch) -> NoteTable<BeatTime, Pitch> {
+    private static func _written(_ noteTable: NoteTable<ScoreTime, Pitch>,
+                                 map: Work.WrittenPitchMap<ScoreTime>,
+                                 raisesOctave: Bool) throws(UnwritablePitch) -> NoteTable<ScoreTime, Pitch> {
         let octave = raisesOctave ? makeTransposition(semitones: 12)?.interval : nil
-        var written = NoteTable<BeatTime, Pitch>()
+        var written = NoteTable<ScoreTime, Pitch>()
 
         for note in noteTable {
             let attack = note.attack
@@ -139,7 +139,7 @@ extension WrittenPart {
                 return raised
             }
 
-            let ornamentation: NoteTable<BeatTime, Pitch>.Ornamentation?
+            let ornamentation: NoteTable<ScoreTime, Pitch>.Ornamentation?
 
             do {
                 ornamentation = try note.ornamentation?.mapPitches { try write($0) }

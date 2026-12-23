@@ -7,20 +7,20 @@ import Testing
 import XestiNumbers
 import XestiTools
 
-struct MIDIBeatMapEntryTests {
+struct MIDIScoreMapEntryTests {
 }
 
 // MARK: -
 
-extension MIDIBeatMapEntryTests {
+extension MIDIScoreMapEntryTests {
     @Test
     func init_setsProperties() {
-        let entry = MIDI.BeatMap.Entry(eventTime: SMFEventTime(96),
-                                       beatTime: BeatTime(2),
-                                       tempo: 600_000)
+        let entry = MIDI.ScoreMap.Entry(eventTime: SMFEventTime(96),
+                                        scoreTime: ScoreTime(2),
+                                        tempo: 600_000)
 
         #expect(entry.eventTime == SMFEventTime(96))
-        #expect(entry.beatTime == BeatTime(2))
+        #expect(entry.scoreTime == ScoreTime(2))
         #expect(entry.tempo == 600_000)
     }
 }

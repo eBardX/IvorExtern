@@ -29,10 +29,10 @@ internal func harpPedalChangeLines(_ changes: HarpPedals.Changes) -> [String] {
 // it damps, in `HarpMuffle`'s text form (`damp all`, `damp bass`,
 // `damp C2–G2`, `damp D3 A3`). At one time the pedals come before the
 // muffles.
-internal func makeHarpTextAnnotations(pedals: HarpPedalTable<BeatTime>,
-                                      muffles: HarpMuffleTable<BeatTime>,
-                                      keyTimes: [BeatTime]) -> [(time: BeatTime, lines: [String])] {
-    var annotations: [(time: BeatTime, lines: [String])] = []
+internal func makeHarpTextAnnotations(pedals: HarpPedalTable<ScoreTime>,
+                                      muffles: HarpMuffleTable<ScoreTime>,
+                                      keyTimes: [ScoreTime]) -> [(time: ScoreTime, lines: [String])] {
+    var annotations: [(time: ScoreTime, lines: [String])] = []
 
     if let first = pedals.first {
         let settingTimes = Set(keyTimes.filter { $0 > first.time }).union([first.time])

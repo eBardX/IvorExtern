@@ -44,7 +44,7 @@ extension GuidoKeyFunctionsTests {
     func import_freeKey_naturalsAndSkippedNamesAlterNothing(_ tag: String, _ summary: String) throws {
         let work = try readGuido("[ \(tag) c1/4 d e f ]")
 
-        #expect(keySummary(work.beatKeyTable) == [summary])
+        #expect(keySummary(work.scoreKeyTable) == [summary])
     }
 
     @Test(arguments: [(#"\key<"D">"#, "0 D major"),
@@ -64,7 +64,7 @@ extension GuidoKeyFunctionsTests {
     func import_keyTag(_ tag: String, _ summary: String) throws {
         let work = try readGuido("[ \(tag) c1/4 d e f ]")
 
-        #expect(keySummary(work.beatKeyTable) == [summary])
+        #expect(keySummary(work.scoreKeyTable) == [summary])
     }
 
     @Test(arguments: [#"\key<"free=f## c#">"#,     // double
@@ -72,7 +72,7 @@ extension GuidoKeyFunctionsTests {
     func import_unrepresentableFreeKeyIsDropped(_ tag: String) throws {
         let work = try readGuido(#"[ \key<"G"> c1/4 d \#(tag) e f ]"#)
 
-        #expect(keySummary(work.beatKeyTable) == ["0 G major"])
+        #expect(keySummary(work.scoreKeyTable) == ["0 G major"])
     }
 
     @Test
@@ -90,7 +90,7 @@ extension GuidoKeyFunctionsTests {
 
         // Guido names only major and minor keys; other modes become numbers,
         // with no mode, and atonal becomes no sharps or flats.
-        #expect(keySummary(recovered.beatKeyTable) == ["0 Eb minor", "1/4 C# major", "1/2 F# G#", "3/4 Bb Eb", "1 (no accidentals)"])
+        #expect(keySummary(recovered.scoreKeyTable) == ["0 Eb minor", "1/4 C# major", "1/2 F# G#", "3/4 Bb Eb", "1 (no accidentals)"])
     }
 
     @Test
@@ -101,7 +101,7 @@ extension GuidoKeyFunctionsTests {
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
 
-        #expect(recovered.beatKeyTable?.isEmpty == true)
+        #expect(recovered.scoreKeyTable?.isEmpty == true)
     }
 
     @Test
@@ -109,13 +109,13 @@ extension GuidoKeyFunctionsTests {
         // A half note from 0, and a key change a quarter note into it: the
         // exporter splits the note there with a tie, and the `\key` between
         // the halves mustn't break it.
-        var noteTable = NoteTable<BeatTime, Pitch>()
+        var noteTable = NoteTable<ScoreTime, Pitch>()
 
         noteTable.insert(attack: .zero, duration: .half, pitch: .c4)
 
         let table = try keyTable([(0, key(1, .major)), (frac(1, 4), key(-1, .major))])
         let work = Work(name: "Keyed",
-                        content: .standardBeat([Part(name: "Piano", noteTable: noteTable)], TempoMap(), MeterTable(), table),
+                        content: .standardScore([Part(name: "Piano", noteTable: noteTable)], TempoMap(), MeterTable(), table),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let recovered = try roundTrip(work,
@@ -124,7 +124,7 @@ extension GuidoKeyFunctionsTests {
                                       fileFormat: .gmn)
         let notes = try namedStandardPart(recovered, "Piano").mergedNoteTable
 
-        #expect(keySummary(recovered.beatKeyTable) == ["0 G major", "1/4 F major"])
+        #expect(keySummary(recovered.scoreKeyTable) == ["0 G major", "1/4 F major"])
         #expect(notes.count == 1)
         #expect(notes.first?.duration == .half)
     }

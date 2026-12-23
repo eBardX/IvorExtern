@@ -14,7 +14,7 @@ public struct MIDIExportOptions {
 
     /// Creates MIDI export options.
     ///
-    /// - Parameter ticksPerQuarterNote:    The ticks per quarter note for a beat-time work.
+    /// - Parameter ticksPerQuarterNote:    The ticks per quarter note for a score-time work.
     /// - Parameter timeCodeFrameRate:      The time-code frame rate for a wall-time work.
     /// - Parameter ticksPerFrame:          The ticks per frame for a wall-time work.
     public init(ticksPerQuarterNote: UInt = 480,
@@ -33,7 +33,7 @@ public struct MIDIExportOptions {
     /// is one tick per millisecond.
     public var ticksPerFrame: UInt
 
-    /// The ticks per quarter note of the metrical division that a beat-time work is written with.
+    /// The ticks per quarter note of the metrical division that a score-time work is written with.
     ///
     /// It must be in ``ticksPerQuarterNoteRange``. The default is 480.
     public var ticksPerQuarterNote: UInt

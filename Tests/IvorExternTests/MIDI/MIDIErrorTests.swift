@@ -48,10 +48,10 @@ extension MIDIErrorTests {
     }
 
     @Test
-    func emptyBeatMap_message() {
-        let error = MIDI.Error.emptyBeatMap
+    func emptyScoreMap_message() {
+        let error = MIDI.Error.emptyScoreMap
 
-        #expect(error.message == "Empty beat map")
+        #expect(error.message == "Empty score map")
     }
 
     @Test
@@ -62,10 +62,10 @@ extension MIDIErrorTests {
     }
 
     @Test
-    func invalidBeatDuration_message() {
-        let error = MIDI.Error.invalidBeatDuration(BeatDuration(1))
+    func invalidScoreDuration_message() {
+        let error = MIDI.Error.invalidScoreDuration(ScoreDuration(1))
 
-        #expect(error.message.hasPrefix("Invalid beat duration:"))
+        #expect(error.message.hasPrefix("Invalid score duration:"))
     }
 
     @Test

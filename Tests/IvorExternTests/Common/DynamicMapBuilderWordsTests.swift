@@ -17,9 +17,9 @@ extension DynamicMapBuilderWordsTests {
         let map = try musicXMLImportedPart(dynamicQuarters(["p cresc.", "", "sf", "", "f"])).dynamicMap
 
         #expect(map.count == 3)
-        #expect(map[beat(2, 4)] > .p)
-        #expect(map[beat(2, 4)] < .f)
-        #expect(map[beat(3, 4)] > map[beat(2, 4)])
+        #expect(map[scoreTime(2, 4)] > .p)
+        #expect(map[scoreTime(2, 4)] < .f)
+        #expect(map[scoreTime(3, 4)] > map[scoreTime(2, 4)])
     }
 
     // In MusicXML, each a bar of four quarters of four divisions; levels by quarter.
@@ -33,7 +33,7 @@ extension DynamicMapBuilderWordsTests {
                                         expected: [(Int, Dynamic)]) throws {
         let part = try musicXMLImportedPart(dynamicQuarters([first, second, third, fourth]))
 
-        #expect(part.dynamicMap.map(\.time) == expected.map { beat($0.0, 4) })
+        #expect(part.dynamicMap.map(\.time) == expected.map { scoreTime($0.0, 4) })
         #expect(part.dynamicMap.map(\.dynamic) == expected.map(\.1))
     }
 
@@ -51,23 +51,23 @@ extension DynamicMapBuilderWordsTests {
     func resolvingWords_beforeALevelHairpinOrWords_endsThere(next: DynamicEvent) {
         let resolved = DynamicMapBuilder.resolvingWords([wordsEvent("cresc.", .crescendo, 0), next])
 
-        #expect(resolved.first?.kind == .hairpin(direction: .crescendo, end: beat(2), words: "cresc."))
+        #expect(resolved.first?.kind == .hairpin(direction: .crescendo, end: scoreTime(2), words: "cresc."))
     }
 
     // A mark that names no level is passed over.
     @Test
     func resolvingWords_beforeATextMark_goesOn() {
-        let text = DynamicEvent(beatTime: beat(1), kind: .text("sfz"))
+        let text = DynamicEvent(scoreTime: scoreTime(1), kind: .text("sfz"))
         let resolved = DynamicMapBuilder.resolvingWords([wordsEvent("cresc.", .crescendo, 0), text, markEvent(3, .f)])
 
-        #expect(resolved.first?.kind == .hairpin(direction: .crescendo, end: beat(3), words: "cresc."))
+        #expect(resolved.first?.kind == .hairpin(direction: .crescendo, end: scoreTime(3), words: "cresc."))
         #expect(resolved.dropFirst() == [text, markEvent(3, .f)])
     }
 
     @Test
     func resolvingWords_inAHairpin_saysNothingMore() {
         let hairpin = hairpinEvent(.crescendo, 0, 1)
-        let words = DynamicEvent(beatTime: .zero, kind: .words("cresc.", direction: .crescendo))
+        let words = DynamicEvent(scoreTime: .zero, kind: .words("cresc.", direction: .crescendo))
 
         #expect(DynamicMapBuilder.resolvingWords([hairpin, words]) == [hairpin])
         #expect(DynamicMapBuilder.resolvingWords([words, words]).count == 1)
@@ -77,11 +77,11 @@ extension DynamicMapBuilderWordsTests {
     @Test
     func resolvingWords_marksOnStaves_endOnlyTheirOwn() {
         let resolved = DynamicMapBuilder.resolvingWords([wordsEvent("dim.", .diminuendo, 0, staff: 1),
-                                                         DynamicEvent(beatTime: beat(1), kind: .mark(.p), staff: 2),
+                                                         DynamicEvent(scoreTime: scoreTime(1), kind: .mark(.p), staff: 2),
                                                          markEvent(2, .p)])
 
-        #expect(resolved.first == DynamicEvent(beatTime: .zero,
-                                               kind: .hairpin(direction: .diminuendo, end: beat(2), words: "dim."),
+        #expect(resolved.first == DynamicEvent(scoreTime: .zero,
+                                               kind: .hairpin(direction: .diminuendo, end: scoreTime(2), words: "dim."),
                                                staff: 1))
     }
 
@@ -89,7 +89,7 @@ extension DynamicMapBuilderWordsTests {
     func resolvingWords_nothingAfter_lastsAWholeNote() {
         let resolved = DynamicMapBuilder.resolvingWords([wordsEvent("cresc.", .crescendo, 2)])
 
-        #expect(resolved.map(\.kind) == [.hairpin(direction: .crescendo, end: beat(3), words: "cresc.")])
+        #expect(resolved.map(\.kind) == [.hairpin(direction: .crescendo, end: scoreTime(3), words: "cresc.")])
     }
 
     @Test

@@ -130,24 +130,24 @@ extension Guido.Importer.Walker {
     // zero-length ramp (an empty `.whole` body, or a `.begin`/`.end` pair with
     // nothing between) contributes nothing: there is nothing to ramp across.
     private static func _closeDynamicRamp(direction: GMNDynamicRamp.Direction,
-                                          startBeatTime: BeatTime,
+                                          startScoreTime: ScoreTime,
                                           _ context: inout Guido.Importer.Context) {
-        guard context.currentBeatTime > startBeatTime
+        guard context.currentScoreTime > startScoreTime
         else { return }
 
-        context.dynamicEvents.append(DynamicEvent(beatTime: startBeatTime,
+        context.dynamicEvents.append(DynamicEvent(scoreTime: startScoreTime,
                                                   kind: .hairpin(direction: direction == .crescendo ? .crescendo : .diminuendo,
-                                                                 end: context.currentBeatTime)))
+                                                                 end: context.currentScoreTime)))
     }
 
     private static func _closeTempoChange(_ change: GMNTempoChange,
-                                          start: BeatTime,
+                                          start: ScoreTime,
                                           _ context: inout Guido.Importer.Context) {
         let after = change.after.flatMap(convertToMetronome(text:))?.metronome
 
         context.tempoChanges.append(Guido.Importer.TempoChange(after: after.flatMap(convertToTempo),
                                                                direction: change.direction,
-                                                               end: context.currentBeatTime,
+                                                               end: context.currentScoreTime,
                                                                start: start))
     }
 
@@ -177,11 +177,11 @@ extension Guido.Importer.Walker {
 
     private static func _handleChord(_ chord: GMNChord,
                                      _ context: inout Guido.Importer.Context) throws(Guido.Error) {
-        let attack = context.currentBeatTime
+        let attack = context.currentScoreTime
         let members = try resolveChordMembers(chord, &context)
         var notes = Guido.Chord(notes: members.map(\.note)).notes
         let ornaments = takeOrnaments(&notes, &context)
-        let maxDuration = notes.map { convertToBeatDuration($0.duration) }.max() ?? .zero
+        let maxDuration = notes.map { convertToScoreDuration($0.duration) }.max() ?? .zero
 
         try context.considerTie(notes,
                                 tiedIndices: Set(members.indices.filter { members[$0].isTied }),
@@ -193,16 +193,16 @@ extension Guido.Importer.Walker {
 
     private static func _handleIntensity(_ intensity: GMNIntensity,
                                          _ context: inout Guido.Importer.Context) {
-        context.dynamicEvents.append(DynamicEvent(beatTime: context.currentBeatTime,
+        context.dynamicEvents.append(DynamicEvent(scoreTime: context.currentScoreTime,
                                                   kind: convertToDynamic(intensity.type).map { .mark($0) } ?? .text(intensity.type)))
     }
 
     private static func _handleNote(_ note: GMNNote,
                                     _ context: inout Guido.Importer.Context) throws(Guido.Error) {
-        let attack = context.currentBeatTime
+        let attack = context.currentScoreTime
         var notes = try [resolveNote(note, &context)]
         let ornaments = takeOrnaments(&notes, &context)
-        let bdur = convertToBeatDuration(notes[0].duration)
+        let bdur = convertToScoreDuration(notes[0].duration)
 
         try context.considerTie(notes,
                                 attack: attack,
@@ -214,7 +214,7 @@ extension Guido.Importer.Walker {
     private static func _handleRest(_ rest: GMNRest,
                                     _ context: inout Guido.Importer.Context) throws(Guido.Error) {
         let resolved = try Guido.Rest(duration: resolveRestDuration(rest, &context))
-        let duration = convertToBeatDuration(resolved.duration)
+        let duration = convertToScoreDuration(resolved.duration)
 
         placeBeforeRest(duration: duration, &context)
 
@@ -222,7 +222,7 @@ extension Guido.Importer.Walker {
 
         context.heldTies.end(in: &context.noteTable)
 
-        context.lastEvent = (attack: context.currentBeatTime, duration: duration)
+        context.lastEvent = (attack: context.currentScoreTime, duration: duration)
         context.tieArmed = false
         context.advance(duration)
     }
@@ -244,7 +244,7 @@ extension Guido.Importer.Walker {
 
         case let .staff(staff):
             if case let .number(number) = staff.id {
-                context.staffChanges.append((beatTime: context.currentBeatTime, staff: number))
+                context.staffChanges.append((scoreTime: context.currentScoreTime, staff: number))
             }
 
         default:
@@ -283,7 +283,7 @@ extension Guido.Importer.Walker {
                                     _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
         switch ramp.span {
         case .begin:
-            context.pendingDynamicRamps[ramp.ident] = (beatTime: context.currentBeatTime,
+            context.pendingDynamicRamps[ramp.ident] = (scoreTime: context.currentScoreTime,
                                                        direction: ramp.direction)
 
         case .end:
@@ -291,16 +291,16 @@ extension Guido.Importer.Walker {
             else { return }
 
             Self._closeDynamicRamp(direction: pending.direction,
-                                   startBeatTime: pending.beatTime,
+                                   startScoreTime: pending.scoreTime,
                                    &context)
 
         case .whole:
-            let startBeatTime = context.currentBeatTime
+            let startScoreTime = context.currentScoreTime
 
             try _walk(ramp.body, &context, &inProgressVariableNames)
 
             Self._closeDynamicRamp(direction: ramp.direction,
-                                   startBeatTime: startBeatTime,
+                                   startScoreTime: startScoreTime,
                                    &context)
         }
     }
@@ -386,7 +386,7 @@ extension Guido.Importer.Walker {
         // event before it.
         case .barLine:
             if let meter = context.meter {
-                context.barlines.append((context.currentBeatTime, meter, nil))
+                context.barlines.append((context.currentScoreTime, meter, nil))
             }
 
             Self.placeAtBarLine(&context)
@@ -434,7 +434,7 @@ extension Guido.Importer.Walker {
 
             context.tieArmed = false
 
-            context.instrumentEvents.append((beatTime: context.currentBeatTime,
+            context.instrumentEvents.append((scoreTime: context.currentScoreTime,
                                              tag: instrument))
 
             if context.instrumentName == nil {
@@ -466,7 +466,7 @@ extension Guido.Importer.Walker {
         // down and let it up at the current beat. A body, if any, is walked
         // as for any other wrapping tag.
         case let .pedal(pedal):
-            context.sustainTable.insert(time: context.currentBeatTime,
+            context.sustainTable.insert(time: context.currentScoreTime,
                                         level: pedal.kind == .on ? .down : .up)
 
             try _walk(pedal.body, &context, &inProgressVariableNames)
@@ -509,7 +509,7 @@ extension Guido.Importer.Walker {
 
             context.tieArmed = false
 
-            if let event = convertToTempoEvent(tempo, at: context.currentBeatTime) {
+            if let event = convertToTempoEvent(tempo, at: context.currentScoreTime) {
                 context.tempoEvents.append(event)
             }
 
@@ -546,7 +546,7 @@ extension Guido.Importer.Walker {
                                     _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
         switch change.span {
         case .begin:
-            context.pendingTempoChanges[change.ident] = (beatTime: context.currentBeatTime,
+            context.pendingTempoChanges[change.ident] = (scoreTime: context.currentScoreTime,
                                                          tag: change)
 
         case .end:
@@ -554,11 +554,11 @@ extension Guido.Importer.Walker {
             else { return }
 
             Self._closeTempoChange(pending.tag,
-                                   start: pending.beatTime,
+                                   start: pending.scoreTime,
                                    &context)
 
         case .whole:
-            let start = context.currentBeatTime
+            let start = context.currentScoreTime
 
             try _walk(change.body, &context, &inProgressVariableNames)
 

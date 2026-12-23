@@ -21,24 +21,24 @@ extension ExportVoiceSplitterTests {
     func roundTrip_fermataAtTheLastBarLine_isOneMark(tag: String) throws {
         var part = try Part(name: "P", noteTable: exportVoiceNotes("C5 0 16, C4 4 4, C5 16 8, D5 24 8"))
 
-        part.markTable.insert(time: beat(3, 2), mark: .fermata(Fermata(), span: PositiveDuration(dur(1, 2)).require()))
+        part.markTable.insert(time: scoreTime(3, 2), mark: .fermata(Fermata(), span: PositiveDuration(dur(1, 2)).require()))
 
         let exportFormat = try #require(ExportFileFormat.exportFileFormat(for: tag))
         let importFormat = try #require(ImportFileFormat.importFileFormat(for: tag))
-        let work = try #require(importFormat.read(from: exportFormat.write(works: [standardBeatWork(parts: [part])]).file).works.first)
+        let work = try #require(importFormat.read(from: exportFormat.write(works: [standardScoreWork(parts: [part])]).file).works.first)
 
-        #expect(standardBeatParts(of: work)?.flatMap(\.markTable).map(\.time) == [beat(3, 2)])
+        #expect(standardScoreParts(of: work)?.flatMap(\.markTable).map(\.time) == [scoreTime(3, 2)])
     }
 
     @Test
     func roundTrip_laterVoicesRests_stayHidden() throws {
         let noteTable = try exportVoiceNotes("C5 0 4, D5 4 4, E5 8 8, C4 12 4, C5 16 16")
-        let work = standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])
+        let work = standardScoreWork(parts: [Part(name: "P", noteTable: noteTable)])
         let parts = try musicXMLImportedParts(writeMusicXML(work))
 
         #expect(parts.map(\.strands.count) == [2])
-        #expect(try writeMusicXML(standardBeatWork(parts: parts)).components(separatedBy: "print-object=\"no\"").count == 3)
-        #expect(try writeABC(standardBeatWork(parts: parts)).contains("V:V2\nx3C|x4|]"))
+        #expect(try writeMusicXML(standardScoreWork(parts: parts)).components(separatedBy: "print-object=\"no\"").count == 3)
+        #expect(try writeABC(standardScoreWork(parts: parts)).contains("V:V2\nx3C|x4|]"))
     }
 
     @Test(arguments: ["abc", "gmn", "musicxml"])
@@ -46,11 +46,11 @@ extension ExportVoiceSplitterTests {
         let noteTable = try exportVoiceNotes("C5 0 4, D5 4 4, E5 8 8, C4 0 16, C5 16 16, G4 20 4")
         let exportFormat = try #require(ExportFileFormat.exportFileFormat(for: tag))
         let importFormat = try #require(ImportFileFormat.importFileFormat(for: tag))
-        let file = try exportFormat.write(works: [standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])]).file
+        let file = try exportFormat.write(works: [standardScoreWork(parts: [Part(name: "P", noteTable: noteTable)])]).file
         let work = try #require(importFormat.read(from: file).works.first)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
-        #expect(standardBeatParts(of: work)?.count == 1)
+        #expect(standardScoreParts(of: work)?.count == 1)
         expectNoteTablesMatch(part.mergedNoteTable, noteTable)
     }
 
@@ -60,9 +60,9 @@ extension ExportVoiceSplitterTests {
         let noteTable = try exportVoiceNotes("C4 0 16, E4 0 17, G4 0 19, C5 20 4")
         let exportFormat = try #require(ExportFileFormat.exportFileFormat(for: tag))
         let importFormat = try #require(ImportFileFormat.importFileFormat(for: tag))
-        let file = try exportFormat.write(works: [standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])]).file
+        let file = try exportFormat.write(works: [standardScoreWork(parts: [Part(name: "P", noteTable: noteTable)])]).file
         let work = try #require(importFormat.read(from: file).works.first)
-        let part = try #require(standardBeatParts(of: work)?.first)
+        let part = try #require(standardScoreParts(of: work)?.first)
 
         #expect(part.strands.count == 1)
         expectNoteTablesMatch(part.mergedNoteTable, noteTable)
@@ -105,7 +105,7 @@ extension ExportVoiceSplitterTests {
     @Test
     func write_barWhereEveryVoiceRests_showsOneRest() throws {
         let noteTable = try exportVoiceNotes("C5 0 16, C4 4 12, C5 32 16, C4 36 12")
-        let work = standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])
+        let work = standardScoreWork(parts: [Part(name: "P", noteTable: noteTable)])
 
         #expect(try writeABC(work).contains("V:V1\nc4|z4|c4|]"))
         #expect(try writeABC(work).contains("V:V2\nxC3|x4|xC3|]"))
@@ -113,14 +113,14 @@ extension ExportVoiceSplitterTests {
 
     @Test
     func write_dynamicWithinAHeldNote_splitsIt() throws {
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        try dynamicMap.insert(time: beat(1, 2), dynamic: #require(Dynamic(numberValue: Number(0.8))))
+        try dynamicMap.insert(time: scoreTime(1, 2), dynamic: #require(Dynamic(numberValue: Number(0.8))))
 
         let part = try Part(name: "P",
                             noteTable: exportVoiceNotes("C5 0 16, C4 0 8, D4 8 8"),
                             dynamicMap: dynamicMap)
-        let text = try writeABC(standardBeatWork(parts: [part]))
+        let text = try writeABC(standardScoreWork(parts: [part]))
 
         #expect(text.contains(/V:V1\nc2-!\w+!c2\|\]/))
         #expect(text.contains("V:V2\nC2D2|]"))
@@ -129,8 +129,8 @@ extension ExportVoiceSplitterTests {
     @Test
     func write_laterVoicesRests_areHidden() throws {
         let noteTable = try exportVoiceNotes("C5 0 4, D5 4 4, E5 8 8, C4 12 4, C5 16 16")
-        let work = standardBeatWork(parts: [Part(name: "P", noteTable: noteTable)])
-        let chords = try writeABC(standardBeatWork(parts: [Part(name: "P", noteTable: exportVoiceNotes("C5 0 4, D5 4 4"))]))
+        let work = standardScoreWork(parts: [Part(name: "P", noteTable: noteTable)])
+        let chords = try writeABC(standardScoreWork(parts: [Part(name: "P", noteTable: exportVoiceNotes("C5 0 4, D5 4 4"))]))
 
         #expect(try writeABC(work).contains("V:V2\nx3C|x4|]"))
         #expect(try writeMusicXML(work).components(separatedBy: "print-object=\"no\"").count == 3)

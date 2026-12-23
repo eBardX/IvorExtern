@@ -153,7 +153,7 @@ extension GuidoImporterOrnamentsTests {
     @Test
     func ornamentation_sign_keepsItsExecution() {
         var ornaments = Guido.Importer.Ornaments()
-        let execution = BeatNotes.OrnamentExecution(startNote: .partner)
+        let execution = ScoreNotes.OrnamentExecution(startNote: .partner)
 
         ornaments.ornamentExecution = execution
         ornaments.ornamentSign = .trill

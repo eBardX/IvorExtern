@@ -21,14 +21,14 @@ struct GuidoExporterTests {
 extension GuidoExporterTests {
     @Test
     func convert_arbitraryDuration_succeedsWithoutTupletReconstruction() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
         // Unlike ABC, `GMNDuration` accepts any non-zero rational — an
         // 11th-note has no tuplet marker to reconstruct because it doesn't
         // need one.
-        table.insert(attack: BeatTime(0), duration: BeatDuration(Number(numerator: 1, denominator: 11)), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(Number(numerator: 1, denominator: 11)), pitch: "C4")
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let score = try Guido.Exporter().convert(work)
         let notes = symbols(in: score).compactMap { symbol -> GMNNote? in
             guard case let .note(note) = symbol
@@ -42,15 +42,15 @@ extension GuidoExporterTests {
 
     @Test
     func convert_chordGrouping_differingDurationsSplitAndTie() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
         // Both written in one voice.
         let extras = Extras(elements: [Extra(name: Extra.exportVoice.name, values: [.int(1)])])
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4", extras: extras)
-        table.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "E4", extras: extras)
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4", extras: extras)
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(2), pitch: "E4", extras: extras)
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let score = try Guido.Exporter().convert(work)
         let symbols = symbols(in: score)
         let ties = symbols.compactMap { symbol -> String? in
@@ -69,12 +69,12 @@ extension GuidoExporterTests {
 
     @Test
     func convert_chordGrouping_sameStartAndDurationGroupIntoChord() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "E4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "E4")
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let score = try Guido.Exporter().convert(work)
         let chord = try #require(symbols(in: score).compactMap { symbol -> GMNChord? in
             guard case let .chord(chord) = symbol
@@ -88,17 +88,17 @@ extension GuidoExporterTests {
 
     @Test
     func convert_coincidentDynamicPair_emitsMark() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        try dynamicMap.insert(time: BeatTime(0), dynamic: #require(Dynamic(numberValue: Number(0.5))))
-        try dynamicMap.insert(time: BeatTime(0), dynamic: #require(Dynamic(numberValue: Number(0.8))))
+        try dynamicMap.insert(time: ScoreTime(0), dynamic: #require(Dynamic(numberValue: Number(0.5))))
+        try dynamicMap.insert(time: ScoreTime(0), dynamic: #require(Dynamic(numberValue: Number(0.8))))
 
         let part = Part(name: "", noteTable: table, dynamicMap: dynamicMap)
-        let score = try Guido.Exporter().convert(standardBeatWork(parts: [part]))
+        let score = try Guido.Exporter().convert(standardScoreWork(parts: [part]))
         let intensities = intensities(in: score)
 
         #expect(intensities.contains { $0.type == "ff" })
@@ -107,18 +107,18 @@ extension GuidoExporterTests {
 
     @Test
     func convert_distinctTimeDynamicPair_emitsDynamicRamp() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(3), pitch: "C4")
-        table.insert(attack: BeatTime(3), duration: BeatDuration(1), pitch: "D4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(3), pitch: "C4")
+        table.insert(attack: ScoreTime(3), duration: ScoreDuration(1), pitch: "D4")
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        dynamicMap.insert(time: BeatTime(0), dynamic: .p)
-        dynamicMap.insert(time: BeatTime(3), dynamic: .f)
+        dynamicMap.insert(time: ScoreTime(0), dynamic: .p)
+        dynamicMap.insert(time: ScoreTime(3), dynamic: .f)
 
         let part = Part(name: "", noteTable: table, dynamicMap: dynamicMap)
-        let score = try Guido.Exporter().convert(standardBeatWork(parts: [part]))
+        let score = try Guido.Exporter().convert(standardScoreWork(parts: [part]))
         let ramp = try #require(symbols(in: score).compactMap { symbol -> GMNDynamicRamp? in
             guard case let .tag(.dynamicRamp(ramp)) = symbol
             else { return nil }
@@ -144,18 +144,18 @@ extension GuidoExporterTests {
 
     @Test
     func convert_dynamicMarkExtra_emitsLiteralIntensityText() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        var dynamicMap = DynamicMap<BeatTime>()
+        var dynamicMap = DynamicMap<ScoreTime>()
 
-        dynamicMap.insert(time: BeatTime(0),
+        dynamicMap.insert(time: ScoreTime(0),
                           dynamic: .mp,
                           extras: Extras(elements: [Extra(name: Extra.dynamicMark.name, values: [.string("sfz")])]))
 
         let part = Part(name: "", noteTable: table, dynamicMap: dynamicMap)
-        let score = try Guido.Exporter().convert(standardBeatWork(parts: [part]))
+        let score = try Guido.Exporter().convert(standardScoreWork(parts: [part]))
         let intensities = intensities(in: score)
 
         #expect(intensities.contains { $0.type == "sfz" })
@@ -163,7 +163,7 @@ extension GuidoExporterTests {
 
     @Test
     func convert_emptyWork_producesNoVoices() throws {
-        let work = standardBeatWork(parts: [])
+        let work = standardScoreWork(parts: [])
         let score = try Guido.Exporter().convert(work)
 
         #expect(score.voices.isEmpty)
@@ -171,16 +171,16 @@ extension GuidoExporterTests {
 
     @Test
     func convert_fallbackPartName_roundTripsWithoutInstrument() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
         let parts = [Part(name: "Voice 1", noteTable: table), Part(name: "Bass", noteTable: table)]
-        let score = try Guido.Exporter().convert(standardBeatWork(parts: parts))
+        let score = try Guido.Exporter().convert(standardScoreWork(parts: parts))
         let work = try Guido.Importer().convert(score)
 
-        guard case let .standardBeat(imported, _, _, _) = work.content.cases
-        else { Issue.record("Expected standardBeat content"); return }
+        guard case let .standardScore(imported, _, _, _) = work.content.cases
+        else { Issue.record("Expected standardScore content"); return }
 
         #expect(imported.map(\.name) == ["Voice 1", "Bass"])
         #expect(imported.first?.instrumentTable.isEmpty == true)
@@ -188,11 +188,11 @@ extension GuidoExporterTests {
 
     @Test
     func convert_glissandoNote_exportsAtStartPitch() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), startPitch: "C4", endPitch: "G4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), startPitch: "C4", endPitch: "G4")
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let score = try Guido.Exporter().convert(work)
         let note = try #require(symbols(in: score).compactMap { symbol -> GMNNote? in
             guard case let .note(note) = symbol
@@ -206,16 +206,16 @@ extension GuidoExporterTests {
 
     @Test
     func convert_instrumentTable_recognizedName_emitsMidiProgram() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
-        let score = try Guido.Exporter().convert(standardBeatWork(parts: [part]))
+        let score = try Guido.Exporter().convert(standardScoreWork(parts: [part]))
         let instrument = try #require(instruments(in: score).first { $0.instrumentName == "Acoustic Grand Piano" })
 
         #expect(instrument.midi == 0)
@@ -223,16 +223,16 @@ extension GuidoExporterTests {
 
     @Test
     func convert_instrumentTable_unrecognizedName_omitsMidiProgram() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("Kazoo Ensemble"))
 
         let part = Part(name: "", noteTable: table, instrumentTable: instrumentTable)
-        let score = try Guido.Exporter().convert(standardBeatWork(parts: [part]))
+        let score = try Guido.Exporter().convert(standardScoreWork(parts: [part]))
         let instrument = try #require(instruments(in: score).first { $0.instrumentName == "Kazoo Ensemble" })
 
         #expect(instrument.midi == nil)
@@ -255,16 +255,16 @@ extension GuidoExporterTests {
 
     @Test
     func convert_multiPart_emitsOneVoicePerPart() throws {
-        var table1 = NoteTable<BeatTime, Pitch>()
+        var table1 = NoteTable<ScoreTime, Pitch>()
 
-        table1.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table1.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        var table2 = NoteTable<BeatTime, Pitch>()
+        var table2 = NoteTable<ScoreTime, Pitch>()
 
-        table2.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "G4")
+        table2.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "G4")
 
         let parts = [Part(name: "Lead", noteTable: table1), Part(name: "Bass", noteTable: table2)]
-        let score = try Guido.Exporter().convert(standardBeatWork(parts: parts))
+        let score = try Guido.Exporter().convert(standardScoreWork(parts: parts))
 
         #expect(score.voices.count == 2)
         #expect(determinePartName(score.voices[0]) == "Lead")
@@ -273,11 +273,11 @@ extension GuidoExporterTests {
 
     @Test
     func convert_noteCrossingBarline_splitsIntoTiedSegments() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(3), duration: BeatDuration(2), pitch: "C4")
+        table.insert(attack: ScoreTime(3), duration: ScoreDuration(2), pitch: "C4")
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let score = try Guido.Exporter().convert(work)
         let symbols = symbols(in: score)
         let notes = symbols.compactMap { symbol -> GMNNote? in
@@ -311,7 +311,7 @@ extension GuidoExporterTests {
 
     @Test
     func convert_onlySustainIsWritten() throws {
-        var table = PedalTable<BeatTime>()
+        var table = PedalTable<ScoreTime>()
 
         table.insert(time: 0, level: .down)
 
@@ -320,23 +320,23 @@ extension GuidoExporterTests {
 
     @Test
     func convert_repedal_writesOffThenOn() throws {
-        var sustain = PedalTable<BeatTime>()
+        var sustain = PedalTable<ScoreTime>()
 
         sustain.insert(time: 0, level: .down)
-        sustain.insert(time: beat(1, 4), level: .up)
-        sustain.insert(time: beat(1, 4), level: .down)
-        sustain.insert(time: beat(1, 2), level: .up)
+        sustain.insert(time: scoreTime(1, 4), level: .up)
+        sustain.insert(time: scoreTime(1, 4), level: .down)
+        sustain.insert(time: scoreTime(1, 2), level: .up)
 
         #expect(try guidoExportedPedalKinds([.sustain: sustain]) == [.on, .off, .on, .off])
     }
 
     @Test
     func convert_shortFinalMeasure_isRestFilled() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: dur(1, 4), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: dur(1, 4), pitch: "C4")
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let score = try Guido.Exporter().convert(work)
 
         #expect(symbols(in: score).contains { if case .rest = $0 { true } else { false } })
@@ -344,11 +344,11 @@ extension GuidoExporterTests {
 
     @Test
     func convert_singleNote_emitsNoteSymbol() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let score = try Guido.Exporter().convert(work)
         let note = try #require(symbols(in: score).compactMap { symbol -> GMNNote? in
             guard case let .note(note) = symbol
@@ -366,14 +366,14 @@ extension GuidoExporterTests {
     func convert_tempoMap_emitsTempoTag() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: BeatTime(0), tempo: Tempo(144))
+        tempoMap.insert(scoreTime: ScoreTime(0), tempo: Tempo(144))
 
         // Guido has no header separate from its voices — unlike ABC's `Q:`
         // field, a `\tempo` tag has to live in a voice, so at least one part
         // (even an empty one) is required for the tempo to have anywhere to
         // attach.
         let work = Work(name: "Test",
-                        content: .standardBeat([Part(name: "", noteTable: NoteTable())], tempoMap, MeterTable(), KeyTable()),
+                        content: .standardScore([Part(name: "", noteTable: NoteTable())], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
         let score = try Guido.Exporter().convert(work)
@@ -389,11 +389,11 @@ extension GuidoExporterTests {
 
     @Test
     func convert_threshold_partialLevelsCollapse() throws {
-        var sustain = PedalTable<BeatTime>()
+        var sustain = PedalTable<ScoreTime>()
 
         sustain.insert(time: 0, level: Pedal.Level(Number(numerator: 3, denominator: 4)))
-        sustain.insert(time: beat(1, 4), level: .down)
-        sustain.insert(time: beat(1, 2), level: Pedal.Level(Number(numerator: 1, denominator: 4)))
+        sustain.insert(time: scoreTime(1, 4), level: .down)
+        sustain.insert(time: scoreTime(1, 2), level: Pedal.Level(Number(numerator: 1, denominator: 4)))
 
         #expect(try guidoExportedPedalKinds([.sustain: sustain]) == [.on, .off])
     }
@@ -413,7 +413,7 @@ extension GuidoExporterTests {
     @Test
     func convert_wrongPitchNotation_throwsUnsupportedPitchNotation() {
         let work = Work(name: "Test",
-                        content: .keyboardBeat([], TempoMap(), MeterTable(), KeyTable()),
+                        content: .keyboardScore([], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -457,21 +457,21 @@ extension GuidoExporterTests {
 
     @Test
     func roundTrip_articulationAndSlur_preservesFlags() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(0),
+                     duration: ScoreDuration(1),
                      pitch: "C4",
                      extras: Extras(elements: [Extra(name: Extra.accent.name, values: []),
                                                Extra(name: Extra.slurStart.name, values: [.string("1")])]))
-        table.insert(attack: BeatTime(1),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(1),
+                     duration: ScoreDuration(1),
                      pitch: "D4",
                      extras: Extras(elements: [Extra(name: Extra.slurEnd.name, values: [.string("1")])]))
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Articulation",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -479,7 +479,7 @@ extension GuidoExporterTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(standardScoreParts(of: recovered)?.first)
 
         var flags: [(accent: Bool, slurStart: String?, slurEnd: String?)] = []
 
@@ -517,15 +517,15 @@ extension GuidoExporterTests {
 
     @Test
     func roundTrip_chord_preservesSimultaneousNotes() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "E4")
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "G4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "E4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Chord",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -533,7 +533,7 @@ extension GuidoExporterTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(standardScoreParts(of: recovered)?.first)
 
         expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
@@ -543,7 +543,7 @@ extension GuidoExporterTests {
         let work = try transposingWork([(0, .clarinetInA)], keys: [], pitches: [.c4, "Eb4"])
         let file = try Guido.Exporter().write(works: [work], as: .gmn)
         let back = try #require(try Guido.Importer().read(from: file, as: .gmn).first)
-        let part = try #require(standardBeatParts(of: back)?.first)
+        let part = try #require(standardScoreParts(of: back)?.first)
 
         #expect(back.instrument(in: part, at: .zero).origin?.catalogID == "clarinet-in-a")
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, "Eb4"])
@@ -563,10 +563,10 @@ extension GuidoExporterTests {
     @Test
     func roundTrip_info_preservesWhatGuidoCanHold() throws {
         let work = Work(name: "Aubade: Dawn Song: Morning Piece",
-                        content: .standardBeat([Part(name: "", noteTable: NoteTable())],
-                                               TempoMap(),
-                                               MeterTable(),
-                                               KeyTable()),
+                        content: .standardScore([Part(name: "", noteTable: NoteTable())],
+                                                TempoMap(),
+                                                MeterTable(),
+                                                KeyTable()),
                         info: sampleGuidoInfo(),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
@@ -591,17 +591,17 @@ extension GuidoExporterTests {
 
     @Test
     func roundTrip_instrumentTable_preservesRecognizedName() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
-        instrumentTable.insert(time: BeatTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
+        instrumentTable.insert(time: ScoreTime(0), instrumentID: instrumentID("Acoustic Grand Piano"))
 
         let part = Part(name: "Piano", noteTable: table, instrumentTable: instrumentTable)
         let work = Work(name: "Instrument",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -609,7 +609,7 @@ extension GuidoExporterTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(standardScoreParts(of: recovered)?.first)
 
         #expect(instrumentNames(recoveredPart.instrumentTable, in: recovered).contains("Acoustic Grand Piano"))
     }
@@ -679,17 +679,17 @@ extension GuidoExporterTests {
     // here.
     @Test
     func roundTrip_multiPart_preservesEachPartsNotes() throws {
-        var table1 = NoteTable<BeatTime, Pitch>()
+        var table1 = NoteTable<ScoreTime, Pitch>()
 
-        table1.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table1.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        var table2 = NoteTable<BeatTime, Pitch>()
+        var table2 = NoteTable<ScoreTime, Pitch>()
 
-        table2.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "G3")
+        table2.insert(attack: ScoreTime(0), duration: ScoreDuration(2), pitch: "G3")
 
         let parts = [Part(name: "Lead", noteTable: table1), Part(name: "Bass", noteTable: table2)]
         let work = Work(name: "MultiPart",
-                        content: .standardBeat(parts, TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore(parts, TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -697,7 +697,7 @@ extension GuidoExporterTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let recoveredParts = try #require(standardBeatParts(of: recovered))
+        let recoveredParts = try #require(standardScoreParts(of: recovered))
 
         #expect(recoveredParts.count == 2)
 
@@ -710,13 +710,13 @@ extension GuidoExporterTests {
 
     @Test
     func roundTrip_noteCrossingBarline_preservesTotalDuration() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(3), duration: BeatDuration(2), pitch: "C4")
+        table.insert(attack: ScoreTime(3), duration: ScoreDuration(2), pitch: "C4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Tie",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -724,7 +724,7 @@ extension GuidoExporterTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(standardScoreParts(of: recovered)?.first)
 
         // The tied halves recombine on import into a single note spanning
         // the original attack and duration — barring is a synthesized
@@ -734,15 +734,15 @@ extension GuidoExporterTests {
 
     @Test
     func roundTrip_notes_preservesAttackDurationAndPitch() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(1), duration: BeatDuration(2), pitch: "E4")
-        table.insert(attack: BeatTime(3), duration: BeatDuration(1), pitch: "G4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(2), pitch: "E4")
+        table.insert(attack: ScoreTime(3), duration: ScoreDuration(1), pitch: "G4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Notes",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -750,7 +750,7 @@ extension GuidoExporterTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(standardScoreParts(of: recovered)?.first)
 
         expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
@@ -762,7 +762,7 @@ extension GuidoExporterTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let notes = try notes(in: #require(standardBeatParts(of: recovered)?.first))
+        let notes = try notes(in: #require(standardScoreParts(of: recovered)?.first))
 
         #expect(meterSummary(recovered.meterTable) == ["pickup 1/4", "0 3/4", "5/4 4/4", "2 3/4"])
         #expect(notes.map(\.attack) == [.zero])
@@ -771,34 +771,34 @@ extension GuidoExporterTests {
 
     @Test
     func roundTrip_overlappingNotes_keepANoteUnderAHeldNote() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "C4")
-        table.insert(attack: BeatTime(1), duration: BeatDuration(1), pitch: "E4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(2), pitch: "C4")
+        table.insert(attack: ScoreTime(1), duration: ScoreDuration(1), pitch: "E4")
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let recovered = try roundTrip(work,
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let part = try #require(standardBeatParts(of: recovered)?.first)
+        let part = try #require(standardScoreParts(of: recovered)?.first)
 
         expectNoteTablesMatch(part.mergedNoteTable, table)
     }
 
     @Test
     func roundTrip_overlappingNotes_keepTheirTimes() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
-        table.insert(attack: BeatTime(0), duration: BeatDuration(2), pitch: "E4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(2), pitch: "E4")
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let recovered = try roundTrip(work,
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let part = try #require(standardBeatParts(of: recovered)?.first)
+        let part = try #require(standardScoreParts(of: recovered)?.first)
 
         expectNoteTablesMatch(part.mergedNoteTable, table)
     }
@@ -811,14 +811,14 @@ extension GuidoExporterTests {
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
 
-        try expectNoteTablesMatch(#require(standardBeatParts(of: recovered)?.first).mergedNoteTable,
-                                  #require(standardBeatParts(of: work)?.first).mergedNoteTable)
+        try expectNoteTablesMatch(#require(standardScoreParts(of: recovered)?.first).mergedNoteTable,
+                                  #require(standardScoreParts(of: work)?.first).mergedNoteTable)
     }
 
     @Test
     func roundTrip_pedals() throws {
         let work = try readGuido(Fixtures.pedalGuido)
-        let pedals = try pedalSummary(standardBeatParts(of: work))
+        let pedals = try pedalSummary(standardScoreParts(of: work))
 
         #expect(pedals == [.sustain: ["down @ 0", "up @ 2", "down @ 2", "up @ 3"]])
 
@@ -827,29 +827,29 @@ extension GuidoExporterTests {
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
 
-        #expect(try pedalSummary(standardBeatParts(of: recovered)) == pedals)
+        #expect(try pedalSummary(standardScoreParts(of: recovered)) == pedals)
     }
 
     @Test
     func roundTrip_pizzicatoVariants_preservesTypes() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(0),
+                     duration: ScoreDuration(1),
                      pitch: "C4",
                      extras: Extras(elements: [.pizzicato]))
-        table.insert(attack: BeatTime(1),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(1),
+                     duration: ScoreDuration(1),
                      pitch: "D4",
                      extras: Extras(elements: [Extra(name: Extra.articulation.name, values: [.string("snapPizzicato")])]))
-        table.insert(attack: BeatTime(2),
-                     duration: BeatDuration(1),
+        table.insert(attack: ScoreTime(2),
+                     duration: ScoreDuration(1),
                      pitch: "E4",
                      extras: Extras(elements: [Extra(name: Extra.articulation.name, values: [.string("bow")])]))
 
         let part = Part(name: "Violin", noteTable: table)
         let work = Work(name: "Pizzicato",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -857,7 +857,7 @@ extension GuidoExporterTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(standardScoreParts(of: recovered)?.first)
 
         var flags: [(pizzicato: Bool, articulation: String?)] = []
 
@@ -877,15 +877,15 @@ extension GuidoExporterTests {
     func roundTrip_tempo_preservesFlatValue() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: BeatTime(0), tempo: Tempo(96))
+        tempoMap.insert(scoreTime: ScoreTime(0), tempo: Tempo(96))
 
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Tempo",
-                        content: .standardBeat([part], tempoMap, MeterTable(), KeyTable()),
+                        content: .standardScore([part], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -895,24 +895,24 @@ extension GuidoExporterTests {
                                       fileFormat: .gmn)
         let recoveredTempoMap = try #require(recovered.tempoMap)
 
-        #expect(recoveredTempoMap[BeatTime(0)] == Tempo(96))
+        #expect(recoveredTempoMap[ScoreTime(0)] == Tempo(96))
     }
 
     @Test
     func roundTrip_tempoText_preservesLabel() throws {
         var tempoMap = TempoMap()
 
-        tempoMap.insert(beatTime: BeatTime(0),
+        tempoMap.insert(scoreTime: ScoreTime(0),
                         tempo: Tempo(120),
                         extras: Extras(elements: [Extra(name: Extra.tempoText.name, values: [.string("Allegro")])]))
 
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "TempoText",
-                        content: .standardBeat([part], tempoMap, MeterTable(), KeyTable()),
+                        content: .standardScore([part], tempoMap, MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -924,7 +924,7 @@ extension GuidoExporterTests {
 
         var foundText: String?
 
-        for entry in recoveredTempoMap where entry.beatTime == BeatTime(0) {
+        for entry in recoveredTempoMap where entry.scoreTime == ScoreTime(0) {
             foundText = stringValue(entry.extras, .tempoText)
         }
 
@@ -936,19 +936,19 @@ extension GuidoExporterTests {
     // non-zero rational directly — no tuplet reconstruction is needed.
     @Test
     func roundTrip_tripletNotes_preservesDurations() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(Number(numerator: 1, denominator: 3)), pitch: "C4")
-        table.insert(attack: BeatTime(Number(numerator: 1, denominator: 3)),
-                     duration: BeatDuration(Number(numerator: 1, denominator: 3)),
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(Number(numerator: 1, denominator: 3)), pitch: "C4")
+        table.insert(attack: ScoreTime(Number(numerator: 1, denominator: 3)),
+                     duration: ScoreDuration(Number(numerator: 1, denominator: 3)),
                      pitch: "D4")
-        table.insert(attack: BeatTime(Number(numerator: 2, denominator: 3)),
-                     duration: BeatDuration(Number(numerator: 1, denominator: 3)),
+        table.insert(attack: ScoreTime(Number(numerator: 2, denominator: 3)),
+                     duration: ScoreDuration(Number(numerator: 1, denominator: 3)),
                      pitch: "E4")
 
         let part = Part(name: "Piano", noteTable: table)
         let work = Work(name: "Triplet",
-                        content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                        content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                         instruments: testInstruments(),
                         defaultInstrumentID: vanillaID)
 
@@ -956,7 +956,7 @@ extension GuidoExporterTests {
                                       exporter: Guido.Exporter(),
                                       importer: Guido.Importer(),
                                       fileFormat: .gmn)
-        let recoveredPart = try #require(standardBeatParts(of: recovered)?.first)
+        let recoveredPart = try #require(standardScoreParts(of: recovered)?.first)
 
         expectNoteTablesMatch(recoveredPart.mergedNoteTable, table)
     }
@@ -976,10 +976,10 @@ extension GuidoExporterTests {
     @Test
     func write_info_writesLeadingTagsOfFirstVoice() throws {
         let score = try Guido.Exporter().convert(Work(name: "Sketch",
-                                                      content: .standardBeat([Part(name: "", noteTable: NoteTable())],
-                                                                             TempoMap(),
-                                                                             MeterTable(),
-                                                                             KeyTable()),
+                                                      content: .standardScore([Part(name: "", noteTable: NoteTable())],
+                                                                              TempoMap(),
+                                                                              MeterTable(),
+                                                                              KeyTable()),
                                                       info: sampleGuidoInfo(),
                                                       instruments: testInstruments(),
                                                       defaultInstrumentID: vanillaID))
@@ -1008,14 +1008,14 @@ extension GuidoExporterTests {
 
     @Test
     func write_instrumentNameExtra_namesInstrumentTag() throws {
-        var instrumentTable = InstrumentTable<BeatTime>()
+        var instrumentTable = InstrumentTable<ScoreTime>()
 
         instrumentTable.insert(time: .zero,
                                instrumentID: instrumentID("Flauto 1"))
 
-        let part = Part<BeatTime, Pitch>(name: "", noteTable: NoteTable(), instrumentTable: instrumentTable)
+        let part = Part<ScoreTime, Pitch>(name: "", noteTable: NoteTable(), instrumentTable: instrumentTable)
         let score = try Guido.Exporter().convert(Work(name: "",
-                                                      content: .standardBeat([part], TempoMap(), MeterTable(), KeyTable()),
+                                                      content: .standardScore([part], TempoMap(), MeterTable(), KeyTable()),
                                                       instruments: testInstruments(),
                                                       defaultInstrumentID: vanillaID))
 
@@ -1036,7 +1036,7 @@ extension GuidoExporterTests {
 
     @Test
     func write_multipleWorks_throwsMultipleWorksNotSupported() {
-        let works = [standardBeatWork(parts: []), standardBeatWork(parts: [])]
+        let works = [standardScoreWork(parts: []), standardScoreWork(parts: [])]
 
         #expect(throws: Guido.Error.self) {
             try Guido.Exporter().write(works: works, as: .gmn)
@@ -1057,11 +1057,11 @@ extension GuidoExporterTests {
 
     @Test
     func write_singleWork_succeeds() throws {
-        var table = NoteTable<BeatTime, Pitch>()
+        var table = NoteTable<ScoreTime, Pitch>()
 
-        table.insert(attack: BeatTime(0), duration: BeatDuration(1), pitch: "C4")
+        table.insert(attack: ScoreTime(0), duration: ScoreDuration(1), pitch: "C4")
 
-        let work = standardBeatWork(parts: [Part(name: "", noteTable: table)])
+        let work = standardScoreWork(parts: [Part(name: "", noteTable: table)])
         let file = try Guido.Exporter().write(works: [work], as: .gmn)
 
         #expect(file.regularFileContents != nil)
@@ -1070,7 +1070,7 @@ extension GuidoExporterTests {
     @Test
     func write_unsupportedFormat_throws() {
         #expect(throws: Guido.Error.self) {
-            try Guido.Exporter().write(works: [standardBeatWork(parts: [])], as: .midi)
+            try Guido.Exporter().write(works: [standardScoreWork(parts: [])], as: .midi)
         }
     }
 }

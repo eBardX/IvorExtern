@@ -35,7 +35,7 @@ extension PartFunctionsTests {
 
     @Test
     func fillEmptyPartNames_noParts_returnsEmpty() {
-        #expect(fillEmptyPartNames([Part<BeatTime, Pitch>]()).isEmpty)
+        #expect(fillEmptyPartNames([Part<ScoreTime, Pitch>]()).isEmpty)
     }
 
     @Test

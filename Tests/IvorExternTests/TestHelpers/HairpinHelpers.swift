@@ -14,18 +14,18 @@ internal func builtDynamicLevels(_ events: [DynamicEvent]) -> [DynamicLevel] {
 }
 
 internal func dynamicLevels(_ levels: [(Number, Dynamic)]) -> [DynamicLevel] {
-    levels.map { DynamicLevel(time: BeatTime($0.0), dynamic: $0.1) }
+    levels.map { DynamicLevel(time: ScoreTime($0.0), dynamic: $0.1) }
 }
 
 internal func hairpinEvent(_ direction: DynamicEvent.Direction,
                            _ start: Number,
                            _ end: Number) -> DynamicEvent {
-    DynamicEvent(beatTime: BeatTime(start), kind: .hairpin(direction: direction, end: BeatTime(end)))
+    DynamicEvent(scoreTime: ScoreTime(start), kind: .hairpin(direction: direction, end: ScoreTime(end)))
 }
 
 internal func markEvent(_ time: Number,
                         _ dynamic: Dynamic) -> DynamicEvent {
-    DynamicEvent(beatTime: BeatTime(time), kind: .mark(dynamic))
+    DynamicEvent(scoreTime: ScoreTime(time), kind: .mark(dynamic))
 }
 
 internal func hairpinABC(_ item: HairpinItem) -> String {
@@ -95,20 +95,20 @@ internal func hairpinNoteXML(voice: Int,
 }
 
 // Each entry as its time, in quarter notes, and its level.
-internal func hairpinSummary(_ dynamicMap: DynamicMap<BeatTime>) -> [String] {
+internal func hairpinSummary(_ dynamicMap: DynamicMap<ScoreTime>) -> [String] {
     let names: [Dynamic: String] = [.pp: "pp", .p: "p", .mf: "mf", .f: "f", .ff: "ff", .fff: "fff", .ffff: "ffff"]
 
-    return dynamicMap.map { "\(BeatTime($0.time.numberValue * 4).plain) \(names[$0.dynamic] ?? $0.dynamic.plain)" }
+    return dynamicMap.map { "\(ScoreTime($0.time.numberValue * 4).plain) \(names[$0.dynamic] ?? $0.dynamic.plain)" }
 }
 
 internal func hairpinLevels(_ format: HairpinFormat,
                             _ items: [HairpinItem]) throws -> [String] {
     let part = switch format {
     case .abc:
-        try #require(standardBeatParts(of: readABC("X:1\nT:T\nL:1/4\nK:C\n" + items.map(hairpinABC).joined(separator: " ")))?.first)
+        try #require(standardScoreParts(of: readABC("X:1\nT:T\nL:1/4\nK:C\n" + items.map(hairpinABC).joined(separator: " ")))?.first)
 
     case .guido:
-        try #require(standardBeatParts(of: readGuido("[ " + items.map(hairpinGuido).joined(separator: " ") + " ]"))?.first)
+        try #require(standardScoreParts(of: readGuido("[ " + items.map(hairpinGuido).joined(separator: " ") + " ]"))?.first)
 
     case .musicXML:
         try onlyMusicXMLPart(hairpinMusicXML("<attributes><divisions>1</divisions></attributes>"
@@ -121,13 +121,13 @@ internal func hairpinLevels(_ format: HairpinFormat,
 // A whole note's worth of quarter notes, then one more, out to `format` and back.
 internal func hairpinRoundTrip(_ format: HairpinFormat,
                                _ entries: [(Number, Dynamic)]) throws -> [String] {
-    var noteTable = NoteTable<BeatTime, Pitch>()
+    var noteTable = NoteTable<ScoreTime, Pitch>()
 
     for index in 0...4 {
-        noteTable.insert(attack: BeatTime(Number(numerator: index, denominator: 4)), duration: dur(1, 4), pitch: "C4")
+        noteTable.insert(attack: ScoreTime(Number(numerator: index, denominator: 4)), duration: dur(1, 4), pitch: "C4")
     }
 
-    let work = standardBeatWork(parts: [Part(name: "", noteTable: noteTable, dynamicMap: makeDynamicMap(entries))])
+    let work = standardScoreWork(parts: [Part(name: "", noteTable: noteTable, dynamicMap: makeDynamicMap(entries))])
     let recovered = switch format {
     case .abc:
         try readABC(writeABC(work))
@@ -139,7 +139,7 @@ internal func hairpinRoundTrip(_ format: HairpinFormat,
         try roundTrip(work, exporter: MusicXML.Exporter(), importer: MusicXML.Importer(), fileFormat: .musicXML)
     }
 
-    return try hairpinSummary(#require(standardBeatParts(of: recovered)?.first).dynamicMap)
+    return try hairpinSummary(#require(standardScoreParts(of: recovered)?.first).dynamicMap)
 }
 
 // A quarter note at each of `marks`, which is a level, other mark or words, or nothing.
@@ -181,11 +181,11 @@ internal func wordsEvent(_ words: String,
                          _ direction: DynamicEvent.Direction,
                          _ time: Number,
                          staff: UInt? = nil) -> DynamicEvent {
-    DynamicEvent(beatTime: BeatTime(time), kind: .words(words, direction: direction), staff: staff)
+    DynamicEvent(scoreTime: ScoreTime(time), kind: .words(words, direction: direction), staff: staff)
 }
 
 // The ramps among the shapes of `dynamicMap`.
-internal func dynamicRamps(_ dynamicMap: DynamicMap<BeatTime>) -> [DynamicShape.Ramp] {
+internal func dynamicRamps(_ dynamicMap: DynamicMap<ScoreTime>) -> [DynamicShape.Ramp] {
     DynamicShape.shapes(of: dynamicMap).compactMap {
         guard case let .ramp(ramp) = $0
         else { return nil }

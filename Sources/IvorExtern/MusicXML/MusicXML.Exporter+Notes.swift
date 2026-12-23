@@ -23,7 +23,7 @@ extension MusicXML.Exporter {
                                           hidesRests: Bool = false,
                                           writer: OrnamentWriter) throws(MusicXML.Error) -> [MXLMusicItem] {
         let slice = piece.slice
-        let segmentDuration = BeatDuration(slice.end.numberValue - slice.start.numberValue)
+        let segmentDuration = ScoreDuration(slice.end.numberValue - slice.start.numberValue)
         let mxlDuration = convertToMusicXMLDivisions(segmentDuration, divisions).require()
 
         guard !slice.tones.isEmpty
@@ -84,7 +84,7 @@ extension MusicXML.Exporter {
     // is released. A chord's beams go on its first note only.
     private static func _makeNoteItems(piece: ExportPiece,
                                        duration: MXLPositiveDivisions,
-                                       segmentDuration: BeatDuration,
+                                       segmentDuration: ScoreDuration,
                                        writer: OrnamentWriter) throws(MusicXML.Error) -> [MXLMusicItem] {
         let slice = piece.slice
         let flagCount = piece.noteValue.map(convertToFlagCount) ?? convertToFlagCount(segmentDuration)

@@ -15,7 +15,7 @@ extension WrittenPart {
         // MARK: Internal Instance Properties
 
         internal let pitch: Pitch
-        internal let time: BeatTime
+        internal let time: ScoreTime
     }
 }
 
