@@ -67,7 +67,8 @@ internal import XestiTools
 // (its home staff); `voiceInstrumentEvents` holds, for each of its pitched
 // notes, its attack and the `<instrument>` it names, if any; and
 // `instrumentChangeEvents` holds each `<instrument-change>` in a `<sound>`,
-// by the `<score-instrument>` it names, whatever voice it's in.
+// by the `<score-instrument>` it names, whatever voice it's in, and what it
+// makes of that instrument, if it says.
 //
 // `pendingWedges`, keyed by a wedge's optional `number` exactly as
 // MusicXML itself distinguishes concurrent wedges, holds an open wedge's
@@ -105,7 +106,7 @@ extension MusicXML.Importer {
         internal var harpMuffleEvents: [(scoreTime: ScoreTime, muffle: HarpMuffle)] = []
         internal var harpPedalEvents: [(scoreTime: ScoreTime, changes: HarpPedals.Changes, isDiagram: Bool)] = []
         internal var hiddenRests: [String?: ScoreTime] = [:]
-        internal var instrumentChangeEvents: [(scoreTime: ScoreTime, id: String)] = []
+        internal var instrumentChangeEvents: [InstrumentChange] = []
         internal var isConcertScore = false
         internal var keyEvents: [(scoreTime: ScoreTime, key: Key)] = []
         internal var lastChords: [String?: (duration: ScoreDuration, tones: [ToneRef])] = [:]
@@ -212,25 +213,17 @@ extension MusicXML.Importer.Context {
                                      muffle: muffle))
         }
 
-        var words: [String] = []
-
         for kind in direction.kind {
-            switch kind.content {
-            case let .harpPedals(harpPedals):
-                harpPedalEvents.append((scoreTime: scoreTime,
-                                        changes: convertToHarpPedalChanges(harpPedals),
-                                        isDiagram: true))
+            guard case let .harpPedals(harpPedals) = kind.content
+            else { continue }
 
-            case let .words(text):
-                words.append(text.value)
-
-            default:
-                break
-            }
+            harpPedalEvents.append((scoreTime: scoreTime,
+                                    changes: convertToHarpPedalChanges(harpPedals),
+                                    isDiagram: true))
         }
 
         if muffle == nil,
-           let changes = convertToHarpPedalChanges(text: words.joined(separator: " ")) {
+           let changes = convertToHarpPedalChanges(text: direction.joinedWords) {
             harpPedalEvents.append((scoreTime: scoreTime,
                                     changes: changes,
                                     isDiagram: false))
@@ -238,11 +231,16 @@ extension MusicXML.Importer.Context {
     }
 
     // Records each `<instrument-change>` in `sound`, as taking effect at
-    // `scoreTime`.
+    // `scoreTime`, with the `<midi-instrument>` beside it for the same
+    // instrument.
     internal mutating func recordInstrumentChanges(_ sound: MXLSound,
                                                    at scoreTime: ScoreTime) {
         for case let change? in sound.group.map(\.instrumentChange) {
-            instrumentChangeEvents.append((scoreTime: scoreTime, id: change.id))
+            let midiInstrument = sound.group.lazy.compactMap(\.midiInstrument).first { $0.id == change.id }
+
+            instrumentChangeEvents.append(MusicXML.Importer.InstrumentChange(scoreTime: scoreTime,
+                                                                             id: change.id,
+                                                                             replacement: .init(change, midiInstrument: midiInstrument)))
         }
     }
 

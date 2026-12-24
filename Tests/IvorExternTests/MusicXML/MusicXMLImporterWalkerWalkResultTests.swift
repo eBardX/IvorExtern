@@ -32,7 +32,7 @@ extension MusicXMLImporterWalkerWalkResultTests {
                                                              harpPedalEvents: [(scoreTime: .zero,
                                                                                 changes: HarpPedals.Changes([.c: .sharp]),
                                                                                 isDiagram: true)],
-                                                             instrumentChangeEvents: [(scoreTime: .zero, id: "P1-I2")],
+                                                             instrumentChangeEvents: [.init(scoreTime: .zero, id: "P1-I2")],
                                                              keyEvents: [(scoreTime: .zero, key: key(2, .major))],
                                                              panEvents: [(scoreTime: .zero, pan: .center)],
                                                              part: part,

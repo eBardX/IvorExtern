@@ -29,9 +29,11 @@ extension ExternWarningKindTests {
         #expect(ExternWarning.Kind.ignoredConcertTranspose.rawValue == "ignoredConcertTranspose")
         #expect(ExternWarning.Kind.ignoredScoreLayout.rawValue == "ignoredScoreLayout")
         #expect(ExternWarning.Kind.ignoredVolumeChange.rawValue == "ignoredVolumeChange")
+        #expect(ExternWarning.Kind.lostContent.rawValue == "lostContent")
         #expect(ExternWarning.Kind.mismatchedStrandTransposition.rawValue == "mismatchedStrandTransposition")
         #expect(ExternWarning.Kind.mixedStrandInstruments.rawValue == "mixedStrandInstruments")
         #expect(ExternWarning.Kind.movedFigureAfterNote.rawValue == "movedFigureAfterNote")
+        #expect(ExternWarning.Kind.repairedContent.rawValue == "repairedContent")
         #expect(ExternWarning.Kind.roundedNoteLength.rawValue == "roundedNoteLength")
         #expect(ExternWarning.Kind.splitArpeggio.rawValue == "splitArpeggio")
     }

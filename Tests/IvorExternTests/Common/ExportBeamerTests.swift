@@ -25,6 +25,20 @@ extension ExportBeamerTests {
         #expect(try exportBeams(meter, lengths, eighthsInPairs: true) == expected)
     }
 
+    // A quarter at a time, from the start of each run.
+    @Test(arguments: [("1/8 1/8 1/8 1/8 1/8", "b e b e -"),
+                      ("1/8 r1/8 1/8 1/8", "- - b e"),
+                      ("1/8 1/4 1/8 1/8", "- - b e"),
+                      ("1/16 1/16 1/8 1/16 1/16 1/16 1/16", "bb ce e bb cc cc ee"),
+                      ("1/8 3/16 1/8 1/8", "b e b e"),
+                      ("3/16 1/16 1/8", "b e< -"),
+                      ("1/12 1/12 1/12 1/8 1/8", "b c e b e"),
+                      ("1/4 1/2", "- -")])
+    func beamed_freeMeter_countsQuartersFromEachRun(lengths: String,
+                                                    expected: String) throws {
+        #expect(try exportBeams("free", lengths) == expected)
+    }
+
     // Each beam of each note: `b`egin, `c`ontinue, `e`nd, or a hook `>` or
     // `<`; `-` for a note or rest with none.
     @Test(arguments: [("4/4", "1/8 1/8 1/8 1/8 1/8 1/8 1/8 1/8", "b c c e b c c e"),
@@ -42,7 +56,7 @@ extension ExportBeamerTests {
                       ("7/8", "1/8 1/8 1/8 1/8 1/8 1/8 1/8", "b e b e b c e"),
                       ("3+2+2/8", "1/8 1/8 1/8 1/8 1/8 1/8 1/8", "b c e b e b e"),
                       ("2+2/8", "1/8 1/8 1/8 1/8", "b e b e"),
-                      ("free", "1/8 1/8", "- -")])
+                      ("free", "1/8 1/8", "b e")])
     func beamed_groupsFollowTheMeter(meter: String,
                                      lengths: String,
                                      expected: String) throws {

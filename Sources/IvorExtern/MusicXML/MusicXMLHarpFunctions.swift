@@ -14,7 +14,6 @@ internal import IvorTuning
 // strings.
 internal func convertToHarpMuffle(_ direction: MXLDirection) -> HarpMuffle? {
     var hasDamp = false
-    var words: [String] = []
 
     for kind in direction.kind {
         switch kind.content {
@@ -24,9 +23,6 @@ internal func convertToHarpMuffle(_ direction: MXLDirection) -> HarpMuffle? {
         case .dampAll:
             return .all
 
-        case let .words(text):
-            words.append(text.value)
-
         default:
             break
         }
@@ -35,7 +31,7 @@ internal func convertToHarpMuffle(_ direction: MXLDirection) -> HarpMuffle? {
     guard hasDamp
     else { return nil }
 
-    switch try? HarpMuffle(parsing: words.joined(separator: " ")) {
+    switch try? HarpMuffle(parsing: direction.joinedWords) {
     case let .some(muffle) where muffle != .all && muffle != .bassWire:
         return muffle
 
@@ -146,7 +142,7 @@ internal func makeMusicXMLHarpMuffleDirections(_ table: HarpMuffleTable<ScoreTim
 
         case .range,
              .strings:
-            [.damp(mark), .words(MXLFormattedTextID(value: entry.muffle.description))]
+            [.damp(mark), .text(entry.muffle.description)]
         }
 
         return (entry.time, MXLDirection(kind: contents.map { MXLDirection.Kind(content: $0) },
@@ -182,7 +178,7 @@ internal func makeMusicXMLHarpPedalDirections(_ table: HarpPedalTable<ScoreTime>
            !changes.isEmpty {
             let text = harpPedalChangeLines(changes).joined(separator: "\n")
 
-            directions.append((entry.time, _makeDirection(.words(MXLFormattedTextID(value: text)), staff)))
+            directions.append((entry.time, _makeDirection(.text(text), staff)))
         }
     }
 

@@ -270,7 +270,7 @@ extension ExportLayout {
         var best = (clef: lead, count: -1)
 
         for clef in [lead] + profile.clefs.filter({ $0 != lead }) {
-            let pitches = WrittenPart.readsAtPitch(clef.rawValue, profile: profile) ? concert : written
+            let pitches = profile.readsAtPitch(in: clef) ? concert : written
             let count = pitches.count { positions.contains(clef.staffPosition(of: $0)) }
 
             if count * 2 > pitches.count {

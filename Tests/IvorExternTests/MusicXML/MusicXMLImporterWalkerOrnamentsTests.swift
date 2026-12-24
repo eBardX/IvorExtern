@@ -296,6 +296,16 @@ extension MusicXMLImporterWalkerOrnamentsTests {
     }
 
     @Test
+    func trill_accelerate_speedsUpByTheUsualAmount() throws {
+        let items = ["yes", "no"].map { mxlNote("C", 4, 4, notations: "<ornaments><trill-mark accelerate=\"\($0)\"/></ornaments>") }
+        let part = try musicXMLImportedPart(items)
+
+        #expect(part.mergedNoteTable.map { $0.ornamentation?.ornament?.execution?.acceleration }
+            == [RenderingDefaults.ornamentAcceleration, nil])
+        #expect(try musicXMLImportWarnings(items).isEmpty)
+    }
+
+    @Test
     func trill_accidentalMark_isTheWrittenPartner() throws {
         let part = try musicXMLImportedPart([mxlNote("C",
                                                      4,
@@ -345,7 +355,7 @@ extension MusicXMLImporterWalkerOrnamentsTests {
 
     @Test
     func trill_unsupportedTrillSound_isDroppedWithWarnings() throws {
-        let unison = #"<ornaments><trill-mark trill-step="unison" accelerate="yes"/></ornaments>"#
+        let unison = #"<ornaments><trill-mark trill-step="unison" second-beat="25"/></ornaments>"#
         let warnings = try musicXMLImportWarnings([mxlNote("C", 4, 4, notations: #"<ornaments><trill-mark start-note="below"/></ornaments>"#),
                                                    mxlNote("D", 4, 4, notations: unison),
                                                    mxlNote("E", 4, 4, notations: #"<ornaments><trill-mark two-note-turn="whole"/></ornaments>"#)])

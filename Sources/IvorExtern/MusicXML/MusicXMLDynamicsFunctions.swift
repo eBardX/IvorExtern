@@ -15,14 +15,7 @@ internal func convertToMusicXMLDynamics(mark: String) -> MXLDynamics.Item {
 
 // The gradual change that a `<direction>`'s words ask for, if any.
 internal func dynamicWords(_ direction: MXLDirection) -> DynamicWords? {
-    let texts = direction.kind.compactMap { kind -> String? in
-        guard case let .words(text) = kind.content
-        else { return nil }
-
-        return text.value
-    }
-
-    return DynamicWords(texts.joined(separator: " "))
+    DynamicWords(direction.joinedWords)
 }
 
 // The text of a `<direction>`'s first notated dynamics mark, whether or not

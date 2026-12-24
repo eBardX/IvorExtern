@@ -159,10 +159,10 @@ extension JohnnySonic.Importer {
             else { continue }
 
             let attack = convertToScoreTime(note.startBeat)
-            let bdur = convertToScoreDuration(note.duration)
+            let duration = convertToScoreDuration(note.duration)
 
             noteTable.insert(attack: attack,
-                             duration: bdur,
+                             duration: duration,
                              startPitch: sfreq,
                              endPitch: efreq,
                              extras: Extras(elements: [Extra(name: Extra.attackVelocity.name,
@@ -225,10 +225,10 @@ extension JohnnySonic.Importer {
             else { throw JohnnySonic.Error.inconsistentPitchNotation }
 
             let attack = convertToScoreTime(note.startBeat)
-            let bdur = convertToScoreDuration(note.duration)
+            let duration = convertToScoreDuration(note.duration)
 
             noteTable.insert(attack: attack,
-                             duration: bdur,
+                             duration: duration,
                              startPitch: snnum,
                              endPitch: ennum,
                              extras: Extras(elements: [Extra(name: Extra.attackVelocity.name,
@@ -408,7 +408,7 @@ extension JohnnySonic.Importer: ImporterProtocol {
             guard let data = file.regularFileContents
             else { throw JohnnySonic.Error.parseFailure(nil) }
 
-            let score = try JohnnySonic.Parser().parse(data)
+            let score = try JohnnySonic.Parser().parse(data, warnings: warnings)
             let work = try convert(score, options: options)
 
             return [work]

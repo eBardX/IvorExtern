@@ -128,12 +128,16 @@ extension Guido.Importer.Walker {
                              _ context: inout Guido.Importer.Context,
                              _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
         var events = context.stagedGrace?.events ?? []
-        var isTied = false
+        var tie = GraceTie()
 
-        try _collectGraceEvents(grace.body, &events, &isTied, &context, &inProgressVariableNames)
+        try _collectGraceEvents(grace.body, &events, &tie, &context, &inProgressVariableNames)
 
+        //
+        // A tie still open ends after the main note.
+        //
+        context.openTies += tie.open
         context.stagedGrace = NoteTable<ScoreTime, Pitch>.GraceFigure(events: events,
-                                                                      isTiedToMainNote: isTied)
+                                                                      isTiedToMainNote: tie.isTied || !tie.open.isEmpty)
     }
 
     // MARK: Private Type Properties
@@ -392,7 +396,7 @@ extension Guido.Importer.Walker {
     // duration and octave like any other note's.
     private func _collectGraceEvents(_ symbols: [GMNSymbol],
                                      _ events: inout [NoteTable<ScoreTime, Pitch>.GraceFigure.Event],
-                                     _ isTied: inout Bool,
+                                     _ tie: inout GraceTie,
                                      _ context: inout Guido.Importer.Context,
                                      _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
         for symbol in symbols {
@@ -410,7 +414,7 @@ extension Guido.Importer.Walker {
                 if let event = NoteTable<ScoreTime, Pitch>.GraceFigure.Event(pitches: Array(Set(pitches)).sorted(),
                                                                              length: length) {
                     events.append(event)
-                    isTied = members.contains(where: \.isTied)
+                    tie.isTied = members.contains(where: \.isTied)
                 }
 
             case let .note(note):
@@ -424,7 +428,7 @@ extension Guido.Importer.Walker {
                 if let event = try NoteTable<ScoreTime, Pitch>.GraceFigure.Event(pitches: [convertToStandardPitch(resolved.pitch)],
                                                                                  length: length) {
                     events.append(event)
-                    isTied = false
+                    tie.isTied = false
                 }
 
             case let .rest(rest):
@@ -433,13 +437,18 @@ extension Guido.Importer.Walker {
             case .tablature:
                 throw Guido.Error.unsupportedEvent(symbol)
 
-            case let .tag(.tie(tie)):
-                if !events.isEmpty, tie.span != .whole {
-                    isTied = true
+            case let .tag(.tie(tag)) where tag.span == .begin:
+                tie.open.append(tag.ident)
+
+            case let .tag(.tie(tag)) where tag.span == .end:
+                if let index = tie.open.lastIndex(of: tag.ident) {
+                    tie.open.remove(at: index)
+                } else if !events.isEmpty {
+                    tie.isTied = true
                 }
 
             case let .tag(tag):
-                try _collectGraceEvents(tag.body, &events, &isTied, &context, &inProgressVariableNames)
+                try _collectGraceEvents(tag.body, &events, &tie, &context, &inProgressVariableNames)
 
             case let .variable(name):
                 guard !inProgressVariableNames.contains(name)
@@ -449,7 +458,7 @@ extension Guido.Importer.Walker {
 
                 defer { inProgressVariableNames.remove(name) }
 
-                try _collectGraceEvents(expandedSymbols(name), &events, &isTied, &context, &inProgressVariableNames)
+                try _collectGraceEvents(expandedSymbols(name), &events, &tie, &context, &inProgressVariableNames)
             }
         }
     }

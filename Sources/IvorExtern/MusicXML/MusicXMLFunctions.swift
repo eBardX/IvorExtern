@@ -12,17 +12,6 @@ private import XestiNumbers
 
 // MARK: Internal Functions
 
-// A `MusicXML.Duration` is a fraction of a whole note (see
-// `MusicXML.Importer.Rhythm.resolve(count:activeDivisions:context:)`), as
-// score times and durations are.
-internal func convertToScoreDuration(_ duration: MusicXML.Duration) -> ScoreDuration {
-    ScoreDuration(duration.numberValue)
-}
-
-internal func convertToScoreTime(_ duration: MusicXML.Duration) -> ScoreTime {
-    ScoreTime(duration.numberValue)
-}
-
 // A `<direction>`'s notated dynamics mark, expressed as our own `Dynamic`
 // scale — the first recognized `MXLDynamics.Item` across every
 // `<direction-type><dynamics>` this direction carries, since a direction
@@ -405,6 +394,17 @@ internal func convertToPitchLetter(_ step: MusicXML.Step) -> Pitch.Letter {
     case .g:
         .g
     }
+}
+
+// A `MusicXML.Duration` is a fraction of a whole note (see
+// `MusicXML.Importer.Rhythm.resolve(count:activeDivisions:context:)`), as
+// score times and durations are.
+internal func convertToScoreDuration(_ duration: MusicXML.Duration) -> ScoreDuration {
+    ScoreDuration(duration.numberValue)
+}
+
+internal func convertToScoreTime(_ duration: MusicXML.Duration) -> ScoreTime {
+    ScoreTime(duration.numberValue)
 }
 
 internal func convertToStandardPitch(_ pitch: MusicXML.Pitch) throws(MusicXML.Error) -> Pitch {

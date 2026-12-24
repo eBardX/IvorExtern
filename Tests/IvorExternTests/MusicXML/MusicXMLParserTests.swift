@@ -22,6 +22,25 @@ extension MusicXMLParserTests {
     }
 
     @Test
+    func parse_reportsWhatItLost() throws {
+        let warnings = WarningCollector()
+        let musicXML = """
+            <score-partwise>
+              <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+              <part id="P1"><measure number="1" flavor="odd"><mystery/></measure></part>
+            </score-partwise>
+            """
+
+        _ = try MusicXML.Parser().parse(Data(musicXML.utf8), compressed: false, warnings: warnings)
+
+        //
+        // The missing version isn't counted.
+        //
+        #expect(warnings.warnings.map(\.kind) == [.lostContent])
+        #expect(warnings.warnings.map(\.count) == [2])
+    }
+
+    @Test
     func parse_validData_returnsDocument() throws {
         let musicXML = """
             <?xml version="1.0" encoding="UTF-8"?>

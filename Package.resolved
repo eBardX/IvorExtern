@@ -1,5 +1,5 @@
 {
-  "originHash" : "2160feb14810f0e014838dd29e400085adb11312662c23ec6a21e328211be460",
+  "originHash" : "0cfde236ed70cec3b4966b0a84edb79cefed92479d2b0752885e8cbf1dc12b51",
   "pins" : [
     {
       "identity" : "bigint",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorABC.git",
       "state" : {
-        "revision" : "62855147995d04f7ce501c0b0a6b8a46e0a4a949",
-        "version" : "0.2.1"
+        "revision" : "e538f8511c43b012941f19f31bef6163967fc6f1",
+        "version" : "0.3.0"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorDKM.git",
       "state" : {
-        "revision" : "a001b5dedec1e3acb7bd5927b5620345dc1045aa",
-        "version" : "0.1.0"
+        "revision" : "6f95104fac09ceec274d4d713c30e16f4df86afa",
+        "version" : "0.2.0"
       }
     },
     {
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorGMN.git",
       "state" : {
-        "revision" : "bc2c6a9f1ed0c7303caebdb74666e571cc468e54",
-        "version" : "0.1.1"
+        "revision" : "30f37fbb6519c13fc31d867800ade276619be88f",
+        "version" : "0.2.0"
       }
     },
     {
@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorModel.git",
       "state" : {
-        "revision" : "5d109561d5cb205b00cdd66c0ebb18bc178f0181",
-        "version" : "0.87.0"
+        "revision" : "3415b214681ad97b74c91e8ba35372710f3a0296",
+        "version" : "0.88.0"
       }
     },
     {
@@ -78,8 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorMXL.git",
       "state" : {
-        "revision" : "9b306d4f1e3a63f4732e895138169a892a67c8a2",
-        "version" : "0.5.0"
+        "revision" : "d492e4bb46ac563ea3c0bb8c780f795a0560065b",
+        "version" : "0.6.0"
       }
     },
     {
@@ -87,8 +87,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorSMF.git",
       "state" : {
-        "revision" : "650e6e576bbef09c181876d56e1ddcbb58ad2e95",
-        "version" : "0.6.0"
+        "revision" : "50c044d5d60c75d2793d493e3e3f20699ad9e43d",
+        "version" : "0.7.0"
       }
     },
     {

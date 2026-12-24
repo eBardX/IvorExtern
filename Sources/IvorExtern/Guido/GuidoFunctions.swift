@@ -13,11 +13,6 @@ private import XestiNumbers
 
 // MARK: Internal Functions
 
-// A Guido duration is a fraction of a whole note, as a score duration is.
-internal func convertToScoreDuration(_ duration: Guido.Duration) -> ScoreDuration {
-    ScoreDuration(duration.numberValue)
-}
-
 // `\intensity`'s `type` is an open string, matched against guidolib's own
 // symbol table only at render time (see `GMNIntensity`'s doc comment), so
 // only the ten standard dynamic names — matched case-insensitively — convert;
@@ -139,53 +134,6 @@ internal func convertToGuidoDuration(_ duration: ScoreDuration) -> GMNDuration? 
 
     return GMNDuration(numerator: numberValue.numerator.uintValue,
                        denominator: numberValue.denominator.uintValue)
-}
-
-// Reverse of `convertToDynamic(_:)`: only the ten standard dynamic levels
-// have a discrete `\intensity` type. A `Dynamic` produced by ramp
-// interpolation — an intermediate rational that doesn’t exactly match one of
-// the ten levels — has no type to convert to and is omitted rather than
-// rounded to the nearest one.
-internal func convertToGuidoIntensity(_ dynamic: Dynamic) -> GMNIntensity? {
-    let type: String? = switch dynamic {
-    case .f:
-        "f"
-
-    case .ff:
-        "ff"
-
-    case .fff:
-        "fff"
-
-    case .ffff:
-        "ffff"
-
-    case .mf:
-        "mf"
-
-    case .mp:
-        "mp"
-
-    case .p:
-        "p"
-
-    case .pp:
-        "pp"
-
-    case .ppp:
-        "ppp"
-
-    case .pppp:
-        "pppp"
-
-    default:
-        nil
-    }
-
-    guard let type
-    else { return nil }
-
-    return makeGuidoIntensity(type)
 }
 
 // A meter as a `\meter` tag: `"C"` or `"C/"` if a `meterSymbol` extra asks
@@ -441,6 +389,11 @@ internal func convertToPizzicatoExtra(_ type: String?) -> Extra {
 
     return Extra(name: Extra.articulation.name,
                  values: [.string(type + pizzicatoSuffix)])
+}
+
+// A Guido duration is a fraction of a whole note, as a score duration is.
+internal func convertToScoreDuration(_ duration: Guido.Duration) -> ScoreDuration {
+    ScoreDuration(duration.numberValue)
 }
 
 internal func convertToStandardPitch(_ pitch: Guido.Pitch) throws(Guido.Error) -> Pitch {

@@ -54,6 +54,11 @@ internal struct DynamicMapBuilder {
 
 extension DynamicMapBuilder {
 
+    // MARK: Internal Type Properties
+
+    // How long after a hairpin's stop a mark can still be its target: a quarter note.
+    internal static let reach = ScoreDuration(Number(numerator: 1, denominator: 4))
+
     // MARK: Internal Type Methods
 
     // Where a hairpin from `level` ends with no mark to say. A level already beyond the last
@@ -79,9 +84,6 @@ extension DynamicMapBuilder {
 
     // The least a bare hairpin changes the level by, in decibels.
     private static let minimumChange = 4.0
-
-    // How long after a hairpin's stop a mark can still be its target: a quarter note.
-    private static let reach = ScoreDuration(Number(numerator: 1, denominator: 4))
 
     // The ten standard levels, in rising order.
     private static let scale: [Dynamic] = [.pppp, .ppp, .pp, .p, .mp, .mf, .f, .ff, .fff, .ffff]

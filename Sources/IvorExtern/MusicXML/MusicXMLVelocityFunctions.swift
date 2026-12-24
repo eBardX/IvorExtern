@@ -4,6 +4,8 @@ internal import IvorModel
 internal import IvorMXL
 internal import XestiTools
 
+private import XestiNumbers
+
 // A note's own `dynamics` and `end-dynamics` attributes are its attack and
 // release velocities, each a percentage of the default forte velocity (90,
 // per the MIDI 1.0 convention the MusicXML spec cites), so they convert to
@@ -34,6 +36,15 @@ internal func convertToMusicXMLEndDynamics(_ extras: Extras?) -> MXLNonNegativeD
 // `releaseVelocity` extra (see `Extra+Ivor.swift`).
 internal func convertToReleaseVelocity(_ note: MXLNote) -> Int? {
     _convertToVelocity(percent: note.endDynamics)
+}
+
+// A `<sound>` whose `dynamics` is `dynamic`, as a percent of the default forte
+// velocity. `nil` for silence, since the importer reads no level from 0.
+internal func makeMusicXMLDynamicsSound(_ dynamic: Dynamic) -> MXLSound? {
+    guard dynamic.doubleValue > 0
+    else { return nil }
+
+    return MXLSound(dynamics: (dynamic.doubleValue * 127 / 90 * 10_000).rounded() / 100)
 }
 
 // MARK: Private Functions

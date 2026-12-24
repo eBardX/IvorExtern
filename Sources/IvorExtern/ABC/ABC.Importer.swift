@@ -719,7 +719,7 @@ extension ABC.Importer: ImporterProtocol {
             guard let data = file.regularFileContents
             else { throw ABC.Error.parseFailure(nil) }
 
-            let tunebook = try ABC.Parser().parse(data)
+            let tunebook = try ABC.Parser().parse(data, warnings: warnings)
 
             return try convert(tunebook, options: options, warnings: warnings)
 

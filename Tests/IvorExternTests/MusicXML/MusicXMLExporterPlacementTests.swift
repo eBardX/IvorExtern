@@ -23,7 +23,7 @@ extension MusicXMLExporterPlacementTests {
 
     @Test
     func place_direction_onAStaff_keepsIt() {
-        let item = MXLMusicItem.direction(MXLDirection(kind: [MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "C♯")))],
+        let item = MXLMusicItem.direction(MXLDirection(kind: [MXLDirection.Kind(content: .text("C♯"))],
                                                        staff: MXLStaff(uintValue: 2)))
         let placement = MusicXML.Exporter.Placement(directionStaff: MXLStaff(uintValue: 1),
                                                     instrument: nil,
@@ -35,7 +35,7 @@ extension MusicXMLExporterPlacementTests {
 
     @Test
     func place_direction_placesItOnTheDirectionStaff() {
-        let item = MXLMusicItem.direction(MXLDirection(kind: [MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "dolce")))]))
+        let item = MXLMusicItem.direction(MXLDirection(kind: [MXLDirection.Kind(content: .text("dolce"))]))
         let placement = MusicXML.Exporter.Placement(directionStaff: MXLStaff(uintValue: 2),
                                                     instrument: nil,
                                                     staff: nil,

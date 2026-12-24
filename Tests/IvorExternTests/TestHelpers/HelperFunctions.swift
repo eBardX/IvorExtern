@@ -988,20 +988,21 @@ internal func makeDynamicMap(_ entries: [(Number, Dynamic)]) -> DynamicMap<Score
 }
 
 // The shapes of `dynamicMap`, each as one line of text, for comparing against
-// a literal: `"mark 0 p"`, `"mark 4 p sfz"`, or `"ramp 4 p 8 f"`.
+// a literal: `"mark 0 p"`, `"mark 4 p sfz"`, or `"ramp 4 p 8 f"`. A level that's only near the
+// one named is `~p`, or `~` if it isn't named again.
 internal func dynamicShapeSummary(_ dynamicMap: DynamicMap<ScoreTime>) -> [String] {
     func scoreTime(_ time: ScoreTime) -> String {
         [(ScoreTime(0), "0"), (ScoreTime(4), "4"), (ScoreTime(8), "8")].first { $0.0 == time }?.1 ?? "?"
     }
 
-    func name(_ dynamic: Dynamic) -> String {
-        [(Dynamic.p, "p"), (.mf, "mf"), (.f, "f"), (.ff, "ff")].first { $0.0 == dynamic }?.1 ?? "?"
+    func name(_ level: DynamicShape.Level) -> String {
+        (level.isExact ? "" : "~") + (level.name ?? "")
     }
 
     return DynamicShape.shapes(of: dynamicMap).map {
         switch $0 {
-        case let .mark(time, dynamic, mark):
-            "mark \(scoreTime(time)) \(name(dynamic))" + (mark.map { " \($0)" } ?? "")
+        case let .mark(time, level, mark):
+            "mark \(scoreTime(time)) \(name(level))" + (mark.map { " \($0)" } ?? "")
 
         case let .ramp(ramp):
             "ramp \(scoreTime(ramp.start)) \(ramp.startMark.map(name) ?? "-") \(scoreTime(ramp.end)) \(ramp.endMark.map(name) ?? "-")"

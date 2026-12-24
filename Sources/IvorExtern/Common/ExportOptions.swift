@@ -29,8 +29,8 @@ public struct ExportOptions {
 
     // MARK: Public Instance Properties
 
-    /// Whether a format that writes notation — MusicXML or ABC — joins plain eighths a quarter
-    /// at a time, in pairs, as many vocal scores do.
+    /// A Boolean value indicating whether a format that writes notation — MusicXML or ABC —
+    /// joins plain eighths a quarter at a time, in pairs, as many vocal scores do.
     ///
     /// By default (`false`), plain eighths are joined across a half bar of an even number of
     /// quarters, a bar of three, or a beat of up to three quarters, so 4/4 is written in fours

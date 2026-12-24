@@ -51,6 +51,16 @@ extension GuidoExporterOrnamentWriterTests {
     }
 
     @Test
+    func roundTrip_tiedGraceNote_isTiedFromItToTheMainNote() throws {
+        let text = try writeGuido(readGuido(#"[ \meter<"2/4"> \grace(d1/16 \tieBegin:1 c) c/4 \tieEnd:1 \tieBegin:1 e/4 | e \tieEnd:1 ]"#))
+        let notes = try guidoNotes(text)
+
+        #expect(text.matches(of: /\\tie(Begin:\d|End:\d)/).map { String($0.output.1) } == ["Begin:1", "End:1", "Begin:1", "End:1"])
+        #expect(notes.map(\.duration) == [dur(1, 4), dur(1, 2)])
+        #expect(notes.map { $0.ornamentation?.graceBefore?.isTiedToMainNote } == [true, nil])
+    }
+
+    @Test
     func roundTrip_twoNoteTremolo() throws {
         let work = try readGuido(#"[ \tremolo<pitch="g", speed=32>(c1/8) e/4 ]"#)
         let text = try writeGuido(work)
@@ -84,8 +94,12 @@ extension GuidoExporterOrnamentWriterTests {
         let timedEvent = try #require(ScoreNotes.GraceFigure.Event(pitches: [.d4], execution: .init(fromMain: .share(third))))
         let timedFigure = try #require(ScoreNotes.GraceFigure(events: [event], execution: .init(fromMain: .share(third))))
         let figureOfTimedEvents = try #require(ScoreNotes.GraceFigure(events: [timedEvent]))
+        let acceleratingTrill = try #require(ScoreNotes.Ornament(sign: .trill,
+                                                                 partner: .step(.above, written: nil),
+                                                                 execution: .init(acceleration: RenderingDefaults.ornamentAcceleration)))
         let ornamentations: [ScoreNotes.Ornamentation] = [.init(graceBefore: timedFigure),
                                                           .init(graceBefore: figureOfTimedEvents),
+                                                          .init(ornament: acceleratingTrill),
                                                           .init(arpeggio: .init(group: 1, execution: .init(anchor: .lastOnBeat))),
                                                           .init(fermata: Fermata(execution: .init(isPlayed: true)))]
 

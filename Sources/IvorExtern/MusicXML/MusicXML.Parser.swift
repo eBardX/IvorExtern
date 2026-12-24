@@ -20,16 +20,40 @@ extension MusicXML.Parser {
     // MARK: Internal Instance Methods
 
     internal func parse(_ data: Data,
-                        compressed: Bool) throws(MusicXML.Error) -> MusicXML.Document {
+                        compressed: Bool,
+                        warnings: WarningCollector = WarningCollector()) throws(MusicXML.Error) -> MusicXML.Document {
         do {
-            let (document, _) = try MusicXML.BaseParser().parse(data,
-                                                                compressed: compressed)
+            let (document, diagnostics) = try MusicXML.BaseParser().parse(data,
+                                                                          compressed: compressed)
+
+            for diagnostic in diagnostics {
+                if let kind = Self._warningKind(diagnostic) {
+                    warnings.add(kind, workIndex: nil)
+                }
+            }
 
             return document
         } catch let error as any EnhancedError {
             throw MusicXML.Error.parseFailure(error)
         } catch {
             throw MusicXML.Error.parseFailure(nil)
+        }
+    }
+
+    // MARK: Private Type Methods
+
+    // The warning for a diagnostic, or `nil` for one that doesn't affect
+    // the music.
+    private static func _warningKind(_ diagnostic: MXLParser.Diagnostic) -> ExternWarning.Kind? {
+        switch diagnostic {
+        case .defaultedVersion,
+             .droppedZeroDuration,
+             .malformedVersion:
+            nil
+
+        case .ignoredAttribute,
+             .ignoredElement:
+            .lostContent
         }
     }
 }

@@ -38,8 +38,10 @@ extension Guido.Importer {
     // MARK: Private Type Properties
 
     // Guido's defaults for the on-or-off import options: a curly-brace
-    // accolade is the only sign of a keyboard, so braced staves join.
-    private static let optionDefaults: [ImportOptions.Key: Bool] = [.joinBracedParts: true]
+    // accolade is the only sign of a keyboard, so braced staves join. Repeats
+    // are played out.
+    private static let optionDefaults: [ImportOptions.Key: Bool] = [.joinBracedParts: true,
+                                                                    .playsRepeats: true]
 
     // MARK: Private Type Methods
 
@@ -59,11 +61,13 @@ extension Guido.Importer {
 
         let variables = Dictionary(validated.variables.map { ($0.name, $0) }) { _, latest in latest }
         let walker = Walker(variables: variables)
+        let playsRepeats = options.isOn(.playsRepeats, defaults: optionDefaults)
+        let plan = playsRepeats ? try _repeatPlan(validated.voices, walker) : nil
         var contexts: [Context] = []
         var nextArpeggioGroup: UInt = 1
 
         for voice in validated.voices {
-            let context = try walker.walk(voice, firstArpeggioGroup: nextArpeggioGroup)
+            let context = try walker.walk(voice, firstArpeggioGroup: nextArpeggioGroup, plan: plan)
 
             nextArpeggioGroup = context.nextArpeggioGroup
             contexts.append(context)
@@ -136,7 +140,7 @@ extension Guido.Importer {
                                 accolades: [GMNAccolade],
                                 joinsBraces: Bool) -> [[[Int]]] {
         let staves = Set(homeStaves).sorted()
-        let ranges = accolades.compactMap { accolade in _range(accolade.range).map { (accolade.type?.lowercased() ?? "", $0) } }
+        let ranges = accolades.compactMap { accolade in accolade.range.flatMap(_range).map { (accolade.type?.lowercased() ?? "", $0) } }
         let brackets = ranges.filter { ["standard", "straightbrace"].contains($0.0) }.map(\.1)
         let braces = joinsBraces ? ranges.filter { $0.0 == "curlybrace" }.map(\.1).filter { brace in
             !brackets.contains { $0.contains(brace.lowerBound) && $0.contains(brace.upperBound) && $0 != brace }
@@ -262,6 +266,20 @@ extension Guido.Importer {
 
         return lower...upper
     }
+
+    private static func _repeatPlan(_ voices: [Guido.Voice],
+                                    _ walker: Walker) throws(Guido.Error) -> RepeatPlan? {
+        guard voices.contains(where: walker.hasRepeatMark)
+        else { return nil }
+
+        var items: [[RepeatItem]] = []
+
+        for voice in voices {
+            try items.append(walker.repeatItems(voice))
+        }
+
+        return try RepeatPlan(items)
+    }
 }
 
 // MARK: - ImporterProtocol
@@ -282,6 +300,7 @@ extension Guido.Importer: ImporterProtocol {
         [.dropEmptyStavesAndVoices,
          .joinBracedParts,
          .pedalSimplification,
+         .playsRepeats,
          .strandsFromVoices]
     }
 
@@ -296,7 +315,7 @@ extension Guido.Importer: ImporterProtocol {
             guard let data = file.regularFileContents
             else { throw Guido.Error.parseFailure(nil) }
 
-            let score = try Guido.Parser().parse(data)
+            let score = try Guido.Parser().parse(data, warnings: warnings)
             let work = try convert(score, options: options, warnings: warnings)
 
             return [work]

@@ -389,9 +389,10 @@ extension MusicXML.Exporter.OrnamentWriter {
     // the partner above, `below` for the partner below), `trill-step` from
     // its partner rule, and `beats` (counting the notes from the start note)
     // or `last-beat` from its extent; a mordent sounding its partner twice is
-    // `long`. A written partner is an `<accidental-mark>` when it's the
-    // diatonic neighbor. A rate, a diatonic partner rule and a written
-    // partner further away are dropped.
+    // `long`. An acceleration that speeds up is `accelerate`, which doesn't say by
+    // how much. A written partner is an `<accidental-mark>` when it's the
+    // diatonic neighbor. A rate, a diatonic partner rule, a written partner
+    // further away and a slowing down are dropped.
     private func _ornamentItems(_ ornament: NoteTable<ScoreTime, Pitch>.Ornament,
                                 tone: ExportTone,
                                 flagCount: UInt) -> [MXLNotations.Item] {
@@ -486,7 +487,10 @@ extension MusicXML.Exporter.OrnamentWriter {
             .whole
         }
 
-        if execution.partnerRule == .diatonic || execution.rate != nil {
+        let speedsUp = (execution.acceleration?.numberValue ?? 1) > 1
+        let isUsualAcceleration = execution.acceleration.map { $0.numberValue == 1 || $0 == RenderingDefaults.ornamentAcceleration } ?? true
+
+        if execution.partnerRule == .diatonic || execution.rate != nil || !isUsualAcceleration {
             _report(.droppedExecution)
         }
 
@@ -507,6 +511,10 @@ extension MusicXML.Exporter.OrnamentWriter {
             break
         }
 
-        return MXLTrillSound(startNote: startNote, trillStep: trillStep, beats: beats, lastBeat: lastBeat)
+        return MXLTrillSound(startNote: startNote,
+                             trillStep: trillStep,
+                             accelerates: speedsUp ? true : nil,
+                             beats: beats,
+                             lastBeat: lastBeat)
     }
 }

@@ -21,6 +21,17 @@ extension GuidoParserTests {
     }
 
     @Test
+    func parse_reportsWhatItRepaired() throws {
+        let warnings = WarningCollector()
+
+        _ = try Guido.Parser().parse(Data("[ c*0/4 d<2> e*1/0 ]".utf8), warnings: warnings)
+
+        #expect(warnings.warnings.map(\.kind) == [.repairedContent])
+        #expect(warnings.warnings.map(\.count) == [2])
+        #expect(warnings.warnings.map(\.workIndex) == [nil])
+    }
+
+    @Test
     func parse_validData_returnsScore() throws {
         let data = Data("[ c d e ]".utf8)
 

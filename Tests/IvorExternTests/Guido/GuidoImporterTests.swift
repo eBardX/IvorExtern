@@ -422,6 +422,17 @@ extension GuidoImporterTests {
     }
 
     @Test
+    func read_crescendoInWords_startsAChangeThere() throws {
+        let hairpin = try #require(standardScoreParts(of: readGuido(#"[ \intens<"p"> c \cresc( d e ) \intens<"f"> f ]"#))?.first)
+        let words = try #require(standardScoreParts(of: readGuido(#"[ \intens<"p"> c \text<"cresc."> d e \intens<"f"> f ]"#))?.first)
+        let other = try #require(standardScoreParts(of: readGuido(#"[ \intens<"p"> c \text<"dolce"> d e \intens<"f"> f ]"#))?.first)
+
+        #expect(words.dynamicMap.map(\.time) == hairpin.dynamicMap.map(\.time))
+        #expect(words.dynamicMap.map(\.dynamic) == hairpin.dynamicMap.map(\.dynamic))
+        #expect(words.dynamicMap.map(\.time) != other.dynamicMap.map(\.time))
+    }
+
+    @Test
     func read_emptyData_throws() {
         let wrapper = FileWrapper(regularFileWithContents: Data())
 

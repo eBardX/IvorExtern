@@ -16,9 +16,9 @@ extension DynamicShape {
 
         internal let direction: DynamicEvent.Direction
         internal let end: ScoreTime
-        internal let endMark: Dynamic?
+        internal let endMark: Level?
         internal let start: ScoreTime
-        internal let startMark: Dynamic?
+        internal let startMark: Level?
         internal let words: String?
     }
 }

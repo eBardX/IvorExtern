@@ -354,24 +354,6 @@ extension MIDI.Importer {
         return []
     }
 
-    private static func _makeScoreMap(_ division: MIDI.Division,
-                                      _ timeline: [MIDI.Event]) throws(MIDI.Error) -> MIDI.ScoreMap {
-        var scoreMap = MIDI.ScoreMap(division: division)
-
-        for event in timeline {
-            switch event {
-            case let .meta(eventTime, .tempo(tempo)):
-                try scoreMap.append(eventTime: eventTime,
-                                    tempo: tempo.uintValue)
-
-            default:
-                continue
-            }
-        }
-
-        return scoreMap
-    }
-
     // The file's timecode division, if any, describes the whole file, so
     // it's recorded in a `midiTimeCode` extra on the work itself, where
     // `MIDI.Exporter` finds it to write it back (see `determineTimeCode`).
@@ -488,6 +470,24 @@ extension MIDI.Importer {
         }
 
         return makeMeterTable(barlines)
+    }
+
+    private static func _makeScoreMap(_ division: MIDI.Division,
+                                      _ timeline: [MIDI.Event]) throws(MIDI.Error) -> MIDI.ScoreMap {
+        var scoreMap = MIDI.ScoreMap(division: division)
+
+        for event in timeline {
+            switch event {
+            case let .meta(eventTime, .tempo(tempo)):
+                try scoreMap.append(eventTime: eventTime,
+                                    tempo: tempo.uintValue)
+
+            default:
+                continue
+            }
+        }
+
+        return scoreMap
     }
 
     // The work's SMPTE start time is the file's SMPTE Offset, if it has
@@ -667,7 +667,7 @@ extension MIDI.Importer: ImporterProtocol {
             guard let data = file.regularFileContents
             else { throw MIDI.Error.parseFailure(nil) }
 
-            let sequence = try MIDI.Parser().parse(data)
+            let sequence = try MIDI.Parser().parse(data, warnings: warnings)
             let work = try convert(sequence, options: options, warnings: warnings)
 
             return [work]

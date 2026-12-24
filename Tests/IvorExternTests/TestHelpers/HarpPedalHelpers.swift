@@ -39,8 +39,8 @@ internal func harpPedalDirectionSummary(_ time: ScoreTime,
 
             return "\(time.plain) diagram \(pedals.plain)"
 
-        case let .words(text):
-            return "\(time.plain) text \(text.value)"
+        case .words:
+            return "\(time.plain) text \(direction.joinedWords)"
 
         default:
             continue
@@ -89,8 +89,8 @@ internal func harpPedalDirections(in score: MusicXML.Score) -> [MXLDirection] {
             case .harpPedals:
                 true
 
-            case let .words(text):
-                !text.value.isEmpty
+            case .words:
+                !direction.joinedWords.isEmpty
 
             default:
                 false

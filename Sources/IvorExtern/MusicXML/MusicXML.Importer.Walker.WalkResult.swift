@@ -28,7 +28,7 @@ extension MusicXML.Importer.Walker {
         internal let directionDynamicEvents: [DynamicEvent]
         internal let harpMuffleEvents: [(scoreTime: ScoreTime, muffle: HarpMuffle)]
         internal let harpPedalEvents: [(scoreTime: ScoreTime, changes: HarpPedals.Changes, isDiagram: Bool)]
-        internal let instrumentChangeEvents: [(scoreTime: ScoreTime, id: String)]
+        internal let instrumentChangeEvents: [MusicXML.Importer.InstrumentChange]
         internal let keyEvents: [(scoreTime: ScoreTime, key: Key)]
         internal let panEvents: [(scoreTime: ScoreTime, pan: Pan)]
         internal let part: MusicXML.Part

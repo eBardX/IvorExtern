@@ -17,14 +17,14 @@ extension DynamicShapeRampTests {
     func init_storesValues() {
         let ramp = DynamicShape.Ramp(direction: .diminuendo,
                                      end: scoreTime(2),
-                                     endMark: .p,
+                                     endMark: .init(.p),
                                      start: scoreTime(1),
                                      startMark: nil,
                                      words: "dim.")
 
         #expect(ramp.direction == .diminuendo)
         #expect(ramp.end == scoreTime(2))
-        #expect(ramp.endMark == .p)
+        #expect(ramp.endMark == .init(.p))
         #expect(ramp.start == scoreTime(1))
         #expect(ramp.startMark == nil)
         #expect(ramp.words == "dim.")
@@ -45,8 +45,8 @@ extension DynamicShapeRampTests {
         let ramp = try #require(dynamicRamps(map).first)
 
         #expect(ramp.direction == .crescendo)
-        #expect(ramp.startMark == .p)
-        #expect(ramp.endMark == .f)
+        #expect(ramp.startMark == .init(.p))
+        #expect(ramp.endMark == .init(.f))
         #expect(ramp.words == "cresc.")
     }
 

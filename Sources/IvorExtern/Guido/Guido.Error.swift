@@ -16,6 +16,7 @@ extension Guido {
         case multipleWorksNotSupported
         case noWorksToExport
         case parseFailure((any EnhancedError)?)
+        case unbalancedRepeat(String)
         case unrecognizedPitchAccidental(Guido.Pitch.Accidental)
         case unrecognizedPitchName(Guido.Pitch.Name)
         case unrecognizedPitchOctave(Int)
@@ -69,6 +70,9 @@ extension Guido.Error: EnhancedError {
 
         case .parseFailure:
             "Unable to parse Guido score"
+
+        case let .unbalancedRepeat(description):
+            "Unbalanced repeat structure: ‘\(description)’"
 
         case let .unrecognizedPitchAccidental(accidental):
             "Unrecognized Guido pitch accidental: ‘\(accidental)’"

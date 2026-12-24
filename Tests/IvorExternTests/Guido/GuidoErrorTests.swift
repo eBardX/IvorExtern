@@ -83,6 +83,11 @@ extension GuidoErrorTests {
     }
 
     @Test
+    func unbalancedRepeat_message() {
+        #expect(Guido.Error.unbalancedRepeat("more than 1000 passes").message == "Unbalanced repeat structure: ‘more than 1000 passes’")
+    }
+
+    @Test
     func unrecognizedPitchAccidental_message() {
         let error = Guido.Error.unrecognizedPitchAccidental(.flat)
 

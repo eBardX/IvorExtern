@@ -48,6 +48,10 @@ extension ExternWarning {
         /// strand’s balance is fixed.
         case ignoredVolumeChange
 
+        /// Content lost on reading: something the file’s parser had no use for where it was, or
+        /// couldn’t make out.
+        case lostContent
+
         /// A strand whose instrument transposes differently from its part’s, written at the part’s
         /// transposition: the format writes one transposition per part or voice. It still sounds as
         /// it should when read back.
@@ -60,6 +64,10 @@ extension ExternWarning {
         /// A grace figure after a note, written before the next note instead: the format has no
         /// figure after a note.
         case movedFigureAfterNote
+
+        /// Content that wasn’t valid, read as the nearest thing that is, such as a Guido duration of
+        /// zero or text in an unknown encoding.
+        case repairedContent
 
         /// A note or rest whose length the format can’t write, written at about the nearest length it
         /// can: later notes and rests make up the difference, so it doesn’t add up.

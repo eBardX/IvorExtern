@@ -40,53 +40,6 @@ internal func convertToABCClef(_ name: String) -> ABCClef? {
     }
 }
 
-// Reverse of `convertToDynamic(_:)`: only the ten standard dynamic levels
-// have a discrete ABC decoration name. A `Dynamic` produced by ramp
-// interpolation — an intermediate rational that doesn't exactly match one
-// of the ten levels — has no name to convert to and is omitted rather than
-// rounded to the nearest one.
-internal func convertToABCDecorationName(_ dynamic: Dynamic) -> ABCDecoration.Name? {
-    let name: String? = switch dynamic {
-    case .f:
-        "f"
-
-    case .ff:
-        "ff"
-
-    case .fff:
-        "fff"
-
-    case .ffff:
-        "ffff"
-
-    case .mf:
-        "mf"
-
-    case .mp:
-        "mp"
-
-    case .p:
-        "p"
-
-    case .pp:
-        "pp"
-
-    case .ppp:
-        "ppp"
-
-    case .pppp:
-        "pppp"
-
-    default:
-        nil
-    }
-
-    guard let name
-    else { return nil }
-
-    return ABCDecoration.Name(stringValue: name)
-}
-
 // The reverse of `convertToArticulationExtra(_:)` — one canonical ABC
 // decoration name per Tier 1 flag. `plus`/`snap` both read as `.pizzicato`
 // on import (ABC has no single generic pizzicato word), so this picks
@@ -260,11 +213,6 @@ internal func convertToArticulationExtra(_ name: ABCDecoration.Name) -> Extra? {
     default:
         nil
     }
-}
-
-// An ABC duration is a fraction of a whole note, as a score duration is.
-internal func convertToScoreDuration(_ duration: ABC.Duration) throws(ABC.Error) -> ScoreDuration {
-    ScoreDuration(duration.numberValue)
 }
 
 // A standalone `%%MIDI channel n` directive — no `program` token — sets the
@@ -458,6 +406,11 @@ internal func convertToProgramBase(_ directive: ABCDirective) -> Int? {
     else { return nil }
 
     return base == 0 ? 0 : 1
+}
+
+// An ABC duration is a fraction of a whole note, as a score duration is.
+internal func convertToScoreDuration(_ duration: ABC.Duration) throws(ABC.Error) -> ScoreDuration {
+    ScoreDuration(duration.numberValue)
 }
 
 internal func convertToStandardPitch(_ pitch: ABC.Pitch) throws(ABC.Error) -> Pitch {

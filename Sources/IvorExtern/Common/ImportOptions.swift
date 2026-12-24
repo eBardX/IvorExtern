@@ -88,7 +88,7 @@ public struct ImportOptions {
     /// each measure is read once, in the order it’s written, every ending included, which suits
     /// analysis better than listening.
     ///
-    /// ABC’s and MusicXML’s default is on. Guido’s repeats are never played out.
+    /// Every format that has repeats plays them by default.
     public var playsRepeats: Bool?
 
     /// A Boolean value indicating whether each notated voice becomes a strand of its own,

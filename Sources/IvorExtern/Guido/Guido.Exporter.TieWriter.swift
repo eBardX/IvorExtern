@@ -2,6 +2,7 @@
 
 internal import IvorGMN
 
+private import IvorModel
 private import XestiTools
 
 extension Guido.Exporter {
@@ -58,6 +59,10 @@ extension Guido.Exporter.TieWriter {
                 toneIdents[tone.index] = nextIdent()
                 ties.toneBegins[tone.index] = toneIdents[tone.index]
             }
+        }
+
+        if slice.attackedTones.contains(where: { $0.ornamentation?.graceBefore?.isTiedToMainNote ?? false }) {
+            ties.grace = nextIdent()
         }
 
         return ties

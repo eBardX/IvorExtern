@@ -37,21 +37,6 @@ internal func convertToAccidental(_ value: MXLAccidentalValue) -> Pitch.Accident
     }
 }
 
-// The written length of a note of `kind` with `dots` dots.
-internal func convertToScoreDuration(kind: MXLNoteKindValue,
-                                     dots: Int) -> ScoreDuration? {
-    let base = _wholeNotes(kind)
-    var total = base
-    var addend = base
-
-    for _ in 0..<max(0, dots) {
-        addend /= 2
-        total += addend
-    }
-
-    return ScoreDuration(numberValue: total)
-}
-
 // The fermata shape a `<fermata>` draws: `angled` is short, `square` long,
 // `double-angled` very short and `double-square` very long; every other shape
 // is normal. Whether it's inverted is layout.
@@ -186,6 +171,21 @@ internal func convertToMusicXMLTimeModification(_ noteValue: NoteValue?) -> MXLT
         MXLTimeModification(actualNotes: $0,
                             normalNotes: NoteValue.tupletDenominator($0))
     }
+}
+
+// The written length of a note of `kind` with `dots` dots.
+internal func convertToScoreDuration(kind: MXLNoteKindValue,
+                                     dots: Int) -> ScoreDuration? {
+    let base = _wholeNotes(kind)
+    var total = base
+    var addend = base
+
+    for _ in 0..<max(0, dots) {
+        addend /= 2
+        total += addend
+    }
+
+    return ScoreDuration(numberValue: total)
 }
 
 // MARK: Private Constants

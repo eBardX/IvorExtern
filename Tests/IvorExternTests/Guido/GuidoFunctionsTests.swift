@@ -16,13 +16,6 @@ struct GuidoFunctionsTests {
 
 extension GuidoFunctionsTests {
     @Test
-    func convertToScoreDuration_fractionOfWholeNote_convertsToBeats() {
-        let duration = Guido.Duration(numberValue: Number(numerator: 1, denominator: 2))
-
-        #expect(IvorExtern.convertToScoreDuration(duration) == dur(1, 2))
-    }
-
-    @Test
     func convertToDynamic_ignoresCase() {
         #expect(convertToDynamic("FF") == .ff)
     }
@@ -53,24 +46,6 @@ extension GuidoFunctionsTests {
     @Test
     func convertToGuidoClefType_unknownName_returnsNil() {
         #expect(convertToGuidoClefType("soprano") == nil)
-    }
-
-    @Test
-    func convertToGuidoIntensity_namedLevels_roundTrip() throws {
-        let dynamics: [Dynamic] = [.pppp, .ppp, .pp, .p, .mp, .mf, .f, .ff, .fff, .ffff]
-
-        for dynamic in dynamics {
-            let intensity = try #require(convertToGuidoIntensity(dynamic))
-
-            #expect(convertToDynamic(intensity.type) == dynamic)
-        }
-    }
-
-    @Test
-    func convertToGuidoIntensity_unnamedLevel_returnsNil() throws {
-        let dynamic = try #require(Dynamic(numberValue: Number(0.55)))
-
-        #expect(convertToGuidoIntensity(dynamic) == nil)
     }
 
     @Test(arguments: [("3/4", String?.none, "3/4"),
@@ -255,6 +230,13 @@ extension GuidoFunctionsTests {
                                                                          _ expected: String) {
         #expect(convertToPizzicatoExtra(type) == Extra(name: Extra.articulation.name,
                                                        values: [.string(expected)]))
+    }
+
+    @Test
+    func convertToScoreDuration_fractionOfWholeNote_convertsToBeats() {
+        let duration = Guido.Duration(numberValue: Number(numerator: 1, denominator: 2))
+
+        #expect(IvorExtern.convertToScoreDuration(duration) == dur(1, 2))
     }
 
     @Test

@@ -92,7 +92,8 @@ extension Guido.Exporter.OrnamentWriter {
     // The `\grace` before the attacked tones: any figure carried from the
     // note before, then the figure on their lowest tone. A grace event
     // with no length is written as an eighth alone, a sixteenth in a group.
-    internal mutating func graceSymbols(_ attackedTones: [ExportTone]) throws(Guido.Error) -> [GMNSymbol] {
+    internal mutating func graceSymbols(_ attackedTones: [ExportTone],
+                                        tieIdent: GMNTag.Ident?) throws(Guido.Error) -> [GMNSymbol] {
         let own = attackedTones.min { $0.pitch < $1.pitch }?.ornamentation?.graceBefore
             ?? attackedTones.lazy.compactMap(\.ornamentation?.graceBefore).first
         let carried = carriedFigure
@@ -136,9 +137,8 @@ extension Guido.Exporter.OrnamentWriter {
             }
         }
 
-        if own?.isTiedToMainNote ?? false,
-           let tie = GMNTie(span: .end) {
-            body.append(.tag(.tie(tie)))
+        if !body.isEmpty {
+            body.insert(contentsOf: Guido.Exporter.makeTieSymbols(tieIdent, .begin), at: body.count - 1)
         }
 
         return [.tag(.grace(GMNGrace(body: body)))]
@@ -289,7 +289,7 @@ extension Guido.Exporter.OrnamentWriter {
             //
             // A mordent's type holds one alternation (its default) or two.
             //
-            if execution?.startNote != nil || execution?.partnerRule != nil
+            if execution?.acceleration != nil || execution?.startNote != nil || execution?.partnerRule != nil
                || (execution?.rate != nil && dur == nil)
                || (execution?.extent != nil && !(ornament.sign == .mordent && (count == 1 || isDouble))) {
                 _report(.droppedExecution)

@@ -260,7 +260,7 @@ extension ImportFileFormatTests {
         }
     }
 
-    @Test(arguments: [("abc", true), ("gmn", nil), ("midi", nil), ("musicxml", true)] as [(String, Bool?)])
+    @Test(arguments: [("abc", true), ("gmn", true), ("midi", nil), ("musicxml", true)] as [(String, Bool?)])
     func supportedOptions_playsRepeats(tag: String,
                                        defaultValue: Bool?) throws {
         let fmt = try #require(ImportFileFormat.importFileFormat(for: tag))

@@ -17,20 +17,6 @@ struct JohnnySonicFunctionsTests {
 
 extension JohnnySonicFunctionsTests {
     @Test
-    func convertToScoreDuration() {
-        let result = IvorExtern.convertToScoreDuration(2)
-
-        #expect(result == dur(1, 2))
-    }
-
-    @Test
-    func convertToScoreTime() {
-        let result = IvorExtern.convertToScoreTime(2)
-
-        #expect(result == scoreTime(1, 2))
-    }
-
-    @Test
     func convertToDynamic() throws {
         let expected = try #require(Dynamic(numberValue: Number(numerator: 1,
                                                                 denominator: 2)))
@@ -126,6 +112,20 @@ extension JohnnySonicFunctionsTests {
         let result = IvorExtern.convertToPan(0.5)
 
         #expect(result == Pan(horizontal: 45))
+    }
+
+    @Test
+    func convertToScoreDuration() {
+        let result = IvorExtern.convertToScoreDuration(2)
+
+        #expect(result == dur(1, 2))
+    }
+
+    @Test
+    func convertToScoreTime() {
+        let result = IvorExtern.convertToScoreTime(2)
+
+        #expect(result == scoreTime(1, 2))
     }
 
     @Test

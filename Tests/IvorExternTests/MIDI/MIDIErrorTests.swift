@@ -62,13 +62,6 @@ extension MIDIErrorTests {
     }
 
     @Test
-    func invalidScoreDuration_message() {
-        let error = MIDI.Error.invalidScoreDuration(ScoreDuration(1))
-
-        #expect(error.message.hasPrefix("Invalid score duration:"))
-    }
-
-    @Test
     func invalidEventTime_message() {
         let error = MIDI.Error.invalidEventTime(SMFEventTime(100))
 
@@ -81,6 +74,13 @@ extension MIDIErrorTests {
         let error = MIDI.Error.invalidNoteNumber(noteNumber)
 
         #expect(error.message.hasPrefix("Invalid note number:"))
+    }
+
+    @Test
+    func invalidScoreDuration_message() {
+        let error = MIDI.Error.invalidScoreDuration(ScoreDuration(1))
+
+        #expect(error.message.hasPrefix("Invalid score duration:"))
     }
 
     @Test

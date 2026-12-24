@@ -86,7 +86,7 @@ extension ABC.Exporter {
             throw ABC.Error.unsupportedTimeBasis(work.timeBasis)
         }
 
-        let parts = unstatedParts.map { ExportLayout.statingClefs(of: $0, in: work) }
+        let parts = unstatedParts.map { markingPlayedLevels(of: ExportLayout.statingClefs(of: $0, in: work)) }
 
         let bars = exportBars(meterTable,
                               through: work.scoreTimeRange?.upperBound ?? .zero)
@@ -142,24 +142,22 @@ extension ABC.Exporter {
     // A dynamic map's shapes as decoration placements: a mark as a single
     // decoration, and a ramp as a `!crescendo(!`/`!crescendo)!` (or
     // diminuendo) hairpin pair spanning it, with the level at each end that
-    // has one to write, since a hairpin alone carries none. Only the ten standard levels
-    // convert to a decoration name (see `convertToABCDecorationName(_:)`);
-    // anything else is silently dropped rather than rounded to the nearest
-    // one.
+    // has one to write, since a hairpin alone carries none. A level that isn't
+    // one of the ten standard ones gets the nearest one's name.
     private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<ScoreTime>) -> [ScoreTime: [ABCDecoration.Name]] {
         var annotations: [ScoreTime: [ABCDecoration.Name]] = [:]
 
-        func write(_ dynamic: Dynamic?, at time: ScoreTime) {
-            annotations[time, default: []] += [dynamic.flatMap { convertToABCDecorationName($0) }].compactMap(\.self)
+        func write(_ level: DynamicShape.Level?, at time: ScoreTime) {
+            annotations[time, default: []] += [level?.name.flatMap { ABCDecoration.Name(stringValue: $0) }].compactMap(\.self)
         }
 
         for shape in DynamicShape.shapes(of: dynamicMap) {
             switch shape {
-            case let .mark(time, dynamic, mark):
+            case let .mark(time, level, mark):
                 if let name = mark.flatMap({ ABCDecoration.Name(stringValue: $0) }) {
                     annotations[time, default: []].append(name)
                 } else {
-                    write(dynamic, at: time)
+                    write(level, at: time)
                 }
 
             case let .ramp(ramp):

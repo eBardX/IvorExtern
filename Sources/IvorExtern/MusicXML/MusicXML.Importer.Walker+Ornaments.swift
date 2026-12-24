@@ -387,7 +387,8 @@ extension MusicXML.Importer.Walker {
     // on the main note or the partner, and its first accidental mark as the written partner: the
     // diatonic neighbor of the written note on the partner's side, with that accidental, transposed
     // like the note. What the model can't hold — `start-note` on the wrong side, a `unison` step,
-    // `accelerate`, `second-beat`, a `two-note-turn` — is dropped with a warning. `beats` counts
+    // `second-beat`, a `two-note-turn` — is dropped with a warning. `accelerate` says only that it
+    // speeds up, so that's by the usual amount. `beats` counts
     // the notes from the start note, so the partner sounds half of them; `last-beat` is the share
     // of the note the ornament fills, used when `beats` isn't written.
     private func _ornament(sign: NoteTable<ScoreTime, Pitch>.Ornament.Sign,
@@ -431,7 +432,7 @@ extension MusicXML.Importer.Walker {
             break
         }
 
-        if trillSound.accelerates == true || trillSound.secondBeat != nil
+        if trillSound.secondBeat != nil
            || (trillSound.twoNoteTurn != nil && trillSound.twoNoteTurn != .omitted) {
             context.report(.droppedExecution)
         }
@@ -469,7 +470,10 @@ extension MusicXML.Importer.Walker {
 
         let execution = NoteTable<ScoreTime, Pitch>.OrnamentExecution(startNote: startNote,
                                                                       partnerRule: partnerRule,
-                                                                      extent: extent)
+                                                                      extent: extent,
+                                                                      acceleration: trillSound.accelerates == true
+                                                                          ? RenderingDefaults.ornamentAcceleration
+                                                                          : nil)
 
         return NoteTable<ScoreTime, Pitch>.Ornament(sign: sign,
                                                     partner: .step(side, written: writtenPartner),

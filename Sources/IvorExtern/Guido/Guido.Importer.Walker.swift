@@ -54,6 +54,18 @@ extension Guido.Importer {
 
 extension Guido.Importer.Walker {
 
+    // MARK: Internal Type Methods
+
+    // A bar line here: it starts a bar, if there's a meter, and carries any
+    // fermata waiting for it.
+    internal static func startBar(_ context: inout Guido.Importer.Context) {
+        if let meter = context.meter {
+            context.barlines.append((context.currentScoreTime, meter, nil))
+        }
+
+        placeAtBarLine(&context)
+    }
+
     // MARK: Internal Instance Methods
 
     internal func expandedSymbols(_ name: GMNVariable.Name) -> [GMNSymbol] {
@@ -65,16 +77,28 @@ extension Guido.Importer.Walker {
         return voice.symbols
     }
 
-    // Rolled chords are numbered from `firstArpeggioGroup`, so that each
-    // voice's rolls stay apart from the others'.
-    internal func walk(_ voice: Guido.Voice,
-                       firstArpeggioGroup: UInt = 1) throws(Guido.Error) -> Guido.Importer.Context {
-        var context = Guido.Importer.Context()
+    internal func walk(_ symbols: [GMNSymbol],
+                       _ context: inout Guido.Importer.Context) throws(Guido.Error) {
         var inProgressVariableNames: Set<GMNVariable.Name> = []
+
+        try _walk(symbols, &context, &inProgressVariableNames)
+    }
+
+    // Rolled chords are numbered from `firstArpeggioGroup`, so that each
+    // voice's rolls stay apart from the others'. With a `plan`, the voice is
+    // walked in its order, and otherwise as it's written.
+    internal func walk(_ voice: Guido.Voice,
+                       firstArpeggioGroup: UInt = 1,
+                       plan: Guido.Importer.RepeatPlan? = nil) throws(Guido.Error) -> Guido.Importer.Context {
+        var context = Guido.Importer.Context()
 
         context.nextArpeggioGroup = firstArpeggioGroup
 
-        try _walk(voice.symbols, &context, &inProgressVariableNames)
+        if let plan {
+            try walk(repeatItems(voice), plan: plan, &context)
+        } else {
+            try walk(voice.symbols, &context)
+        }
 
         Self.moveGraceAfterPending(&context)
 
@@ -202,13 +226,13 @@ extension Guido.Importer.Walker {
         let attack = context.currentScoreTime
         var notes = try [resolveNote(note, &context)]
         let ornaments = takeOrnaments(&notes, &context)
-        let bdur = convertToScoreDuration(notes[0].duration)
+        let duration = convertToScoreDuration(notes[0].duration)
 
         try context.considerTie(notes,
                                 attack: attack,
                                 ornaments: ornaments)
 
-        context.advance(bdur)
+        context.advance(duration)
     }
 
     private static func _handleRest(_ rest: GMNRest,
@@ -250,6 +274,21 @@ extension Guido.Importer.Walker {
         default:
             break
         }
+    }
+
+    // The gradual change of level that `text` asks for, if any.
+    private static func _recordWords(_ text: String,
+                                     _ context: inout Guido.Importer.Context) {
+        guard let words = DynamicWords(text)
+        else { return }
+
+        if let level = words.level {
+            context.dynamicEvents.append(DynamicEvent(scoreTime: context.currentScoreTime,
+                                                      kind: .mark(level)))
+        }
+
+        context.dynamicEvents.append(DynamicEvent(scoreTime: context.currentScoreTime,
+                                                  kind: .words(words.text, direction: words.direction)))
     }
 
     private static func _slurExtra(_ extra: Extra, ident: GMNTag.Ident?) -> Extra {
@@ -385,11 +424,7 @@ extension Guido.Importer.Walker {
         // survive them. A fermata on a bar line is a mark over the last
         // event before it.
         case .barLine:
-            if let meter = context.meter {
-                context.barlines.append((context.currentScoreTime, meter, nil))
-            }
-
-            Self.placeAtBarLine(&context)
+            Self.startBar(&context)
 
         // A breath comes after the note or chord before it.
         case let .breathMark(breathMark):
@@ -471,6 +506,12 @@ extension Guido.Importer.Walker {
 
             try _walk(pedal.body, &context, &inProgressVariableNames)
 
+        // A repeat sign is a bar line too.
+        case let .repeatMark(mark):
+            try _walk(mark.body, &context, &inProgressVariableNames)
+
+            Self.startBar(&context)
+
         case let .slur(slur) where slur.span == .begin:
             context.pendingNoteExtras.append(Self._slurExtra(.slurStart, ident: slur.ident))
 
@@ -518,6 +559,13 @@ extension Guido.Importer.Walker {
         case let .tempoChange(change):
             try _handleTempoChange(change, &context, &inProgressVariableNames)
 
+        // Words for a gradual change of level, such as *cresc.*, start one
+        // here; any other text says nothing the model holds.
+        case let .text(text):
+            Self._recordWords(text.text, &context)
+
+            try _walkWrapper(tag, &context, &inProgressVariableNames)
+
         case let .tie(tie):
             try _handleTie(tie, &context, &inProgressVariableNames)
 
@@ -529,13 +577,7 @@ extension Guido.Importer.Walker {
         // `\lyrics`- and `\beam`-wrapped) round-tripped through an import
         // with two of its three voices silently empty.
         default:
-            if !tag.body.isEmpty {
-                try _walk(tag.body, &context, &inProgressVariableNames)
-            } else {
-                try context.flushPendingNote()
-
-                context.tieArmed = false
-            }
+            try _walkWrapper(tag, &context, &inProgressVariableNames)
         }
     }
 
@@ -611,5 +653,18 @@ extension Guido.Importer.Walker {
                 try _expandVariable(name, &context, &inProgressVariableNames)
             }
         }
+    }
+
+    // A tag that means nothing by itself: the notes in its body, or, with
+    // none, an end to any tie.
+    private func _walkWrapper(_ tag: GMNTag,
+                              _ context: inout Guido.Importer.Context,
+                              _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
+        guard tag.body.isEmpty
+        else { try _walk(tag.body, &context, &inProgressVariableNames); return }
+
+        try context.flushPendingNote()
+
+        context.tieArmed = false
     }
 }

@@ -126,20 +126,4 @@ extension WrittenPartTests {
             return error.pitch == "B9" && error.time == ScoreTime.zero + .quarter
         }
     }
-
-    @Test(arguments: [(InstrumentCatalog.Entry.tenor, "treble8vb", true),
-                      (InstrumentCatalog.Entry.tenor, "bass", true),
-                      (InstrumentCatalog.Entry.tenor, "treble", false),
-                      (InstrumentCatalog.Entry.guitar, "treble8vb", true),
-                      (InstrumentCatalog.Entry.guitar, "bass", false),
-                      (InstrumentCatalog.Entry.doubleBass, "bass", false),
-                      (InstrumentCatalog.Entry.clarinetInBFlat, "treble8vb", false),
-                      (InstrumentCatalog.Entry.violin, "treble8vb", false)])
-    func readsAtPitch(entry: InstrumentCatalog.Entry,
-                      clef: String,
-                      expected: Bool) {
-        let profile = entry.instrument().profile
-
-        #expect(WrittenPart.readsAtPitch(clef, profile: profile) == expected)
-    }
 }

@@ -40,12 +40,21 @@ extension MusicXMLDynamicsFunctionsTests {
     @Test
     func dynamicWords_noWords_isNil() {
         #expect(dynamicWords(MXLDirection()) == nil)
-        #expect(dynamicWords(MXLDirection(kind: [MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "dolce")))])) == nil)
+        #expect(dynamicWords(MXLDirection(kind: [MXLDirection.Kind(content: .text("dolce"))])) == nil)
+    }
+
+    @Test
+    func dynamicWords_severalPiecesInOneContent_areReadTogether() throws {
+        let content = MXLDirection.Kind.Content.words([.words(MXLFormattedTextID(value: "poco")),
+                                                       .words(MXLFormattedTextID(value: "cresc."))])
+        let words = try #require(dynamicWords(MXLDirection(kind: [MXLDirection.Kind(content: content)])))
+
+        #expect(words.text == "poco cresc.")
     }
 
     @Test
     func dynamicWords_severalWords_areReadTogether() throws {
-        let kinds = ["poco", "cresc."].map { MXLDirection.Kind(content: .words(MXLFormattedTextID(value: $0))) }
+        let kinds = ["poco", "cresc."].map { MXLDirection.Kind(content: .text($0)) }
         let words = try #require(dynamicWords(MXLDirection(kind: kinds)))
 
         #expect(words.direction == .crescendo)
@@ -57,7 +66,7 @@ extension MusicXMLDynamicsFunctionsTests {
                       (.otherDynamics(MXLOtherText(value: "subito")), "subito")])
     func notatedDynamicsText_mark_isAsWritten(item: MXLDynamics.Item,
                                               text: String) {
-        let direction = MXLDirection(kind: [MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "dolce"))),
+        let direction = MXLDirection(kind: [MXLDirection.Kind(content: .text("dolce")),
                                             MXLDirection.Kind(content: .dynamics([MXLDynamics(items: [item, .p])]))])
 
         #expect(notatedDynamicsText(direction) == text)

@@ -1,6 +1,7 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 @testable import IvorExtern
+import IvorInstrument
 import IvorModel
 import IvorTiming
 import IvorTuning
@@ -765,6 +766,20 @@ extension MusicXMLImporterWalkerTests {
         let extras = try walkedExtras(notations: "<ornaments><other-ornament>flip</other-ornament></ornaments>")
 
         #expect(stringValue(extras, .articulation) == "flip")
+    }
+
+    // Four divisions to a quarter: an offset of 2 is an eighth note.
+    @Test(arguments: [("<offset sound=\"yes\">2</offset>", scoreTime(3, 8)),
+                      ("<offset sound=\"yes\">-2</offset>", scoreTime(1, 8)),
+                      ("<offset sound=\"yes\">-99</offset>", ScoreTime.zero),
+                      ("<offset>2</offset>", scoreTime(1, 4)),
+                      ("", scoreTime(1, 4))])
+    func walk_pedalWithAnOffset_movesOnlyIfItAffectsPlayback(offset: String,
+                                                             expected: ScoreTime) throws {
+        let pedal = "<direction><direction-type><pedal type=\"start\"/></direction-type>\(offset)</direction>"
+        let part = try musicXMLImportedPart([mxlNote("C", 4, 4), pedal, mxlNote("D", 4, 4)])
+
+        #expect(part.pedals[.sustain]?.map(\.time) == [expected])
     }
 
     @Test

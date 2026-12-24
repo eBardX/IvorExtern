@@ -16,6 +16,17 @@ struct WorkMIDITests {
 
 extension WorkMIDITests {
     @Test
+    func hasMIDITimeCode_importedMetrical() throws {
+        let work = try MIDI.Importer().convert(SMFSequence(format: .format1,
+                                                           division: .metrical(SMFTickRate(480)),
+                                                           tracks: [SMFTrack(events: [.meta(.zero, .endOfTrack)]),
+                                                                    makeNoteTrack()]))
+
+        #expect(!work.hasMIDITimeCode)
+        #expect(work.extras == nil)
+    }
+
+    @Test
     func hasMIDITimeCode_importedScoreTime() throws {
         let timeCode = try #require(SMFTimeCode(frameRate: .fps25, ticksPerFrame: 40))
         let tempoTrack = SMFTrack(events: [.meta(.zero, .tempo(SMFTempo(500_000))),
@@ -26,17 +37,6 @@ extension WorkMIDITests {
 
         #expect(work.timeBasis == .score)
         #expect(work.hasMIDITimeCode)
-    }
-
-    @Test
-    func hasMIDITimeCode_importedMetrical() throws {
-        let work = try MIDI.Importer().convert(SMFSequence(format: .format1,
-                                                           division: .metrical(SMFTickRate(480)),
-                                                           tracks: [SMFTrack(events: [.meta(.zero, .endOfTrack)]),
-                                                                    makeNoteTrack()]))
-
-        #expect(!work.hasMIDITimeCode)
-        #expect(work.extras == nil)
     }
 
     @Test

@@ -11,7 +11,7 @@ private import XestiTools
 // convention: entries at the *same* time are an instantaneous step, and
 // two entries at *different* times and levels are a ramp.
 internal enum DynamicShape {
-    case mark(time: ScoreTime, dynamic: Dynamic, mark: String?)
+    case mark(time: ScoreTime, level: Level, mark: String?)
     case ramp(Ramp)
 }
 
@@ -47,7 +47,14 @@ extension DynamicShape {
     //
     // An entry with an empty mark (see `DynamicMapBuilder`) is at a level the
     // score had no mark for. It's given one only if its level has been changed
-    // since, and isn't the one that reading the score again would give it.
+    // since, and isn't the one that reading the score again would give it. A
+    // level between the standard ones that has an empty mark is never given one.
+    //
+    // A ramp's end, or a level marked apart from a text, isn't written if a text
+    // there names it: a hairpin that leads to a `p` played at some other level. Nor is the end's
+    // if such a text comes soon enough after it to be read as what the ramp leads to, or a ramp's
+    // start if a text there names it. The name of the standard level nearest to it could be
+    // another one, and the score would have `p` and `mp` side by side.
     //
     // Every literal text at one time is a mark (`sf` and `p` on one note), and
     // so is the level they're at, if it has an entry of its own there.
@@ -60,6 +67,26 @@ extension DynamicShape {
         var level = DynamicMap<ScoreTime>.defaultDynamic
         var isWritten = false
         var innerEnd: ScoreTime?
+        var writtenName: String?
+
+        func writtenLevel(_ dynamic: Dynamic) -> Level {
+            let level = Level(dynamic, after: writtenName)
+
+            writtenName = level.name ?? writtenName
+
+            return level
+        }
+
+        func appendMark(_ entry: DynamicMap<ScoreTime>.Entry,
+                        _ mark: String?) {
+            let level = mark == nil ? writtenLevel(entry.dynamic) : Level(entry.dynamic)
+
+            if let mark {
+                writtenName = namedLevels[mark] == nil ? nil : mark
+            }
+
+            shapes.append(.mark(time: entry.time, level: level, mark: mark))
+        }
 
         for (index, entry) in entries.enumerated() {
             let mark = _markText(entry)
@@ -67,14 +94,14 @@ extension DynamicShape {
             guard index + 1 == entries.count || entries[index + 1].time != entry.time
             else {
                 if let mark {
-                    shapes.append(.mark(time: entry.time, dynamic: entry.dynamic, mark: mark))
+                    appendMark(entry, mark)
                 }
 
                 continue
             }
 
             if let end = innerEnd, entry.time < end {
-                shapes.append(.mark(time: entry.time, dynamic: entry.dynamic, mark: mark))
+                appendMark(entry, mark)
                 continue
             }
 
@@ -82,12 +109,12 @@ extension DynamicShape {
             let needsMark = entry.dynamic != level || (!isWritten && mark == nil && !_isUnmarked(entry))
             let rampEnd = next.flatMap { $0.dynamic == entry.dynamic ? nil : $0 }
 
-            if mark != nil, needsMark, _hasMarkedLevel(at: index, in: entries) {
-                shapes.append(.mark(time: entry.time, dynamic: entry.dynamic, mark: nil))
+            if mark != nil, needsMark, _hasMarkedLevel(at: index, in: entries), !_isNamed(entry, in: entries) {
+                appendMark(entry, nil)
             }
 
-            if mark != nil || (rampEnd == nil && needsMark) {
-                shapes.append(.mark(time: entry.time, dynamic: entry.dynamic, mark: mark))
+            if mark != nil || (rampEnd == nil && needsMark && !_isUnwritable(entry)) {
+                appendMark(entry, mark)
             }
 
             isWritten = isWritten || mark != nil || needsMark
@@ -97,12 +124,20 @@ extension DynamicShape {
                 let direction: DynamicEvent.Direction = rampEnd.dynamic > level ? .crescendo : .diminuendo
                 let isBare = _isUnmarked(rampEnd)
                     && rampEnd.dynamic == DynamicMapBuilder.bareTarget(from: level, direction: direction)
+                let hasEndMark = !isBare
+                    && !_isUnwritable(rampEnd)
+                    && !_isNamed(rampEnd, in: entries)
+                    && !_isNamedSoon(after: rampEnd, in: entries)
+                let hasStartMark = needsMark && !_isUnwritable(entry) && !_isNamed(entry, in: entries)
+                let startMark = hasStartMark ? writtenLevel(level) : nil
+
+                writtenName = nil
 
                 shapes.append(.ramp(Ramp(direction: direction,
                                          end: rampEnd.time,
-                                         endMark: isBare ? nil : rampEnd.dynamic,
+                                         endMark: hasEndMark ? writtenLevel(rampEnd.dynamic) : nil,
                                          start: entry.time,
-                                         startMark: needsMark ? level : nil,
+                                         startMark: startMark,
                                          words: _words(entry, direction: direction))))
 
                 innerEnd = rampEnd.time
@@ -131,8 +166,33 @@ extension DynamicShape {
             && !_isUnmarked(previous)
     }
 
+    // Whether a text at `entry`'s time names its level.
+    private static func _isNamed(_ entry: DynamicMap<ScoreTime>.Entry,
+                                 in entries: [DynamicMap<ScoreTime>.Entry]) -> Bool {
+        entries.contains {
+            $0.time == entry.time && $0.dynamic == entry.dynamic && _markText($0).map { namedLevels[$0] != nil } ?? false
+        }
+    }
+
+    // Whether the next entry after `rampEnd`'s time is still at its level, with a text that names it,
+    // and near enough that reading the score again makes it the ramp's target.
+    private static func _isNamedSoon(after rampEnd: DynamicMap<ScoreTime>.Entry,
+                                     in entries: [DynamicMap<ScoreTime>.Entry]) -> Bool {
+        guard let next = entries.first(where: { $0.time > rampEnd.time }),
+              next.time <= rampEnd.time + DynamicMapBuilder.reach,
+              next.dynamic == rampEnd.dynamic
+        else { return false }
+
+        return _isNamed(next, in: entries)
+    }
+
     private static func _isUnmarked(_ entry: DynamicMap<ScoreTime>.Entry) -> Bool {
         stringValue(entry.extras, .dynamicMark)?.isEmpty == true
+    }
+
+    // Whether `entry` is at a level that neither a name nor a mark of its own says.
+    private static func _isUnwritable(_ entry: DynamicMap<ScoreTime>.Entry) -> Bool {
+        _isUnmarked(entry) && !namedLevels.values.contains(entry.dynamic)
     }
 
     private static func _markText(_ entry: DynamicMap<ScoreTime>.Entry) -> String? {

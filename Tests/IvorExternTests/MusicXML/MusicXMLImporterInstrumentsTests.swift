@@ -110,6 +110,31 @@ extension MusicXMLImporterInstrumentsTests {
         #expect(part.strands.allSatisfy { $0.instrumentTable == nil })
     }
 
+    // The change is to the instrument the notes already name, so it says what that now is.
+    @Test
+    func read_instrumentChangeInPlace_startsANewInstrumentThere() throws {
+        let (work, warnings) = try readMusicXMLWithWarnings(Fixtures.musicXMLScore(scoreParts: """
+            <score-part id="P1"><part-name>Flute</part-name>\
+            <score-instrument id="P1-I1"><instrument-name>Flute</instrument-name></score-instrument>\
+            <midi-instrument id="P1-I1"><midi-program>74</midi-program></midi-instrument></score-part>
+            """,
+                                                                                   parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><type>half</type></note>\
+            <sound><instrument-change id="P1-I1"><instrument-sound>wind.reed.oboe</instrument-sound></instrument-change>\
+            <midi-instrument id="P1-I1"><midi-program>69</midi-program></midi-instrument></sound>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>\
+            <sound><instrument-change id="P1-I1"><instrument-sound>not a sound</instrument-sound></instrument-change></sound>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>\
+            </measure></part>
+            """))
+        let part = try #require(standardScoreParts(of: work)?.first)
+
+        #expect(part.instrumentTable.map(\.time) == [.zero, scoreTime(2, 4), scoreTime(3, 4)])
+        #expect(instrumentNames(part.instrumentTable, in: work) == ["Flute", "Oboe", "Flute"])
+        #expect(warnings.map(\.kind) == [.droppedInstrumentSound])
+    }
+
     @Test
     func read_notesNamingAnotherInstrumentWithNoChange_keepTheMostNamed() throws {
         let (work, warnings) = try readMusicXMLWithWarnings(Fixtures.musicXMLScore(scoreParts: """

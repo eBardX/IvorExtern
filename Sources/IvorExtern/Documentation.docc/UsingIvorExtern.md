@@ -64,7 +64,9 @@ its on-or-off options decide how staves and voices become parts and strands
 (``ImportOptions/strandsFromVoices``, ``ImportOptions/joinBracedParts``,
 ``ImportOptions/joinTracksSharingChannel`` and
 ``ImportOptions/dropEmptyStavesAndVoices``) and whether repeats are played out
-(``ImportOptions/playsRepeats``). Its ``ImportOptions/libraryInstruments`` are
+(``ImportOptions/playsRepeats``). Guido’s repeats are those of `\repeatBegin`,
+`\repeatEnd` and `\volta`, and its jumps such as `\daCapo` are taken too, but a
+`\repeatEnd` beside one that would only go back to the start isn’t. The ``ImportOptions/libraryInstruments`` are
 the user’s own instrument definitions, to match a file’s instruments to. An
 on-or-off option left `nil` takes the format’s own default
 (``ImportFileFormat/defaultValue(for:)``). A format ignores any option it
@@ -160,7 +162,8 @@ an `<instrument-change>` where it happens. On import, a note that names another
 instrument changes to it only if an `<instrument-change>` to it comes between
 that note and the one before; otherwise the strand keeps the instrument most of
 its notes name, as in a drum part whose notes each name their own, and that’s
-reported. ABC export writes a `%%MIDI program` where the change happens, and
+reported. An `<instrument-change>` to the instrument the notes already name
+starts a new definition there, if it gives a sound or program. ABC export writes a `%%MIDI program` where the change happens, and
 import, like abc2midi, changes instrument at each `%%MIDI program` or `%%MIDI
 voice` written after a voice’s music has started.
 
@@ -257,13 +260,22 @@ its own. With ``ExportOptions/beamsEighthsInPairs``, plain eighths are instead
 joined a quarter at a time, as in many vocal scores; beats that aren’t whole
 quarters, such as 6/8’s, keep their groupings. In MusicXML, only the first beam of
 a run of 32nds crosses from one eighth to the next. A rest ends a beam,
-unless it lies between two notes of one beat and is no longer than either. Free
-meter has no beams. Guido is written without beams, since its renderer adds them by
+unless it lies between two notes of one beat and is no longer than either. In free
+meter, which has no beats, each run of short notes is joined a quarter at a time
+from its start. Guido is written without beams, since its renderer adds them by
 the beat.
 
 A length that no note value fits, such as 1/17, is written in MusicXML with its
 `<duration>` but no `<type>`, in Guido as its fraction, and in ABC as the nearest
 length ABC can write (see <doc:#Warnings>).
+
+### Dynamic levels
+
+A level between two standard ones, such as one between *p* and *mp*, is written as
+the nearer mark, and MusicXML also gets the exact level, in a `<sound>`, so it reads
+back unchanged. A level that would only repeat the mark before it gets no new mark.
+The levels a MIDI file gives by its notes’ velocities aren’t marked, since they’d
+put a mark at nearly every note.
 
 ### Warnings
 
@@ -276,6 +288,10 @@ caesura, so writing one drops it and reports
 ``ExternWarning/Kind/droppedCaesura``. A note length that ABC can’t write, such as
 1/17, is rounded to the nearest one it can, and reported as
 ``ExternWarning/Kind/roundedNoteLength``. A warning never stops a read or write.
+
+What a file’s parser couldn’t use is reported too, for the file rather than for a
+work: ``ExternWarning/Kind/lostContent`` counts what was passed over, and
+``ExternWarning/Kind/repairedContent`` what was read as the nearest valid thing.
 
 ### Ornaments in ABC
 

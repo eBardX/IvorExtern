@@ -190,17 +190,6 @@ extension MIDIFunctionsTests {
     }
 
     @Test
-    func determineTimeCode_score_readsWorkExtras() throws {
-        let work = Work(content: .standardScore([], TempoMap(), MeterTable(), KeyTable()),
-                        extras: timeCodeExtras("29.97DF", 80),
-                        instruments: testInstruments(),
-                        defaultInstrumentID: vanillaID)
-        let timeCode = try #require(SMFTimeCode(frameRate: .fps2997Drop, ticksPerFrame: 80))
-
-        #expect(determineTimeCode(work) == timeCode)
-    }
-
-    @Test
     func determineTimeCode_ignoresMapEntries() {
         var tempoMap = TempoMap()
         var instrumentTable = InstrumentTable<WallTime>()
@@ -224,6 +213,17 @@ extension MIDIFunctionsTests {
         #expect(determineTimeCode(Work(content: .keyboardWall([Part(name: "Piano")], KeyTable()),
                                        instruments: testInstruments(),
                                        defaultInstrumentID: vanillaID)) == nil)
+    }
+
+    @Test
+    func determineTimeCode_score_readsWorkExtras() throws {
+        let work = Work(content: .standardScore([], TempoMap(), MeterTable(), KeyTable()),
+                        extras: timeCodeExtras("29.97DF", 80),
+                        instruments: testInstruments(),
+                        defaultInstrumentID: vanillaID)
+        let timeCode = try #require(SMFTimeCode(frameRate: .fps2997Drop, ticksPerFrame: 80))
+
+        #expect(determineTimeCode(work) == timeCode)
     }
 
     @Test

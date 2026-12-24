@@ -11,8 +11,7 @@ internal import IvorTuning
 // `Work.WrittenPitchMap`), each note's grace notes and ornament partners at its attack. A part
 // that doesn't transpose is kept exactly as it is. So is one whose clef hint already says the
 // octave its instrument transposes by, such as a tenor's treble clef with an 8 below it or
-// bass clef: written an octave up as well, it would read an octave too high (see
-// `_readingAtPitch(_:in:)`).
+// bass clef: written an octave up as well, it would read an octave too high.
 //
 // `mismatchedStrandCount` counts the strands with a table of their own whose transposition
 // differs from the part's at one of their notes: they're written at the part's transposition
@@ -31,12 +30,18 @@ internal struct WrittenPart {
     internal init(_ part: Part<ScoreTime, Pitch>,
                   in work: Work,
                   raisesOctave: Bool = false) throws(UnwritablePitch) {
-        let work = Self._readingAtPitch(part, in: work)
         let map = work.writtenPitchMap(for: part)
         var mismatchedStrandCount = 0
 
         for strand in part.strands where strand.instrumentTable != nil {
-            let strandMap = work.writtenPitchMap(for: part, strand: strand)
+            //
+            // As if the whole part played it, so that the clefs count for both alike.
+            //
+            var strandPart = part
+
+            strandPart.instrumentTable = part.instrumentTable(for: strand)
+
+            let strandMap = work.writtenPitchMap(for: strandPart)
 
             if strand.noteTable.contains(where: { strandMap.transposition(at: $0.attack) != map.transposition(at: $0.attack) }) {
                 mismatchedStrandCount += 1
@@ -73,54 +78,7 @@ internal struct WrittenPart {
 
 extension WrittenPart {
 
-    // MARK: Internal Type Methods
-
-    //
-    // Whether a staff with the clef named `clef` (an `exportClef` name) reads at sounding pitch
-    // for an instrument with `profile`, so that its part isn't written an octave up: for an
-    // instrument that only sounds an octave lower than written, that's a treble clef with an 8
-    // below it, and for a voice any clef but the treble. (A double bass's bass clef is the
-    // ordinary one, read an octave up.)
-    //
-    internal static func readsAtPitch(_ clef: String,
-                                      profile: Instrument.Profile) -> Bool {
-        guard let transposition = profile.transposition,
-              transpositionComponents(transposition) == (0, 0, -1)
-        else { return false }
-
-        return clef == "treble8vb" || (profile.family == .voice && clef != "treble")
-    }
-
     // MARK: Private Type Methods
-
-    //
-    // `work` as `part` is written in it: an instrument doesn't transpose if the part's clef
-    // hints all read at sounding pitch for it (see `readsAtPitch(_:profile:)`).
-    //
-    private static func _readingAtPitch(_ part: Part<ScoreTime, Pitch>,
-                                        in work: Work) -> Work {
-        let clefs = Set(part.strands.compactMap { stringValue($0.extras, .exportClef) })
-
-        guard !clefs.isEmpty,
-              clefs != ["treble"]
-        else { return work }
-
-        let tables = [part.instrumentTable] + part.strands.compactMap(\.instrumentTable)
-        let instrumentIDs = Set(tables.flatMap(\.instrumentIDs) + [work.resolvedInstrumentID(nil)])
-        var result = work
-
-        result.isLocked = false
-
-        for instrumentID in instrumentIDs {
-            guard let profile = work.instrument(instrumentID)?.profile,
-                  clefs.allSatisfy({ readsAtPitch($0, profile: profile) })
-            else { continue }
-
-            _ = try? result.modifyInstrument(instrumentID) { $0.profile.transposition = nil }
-        }
-
-        return result
-    }
 
     private static func _written(_ noteTable: NoteTable<ScoreTime, Pitch>,
                                  map: Work.WrittenPitchMap<ScoreTime>,

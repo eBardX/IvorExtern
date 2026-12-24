@@ -11,16 +11,6 @@ private import XestiTools
 
 // MARK: Internal Functions
 
-// A JohnnySonic beat is a quarter note, and score times and durations count
-// whole notes, so every conversion between them is a factor of 4.
-internal func convertToScoreDuration(_ duration: Double) -> ScoreDuration {
-    ScoreDuration(Number(duration) / 4)
-}
-
-internal func convertToScoreTime(_ beat: Double) -> ScoreTime {
-    ScoreTime(Number(beat) / 4)
-}
-
 internal func convertToDynamic(_ volume: Double) -> Dynamic? {
     Dynamic(numberValue: Number(volume / 10.0))
 }
@@ -125,6 +115,16 @@ internal func convertToNoteNumber(_ pitch: Double) -> NoteNumber? {
 
 internal func convertToPan(_ location: JohnnySonic.Location) -> Pan? {
     Pan(stereo: Number(location))
+}
+
+// A JohnnySonic beat is a quarter note, and score times and durations count
+// whole notes, so every conversion between them is a factor of 4.
+internal func convertToScoreDuration(_ duration: Double) -> ScoreDuration {
+    ScoreDuration(Number(duration) / 4)
+}
+
+internal func convertToScoreTime(_ beat: Double) -> ScoreTime {
+    ScoreTime(Number(beat) / 4)
 }
 
 internal func convertToTempo(_ bpm: Double) -> Tempo {

@@ -207,18 +207,10 @@ extension MusicXMLTempoFunctionsTests {
     }
 
     @Test
-    func makeMusicXMLTempoDirection_withoutMetronome_writesEmptyWords() throws {
+    func makeMusicXMLTempoDirection_withoutMetronome_writesEmptyWords() {
         let direction = makeMusicXMLTempoDirection(tempo("16=1"))
-        let kind = try #require(direction.kind.first)
 
-        guard case let .words(words) = kind.content
-        else {
-            Issue.record("Expected an empty words placeholder")
-
-            return
-        }
-
-        #expect(words.value.isEmpty)
+        #expect(direction.kind.map(\.content) == [.text("")])
         #expect(direction.sound?.tempo == 64)
     }
 }

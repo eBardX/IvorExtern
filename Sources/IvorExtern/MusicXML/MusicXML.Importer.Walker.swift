@@ -7,6 +7,8 @@ internal import IvorTiming
 internal import IvorTuning
 internal import XestiTools
 
+private import XestiNumbers
+
 // The `<backup>` / `<forward>` / `<chord>` time-cursor walk, one pass per
 // part, over the measures the `Plan` selects — ported from the resolving
 // half of upstream's own top-level walk, minus everything that fed the
@@ -262,6 +264,24 @@ extension MusicXML.Importer.Walker {
         }
     }
 
+    // When what `direction` says to play takes effect: where it's written, or as far from there
+    // as its `<offset>` says, if that's marked as affecting playback. Otherwise an offset says
+    // only where the direction is drawn. Dynamics go to a note either way (see
+    // `DirectionPlacer`).
+    private static func _soundTime(of direction: MXLDirection,
+                                   writtenAt scoreTime: ScoreTime,
+                                   divisions: Int?) -> ScoreTime {
+        guard let offset = direction.offset,
+              offset.affectsPlayback,
+              let divisions,
+              divisions > 0
+        else { return scoreTime }
+
+        let distance = Number(floatLiteral: offset.value).exact / Number(divisions * 4)
+
+        return ScoreTime(numberValue: scoreTime.numberValue + distance) ?? .zero
+    }
+
     private static func _technicalExtras(_ items: [MXLTechnical.Item]) -> [Extra] {
         items.compactMap { item in
             switch item {
@@ -352,10 +372,11 @@ extension MusicXML.Importer.Walker {
 
         case let .direction(direction):
             let scoreTime = convertToScoreTime(context.measureStart + context.cursor)
+            let soundTime = Self._soundTime(of: direction, writtenAt: scoreTime, divisions: context.activeDivisions)
 
             if let sound = direction.sound,
                let pan = convertToPan(sound) {
-                context.panEvents.append((scoreTime: scoreTime, pan: pan))
+                context.panEvents.append((scoreTime: soundTime, pan: pan))
             }
 
             // A `<sound>`'s own `tempo` — a MIDI-style playback hint — takes
@@ -363,7 +384,7 @@ extension MusicXML.Importer.Walker {
             // mark, the same precedence its `dynamics` attribute gets over a
             // notated dynamics mark below.
             if let tempo = convertToTempo(sound: direction.sound, metronome: extractMetronome(direction)) {
-                context.tempoEvents.append((scoreTime: scoreTime, tempo: tempo))
+                context.tempoEvents.append((scoreTime: soundTime, tempo: tempo))
             }
 
             let staff = direction.staff?.uintValue
@@ -382,11 +403,11 @@ extension MusicXML.Importer.Walker {
                 Self.handleWedge(wedge, at: dynamicsTime, writtenAt: scoreTime, staff: staff, &context)
             }
 
-            context.recordPedals(direction, at: scoreTime)
-            context.recordHarpPedals(direction, at: scoreTime)
+            context.recordPedals(direction, at: soundTime)
+            context.recordHarpPedals(direction, at: soundTime)
 
             if let sound = direction.sound {
-                context.recordInstrumentChanges(sound, at: scoreTime)
+                context.recordInstrumentChanges(sound, at: soundTime)
             }
 
         case let .forward(forward):

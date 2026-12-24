@@ -43,7 +43,24 @@ extension DynamicWords {
     // MARK: Private Type Properties
 
     private static let crescendos: Set<String> = ["cres", "cresc", "crescendo"]
-    private static let diminuendos: Set<String> = ["decr", "decres", "decresc", "decrescendo", "dim", "dimin", "diminuendo"]
+
+    //
+    // The words for dying away mean slowing down too, but only the change of level is read.
+    //
+    private static let diminuendos: Set<String> = ["calando",
+                                                   "decr",
+                                                   "decres",
+                                                   "decresc",
+                                                   "decrescendo",
+                                                   "dim",
+                                                   "dimin",
+                                                   "diminuendo",
+                                                   "morendo",
+                                                   "perdendo",
+                                                   "perdendosi",
+                                                   "smorz",
+                                                   "smorzando"]
+
     private static let negations: Set<String> = ["non", "senza"]
 
     // MARK: Private Type Methods

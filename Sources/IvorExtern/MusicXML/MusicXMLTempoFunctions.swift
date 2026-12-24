@@ -93,7 +93,7 @@ internal func makeMusicXMLTempoDirection(_ tempo: Tempo) -> MXLDirection {
     let content: MXLDirection.Kind.Content = if let metronome = convertToMusicXMLMetronome(tempo) {
         .metronome(metronome)
     } else {
-        .words(MXLFormattedTextID(value: ""))
+        .text("")
     }
 
     return MXLDirection(kind: [MXLDirection.Kind(content: content)],

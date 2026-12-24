@@ -78,11 +78,7 @@ extension MusicXMLExporterDirectionsTests {
         #expect(direction.sound?.group.first?.instrumentChange?.id == "P1-I2")
         #expect(direction.kind.count == 1)
 
-        if case let .words(words)? = direction.kind.first?.content {
-            #expect(words.value.isEmpty)
-        } else {
-            Issue.record("Expected an empty <words>")
-        }
+        #expect(direction.kind.first?.content == .text(""))
     }
 
     @Test

@@ -28,24 +28,6 @@ extension ABCFunctionsTests {
     }
 
     @Test
-    func convertToABCDecorationName_dynamic_namedLevels_roundTrip() throws {
-        let dynamics: [Dynamic] = [.pppp, .ppp, .pp, .p, .mp, .mf, .f, .ff, .fff, .ffff]
-
-        for dynamic in dynamics {
-            let name = try #require(convertToABCDecorationName(dynamic))
-
-            #expect(convertToDynamic(name) == dynamic)
-        }
-    }
-
-    @Test
-    func convertToABCDecorationName_dynamic_unnamedLevel_returnsNil() throws {
-        let dynamic = try #require(Dynamic(numberValue: Number(0.55)))
-
-        #expect(convertToABCDecorationName(dynamic) == nil)
-    }
-
-    @Test
     func convertToABCDecorationName_extra_pizzicato_writesSnap() {
         #expect(convertToABCDecorationName(Extra.pizzicato)?.stringValue == "snap")
     }
@@ -143,13 +125,6 @@ extension ABCFunctionsTests {
         let name = try #require(ABCDecoration.Name(stringValue: "sfz"))
 
         #expect(convertToArticulationExtra(name) == nil)
-    }
-
-    @Test
-    func convertToScoreDuration() throws {
-        let duration = ABC.Duration(numberValue: Number(numerator: 1, denominator: 4))
-
-        #expect(try IvorExtern.convertToScoreDuration(duration) == dur(1, 4))
     }
 
     @Test
@@ -277,6 +252,13 @@ extension ABCFunctionsTests {
         let name = try #require(ABCDirective.Name(stringValue: "MIDI"))
 
         #expect(convertToProgramBase(ABCDirective(name: name, value: value)) == expected)
+    }
+
+    @Test
+    func convertToScoreDuration() throws {
+        let duration = ABC.Duration(numberValue: Number(numerator: 1, denominator: 4))
+
+        #expect(try IvorExtern.convertToScoreDuration(duration) == dur(1, 4))
     }
 
     @Test

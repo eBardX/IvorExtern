@@ -12,6 +12,8 @@ extension Guido.Exporter.TieWriter {
 
         // MARK: Internal Instance Properties
 
+        // The tie from a grace note to the slice's own note, which starts and ends here.
+        internal var grace: GMNTag.Ident?
         internal var toneBegins: [Int: GMNTag.Ident] = [:]
         internal var toneEnds: [Int: GMNTag.Ident] = [:]
         internal var wholeBegin: GMNTag.Ident?

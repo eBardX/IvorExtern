@@ -16,7 +16,11 @@ extension DynamicWordsTests {
                       ("cresc. poco a poco", .crescendo),
                       ("cresc.   _   _", .crescendo),
                       ("dim.", .diminuendo),
-                      ("poco decresc.", .diminuendo)])
+                      ("poco decresc.", .diminuendo),
+                      ("morendo.", .diminuendo),
+                      ("calando", .diminuendo),
+                      ("smorz.", .diminuendo),
+                      ("perdendosi", .diminuendo)])
     func init_change_hasItsDirection(text: String,
                                      direction: DynamicEvent.Direction) throws {
         let words = try #require(DynamicWords(text))

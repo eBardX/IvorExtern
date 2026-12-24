@@ -30,35 +30,6 @@ extension MusicXMLOrnamentFunctionsTests {
     }
 
     @Test
-    func convertToScoreDuration_dots() {
-        #expect(convertToScoreDuration(kind: .quarter, dots: 1) == dur(3, 8))
-        #expect(convertToScoreDuration(kind: .quarter, dots: 2) == dur(7, 16))
-    }
-
-    @Test
-    func convertToScoreDuration_eachKind() {
-        #expect(convertToScoreDuration(kind: .maxima, dots: 0) == dur(8))
-        #expect(convertToScoreDuration(kind: .long, dots: 0) == dur(4))
-        #expect(convertToScoreDuration(kind: .breve, dots: 0) == dur(2))
-        #expect(convertToScoreDuration(kind: .whole, dots: 0) == dur(1))
-        #expect(convertToScoreDuration(kind: .half, dots: 0) == dur(1, 2))
-        #expect(convertToScoreDuration(kind: .quarter, dots: 0) == dur(1, 4))
-        #expect(convertToScoreDuration(kind: .eighth, dots: 0) == dur(1, 8))
-        #expect(convertToScoreDuration(kind: .n16th, dots: 0) == dur(1, 16))
-        #expect(convertToScoreDuration(kind: .n32nd, dots: 0) == dur(1, 32))
-        #expect(convertToScoreDuration(kind: .n64th, dots: 0) == dur(1, 64))
-        #expect(convertToScoreDuration(kind: .n128th, dots: 0) == dur(1, 128))
-        #expect(convertToScoreDuration(kind: .n256th, dots: 0) == dur(1, 256))
-        #expect(convertToScoreDuration(kind: .n512th, dots: 0) == dur(1, 512))
-        #expect(convertToScoreDuration(kind: .n1024th, dots: 0) == dur(1, 1_024))
-    }
-
-    @Test
-    func convertToScoreDuration_negativeDots_areIgnored() {
-        #expect(convertToScoreDuration(kind: .half, dots: -1) == dur(1, 2))
-    }
-
-    @Test
     func convertToFermataShape_eachShape() {
         #expect(convertToFermataShape(.angled) == .short)
         #expect(convertToFermataShape(.doubleAngled) == .veryShort)
@@ -140,5 +111,34 @@ extension MusicXMLOrnamentFunctionsTests {
     func convertToMusicXMLNoteKind_unwritable_isNil() {
         #expect(convertToMusicXMLNoteKind(dur(5, 8)) == nil)
         #expect(convertToMusicXMLNoteKind(dur(1, 3)) == nil)
+    }
+
+    @Test
+    func convertToScoreDuration_dots() {
+        #expect(convertToScoreDuration(kind: .quarter, dots: 1) == dur(3, 8))
+        #expect(convertToScoreDuration(kind: .quarter, dots: 2) == dur(7, 16))
+    }
+
+    @Test
+    func convertToScoreDuration_eachKind() {
+        #expect(convertToScoreDuration(kind: .maxima, dots: 0) == dur(8))
+        #expect(convertToScoreDuration(kind: .long, dots: 0) == dur(4))
+        #expect(convertToScoreDuration(kind: .breve, dots: 0) == dur(2))
+        #expect(convertToScoreDuration(kind: .whole, dots: 0) == dur(1))
+        #expect(convertToScoreDuration(kind: .half, dots: 0) == dur(1, 2))
+        #expect(convertToScoreDuration(kind: .quarter, dots: 0) == dur(1, 4))
+        #expect(convertToScoreDuration(kind: .eighth, dots: 0) == dur(1, 8))
+        #expect(convertToScoreDuration(kind: .n16th, dots: 0) == dur(1, 16))
+        #expect(convertToScoreDuration(kind: .n32nd, dots: 0) == dur(1, 32))
+        #expect(convertToScoreDuration(kind: .n64th, dots: 0) == dur(1, 64))
+        #expect(convertToScoreDuration(kind: .n128th, dots: 0) == dur(1, 128))
+        #expect(convertToScoreDuration(kind: .n256th, dots: 0) == dur(1, 256))
+        #expect(convertToScoreDuration(kind: .n512th, dots: 0) == dur(1, 512))
+        #expect(convertToScoreDuration(kind: .n1024th, dots: 0) == dur(1, 1_024))
+    }
+
+    @Test
+    func convertToScoreDuration_negativeDots_areIgnored() {
+        #expect(convertToScoreDuration(kind: .half, dots: -1) == dur(1, 2))
     }
 }

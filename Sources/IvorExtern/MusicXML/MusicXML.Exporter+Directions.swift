@@ -51,7 +51,7 @@ extension MusicXML.Exporter {
     // is the conventional, invisible placeholder for a direction with
     // nothing of its own to display.
     internal static func makeSoundDirection(_ sound: MXLSound) -> MXLDirection {
-        MXLDirection(kind: [MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "")))],
+        MXLDirection(kind: [MXLDirection.Kind(content: .text(""))],
                      sound: sound)
     }
 

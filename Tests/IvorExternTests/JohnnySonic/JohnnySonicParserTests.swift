@@ -20,6 +20,18 @@ extension JohnnySonicParserTests {
         }
     }
 
+    // A `/GEQ` line with too few gains doesn't affect the music.
+    @Test(arguments: [("/GEQ\n0.0 1.0 2.0\n", []),
+                      ("/Chorus\n1.0 2.0 4.5 0.5 0\n", [.repairedContent])] as [(String, [ExternWarning.Kind])])
+    func parse_reportsWhatItRepaired(dkm: String,
+                                     expected: [ExternWarning.Kind]) throws {
+        let warnings = WarningCollector()
+
+        _ = try JohnnySonic.Parser().parse(Data(dkm.utf8), warnings: warnings)
+
+        #expect(warnings.warnings.map(\.kind) == expected)
+    }
+
     @Test
     func parse_validData_returnsScore() throws {
         let original = JohnnySonic.Score(commands: [.end])

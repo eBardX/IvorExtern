@@ -18,7 +18,8 @@ internal import XestiNumbers
 // - A longer note and a two-note tremolo each end a beam. So does a rest, unless it's between two
 //   notes of one beat and no longer than either, as in an eighth, a 16th rest and a 16th.
 //
-// Free meter has no beats, so its notes aren't joined.
+// Free meter has no beats, so its notes are joined a quarter at a time, counted from the start of
+// each run of short notes. Any rest ends a run.
 //
 internal struct ExportBeamer {
 }
@@ -34,6 +35,10 @@ extension ExportBeamer {
                                 in bar: ExportBar,
                                 eighthsInPairs: Bool = false) -> [ExportPiece] {
         let grid = ExportBeatGrid(bar)
+
+        guard !grid.edges.isEmpty
+        else { return _beamedFreely(pieces) }
+
         let spans = _spans(of: bar.meter, in: grid)
         let starts = pieces.indices.map {
             _groupStart(of: $0, in: pieces, spans: spans, grid: grid, eighthsInPairs: eighthsInPairs)
@@ -123,6 +128,40 @@ extension ExportBeamer {
     private static let quarter = Number(numerator: 1, denominator: 4)
 
     // MARK: Private Type Methods
+
+    // `pieces` in free meter, with their beams. A note that runs past the end of its quarter ends
+    // the group, and the next starts after it.
+    private static func _beamedFreely(_ pieces: [ExportPiece]) -> [ExportPiece] {
+        var result = pieces
+        var first = 0
+
+        while first < pieces.count {
+            let start = pieces[first].slice.start.numberValue
+            var end = first
+
+            while end < pieces.count,
+                  _flagCount(pieces[end]) > 0,
+                  end == first || pieces[end].slice.start.numberValue - start < quarter {
+                end += 1
+            }
+
+            let stems = pieces[first..<end].map { piece in
+                let position = piece.slice.start.numberValue - start
+                let length = piece.slice.end.numberValue - piece.slice.start.numberValue
+
+                return Stem(flagCount: _flagCount(piece),
+                            pointsForward: (position / (length * 2)).isInteger)
+            }
+
+            for (index, beams) in zip(first..<end, beams(joining: stems)) {
+                result[index].beams = beams
+            }
+
+            first = max(end, first + 1)
+        }
+
+        return result
+    }
 
     private static func _breaksInnerBeams(between previous: ExportPiece,
                                           and piece: ExportPiece,

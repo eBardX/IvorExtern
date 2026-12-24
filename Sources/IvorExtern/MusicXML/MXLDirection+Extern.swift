@@ -4,6 +4,24 @@ internal import IvorMXL
 
 extension MXLDirection {
 
+    // MARK: Internal Instance Properties
+
+    // The text of all its `<words>`, joined by spaces: several in one direction are one text
+    // whose parts look different.
+    internal var joinedWords: String {
+        kind.flatMap { kind -> [String] in
+            guard case let .words(pieces) = kind.content
+            else { return [] }
+
+            return pieces.compactMap { piece in
+                guard case let .words(text) = piece
+                else { return nil }
+
+                return text.value
+            }
+        }.joined(separator: " ")
+    }
+
     // MARK: Internal Instance Methods
 
     // This direction placed on `staff`.

@@ -238,6 +238,23 @@ extension MusicXMLExporterOrnamentWriterTests {
         #expect(try musicXMLExportWarnings(standardScoreWork(parts: [hands])) == [ExternWarning(kind: .droppedOrnament, count: 1, workIndex: 0)])
     }
 
+    // MusicXML says only that a trill speeds up.
+    @Test(arguments: [("3/2", true, 0), ("3", true, 1), ("1/2", false, 1), ("1", false, 0)])
+    func write_acceleration_saysOnlyThatItSpeedsUp(rate: String,
+                                                   accelerates: Bool,
+                                                   warningCount: Int) throws {
+        let parts = rate.split(separator: "/").compactMap { Int($0) }
+        let number = Number(numerator: parts[0], denominator: parts.count > 1 ? parts[1] : 1)
+        let execution = ScoreNotes.OrnamentExecution(acceleration: OrnamentAcceleration(numberValue: number))
+        let work = try ornamentedNoteWork(.init(ornament: #require(ScoreNotes.Ornament(sign: .trill,
+                                                                                       partner: .step(.above, written: nil),
+                                                                                       execution: execution))))
+        let back = try firstPartOrnamentations(readMusicXMLText(writeMusicXML(work))).first??.ornament?.execution?.acceleration
+
+        #expect(back == (accelerates ? RenderingDefaults.ornamentAcceleration : nil))
+        #expect(try musicXMLExportWarnings(work).map(\.kind) == Array(repeating: .droppedExecution, count: warningCount))
+    }
+
     @Test
     func write_fermataMarkAtANote_isOnIt() throws {
         var part = Part<ScoreTime, Pitch>(name: "P", noteTable: quarterNotes([.c4, .d4]))

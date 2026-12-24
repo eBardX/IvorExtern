@@ -99,7 +99,7 @@ internal func repeatedPedals(_ pedalsByPart: [[Pedal: PedalTable<ScoreTime>]]) -
 // A `<direction>` needs a `<direction-type>`; an empty `<words>` is the
 // conventional invisible one for a direction that only carries `<sound>`.
 //
-private let emptyWordsKind = MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "")))
+private let emptyWordsKind = MXLDirection.Kind(content: .text(""))
 
 // MARK: Private Functions
 

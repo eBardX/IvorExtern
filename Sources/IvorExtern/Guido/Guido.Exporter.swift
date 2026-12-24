@@ -24,8 +24,12 @@ extension Guido {
         // MARK: Private Nested Types
 
         private enum DynamicAnnotation {
-            case mark(time: ScoreTime, dynamic: Dynamic, mark: String?)
-            case ramp(start: ScoreTime, startMark: Dynamic?, end: ScoreTime, endMark: Dynamic?, direction: GMNDynamicRamp.Direction)
+            case mark(time: ScoreTime, level: DynamicShape.Level, mark: String?)
+            case ramp(start: ScoreTime,
+                      startMark: DynamicShape.Level?,
+                      end: ScoreTime,
+                      endMark: DynamicShape.Level?,
+                      direction: GMNDynamicRamp.Direction)
         }
 
         private struct Ramp {
@@ -34,8 +38,8 @@ extension Guido {
 
             fileprivate let direction: GMNDynamicRamp.Direction
             fileprivate let end: ScoreTime
-            fileprivate let endMark: Dynamic?
-            fileprivate let startMark: Dynamic?
+            fileprivate let endMark: DynamicShape.Level?
+            fileprivate let startMark: DynamicShape.Level?
         }
     }
 }
@@ -124,7 +128,7 @@ extension Guido.Exporter {
             throw Guido.Error.unsupportedTimeBasis(work.timeBasis)
         }
 
-        let parts = unstatedParts.map { ExportLayout.statingClefs(of: $0, in: work) }
+        let parts = unstatedParts.map { markingPlayedLevels(of: ExportLayout.statingClefs(of: $0, in: work)) }
 
         let bars = exportBars(meterTable,
                               through: work.scoreTimeRange?.upperBound ?? .zero)
@@ -147,8 +151,8 @@ extension Guido.Exporter {
     private static func _dynamicAnnotations(_ dynamicMap: DynamicMap<ScoreTime>) -> [DynamicAnnotation] {
         DynamicShape.shapes(of: dynamicMap).map {
             switch $0 {
-            case let .mark(time, dynamic, mark):
-                .mark(time: time, dynamic: dynamic, mark: mark)
+            case let .mark(time, level, mark):
+                .mark(time: time, level: level, mark: mark)
 
             case let .ramp(ramp):
                 .ramp(start: ramp.start,
@@ -206,39 +210,15 @@ extension Guido.Exporter {
 
     // The `\intensity` tag one `.mark` annotation at `start` should emit, if
     // any — a literal `dynamicMark` when the entry carried one, otherwise the
-    // numeric-level conversion. `nil` for a `.ramp` annotation (ramps are
+    // name of its level. `nil` for a `.ramp` annotation (ramps are
     // handled by `_wrapDynamicRamps` instead) or a `.mark` at a different
-    // time, and for either a mark or a level with no `GMNIntensity`
-    // equivalent.
+    // time, and for a level that what's written before it says.
     private static func _intensity(for annotation: DynamicAnnotation, at start: ScoreTime) -> GMNIntensity? {
-        guard case let .mark(time, dynamic, mark) = annotation,
+        guard case let .mark(time, level, mark) = annotation,
               time == start
         else { return nil }
 
-        if let mark {
-            return makeGuidoIntensity(mark)
-        }
-
-        return convertToGuidoIntensity(dynamic)
-    }
-
-    // A `\slurBegin:n` marker, written immediately before a note/chord's
-    // own symbol(s) (and any articulation wrapping above), from the tones
-    // attacked there. A `slurStart` extra with no
-    // parseable `.string` id (e.g. one that originated from ABC's bare-flag
-    // convention, carried across a cross-format conversion) is dropped
-    // rather than guessed at: Guido's own slur pairing is ident-based, not
-    // stack-based, so there's no positional fallback the way ABC's own
-    // export has.
-    private static func _leadingSlurStartSymbols(_ extrasList: [Extras?]) -> [GMNSymbol] {
-        guard let idText = _unionElements(extrasList).first(where: { $0.name == Extra.slurStart.name }),
-              case let .string(text)? = idText.values.first,
-              let uintValue = UInt(text),
-              let ident = GMNTag.Ident(uintValue: uintValue),
-              let slur = GMNSlur(ident: ident, span: .begin)
-        else { return [] }
-
-        return [.tag(.slur(slur))]
+        return (mark ?? level.name).map(makeGuidoIntensity)
     }
 
     // Every voice opens with the first bar's meter (see
@@ -332,8 +312,8 @@ extension Guido.Exporter {
         var chunks: [(start: ScoreTime, symbols: [GMNSymbol])] = []
         var directiveIndex = 0
         var tempoIndex = 0
+        let slurs = Slurs(pieces.map(\.slice))
         var tieWriter = TieWriter()
-
         var sextuplets = SextupletWriter(rampEdges: _rampEdges(annotations))
 
         for (index, piece) in pieces.enumerated() {
@@ -369,6 +349,7 @@ extension Guido.Exporter {
             } else {
                 symbols += try _segmentSymbols(slice: slice,
                                                duration: segmentDuration,
+                                               slurs: slurs,
                                                tieWriter: &tieWriter,
                                                writer: &writer)
             }
@@ -491,6 +472,7 @@ extension Guido.Exporter {
     // trailing `\slurEnd:n` from the tones released there.
     private static func _segmentSymbols(slice: ExportSlice,
                                         duration: ScoreDuration,
+                                        slurs: Slurs,
                                         tieWriter: inout TieWriter,
                                         writer: inout OrnamentWriter) throws(Guido.Error) -> [GMNSymbol] {
         let ties = tieWriter.advance(to: slice)
@@ -514,14 +496,15 @@ extension Guido.Exporter {
                                                start: slice.start,
                                                duration: duration,
                                                includesOrnament: twoNoteTremolo == nil)
-            symbols += _leadingSlurStartSymbols(attackedTones.map(\.extras))
-            symbols += try writer.graceSymbols(attackedTones)
+            symbols += slurs.beginSymbols(attackedTones)
+            symbols += try writer.graceSymbols(attackedTones, tieIdent: ties.grace)
         }
 
-        symbols += makeTieSymbols(ties.wholeBegin, .begin) + noteSymbols + makeTieSymbols(ties.wholeEnd, .end)
+        symbols += makeTieSymbols(ties.wholeBegin, .begin) + noteSymbols
+        symbols += makeTieSymbols(ties.wholeEnd, .end) + makeTieSymbols(ties.grace, .end)
 
         if !releasedTones.isEmpty {
-            symbols += _trailingSlurEndSymbols(releasedTones.map(\.extras))
+            symbols += slurs.endSymbols(releasedTones)
             symbols += _trailingBreathSymbols(releasedTones.map(\.extras))
             writer.carryFigureAfter(releasedTones)
         }
@@ -532,20 +515,6 @@ extension Guido.Exporter {
     // A `\breathMark`, written after the note or chord it follows.
     private static func _trailingBreathSymbols(_ extrasList: [Extras?]) -> [GMNSymbol] {
         _unionElements(extrasList).contains { $0.name == Extra.breathMark.name } ? [.tag(.breathMark(GMNBreathMark()))] : []
-    }
-
-    // A `\slurEnd:n` marker, written immediately after a note/chord's own
-    // symbol(s), from the tones released there. Same id-only
-    // requirement as `_leadingArticulationSymbols(_:)`.
-    private static func _trailingSlurEndSymbols(_ extrasList: [Extras?]) -> [GMNSymbol] {
-        guard let idText = _unionElements(extrasList).first(where: { $0.name == Extra.slurEnd.name }),
-              case let .string(text)? = idText.values.first,
-              let uintValue = UInt(text),
-              let ident = GMNTag.Ident(uintValue: uintValue),
-              let slur = GMNSlur(ident: ident, span: .end)
-        else { return [] }
-
-        return [.tag(.slur(slur))]
     }
 
     // See `ABC.Exporter._unionElements(_:)` — same chord-wide-union
@@ -606,7 +575,7 @@ extension Guido.Exporter {
 
             var body: [GMNSymbol] = []
 
-            if let startMark = ramp.startMark.flatMap({ convertToGuidoIntensity($0) }) {
+            if let startMark = ramp.startMark?.name.map(makeGuidoIntensity) {
                 body.append(.tag(.intensity(startMark)))
             }
 
@@ -615,7 +584,7 @@ extension Guido.Exporter {
                 index += 1
             }
 
-            if let endMark = ramp.endMark.flatMap({ convertToGuidoIntensity($0) }) {
+            if let endMark = ramp.endMark?.name.map(makeGuidoIntensity) {
                 body.append(.tag(.intensity(endMark)))
             }
 

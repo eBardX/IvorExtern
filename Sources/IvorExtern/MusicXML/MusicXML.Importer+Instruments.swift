@@ -22,7 +22,7 @@ extension MusicXML.Importer {
     // instrument table, its first strand's; any strand whose instruments
     // differ from it gets one of its own.
     internal static func assignInstruments(to strands: inout [Strand<ScoreTime, Pitch>],
-                                           segments: [[(time: ScoreTime, id: String?)]],
+                                           segments: [[InstrumentSegment]],
                                            scorePart: MusicXML.ScorePart,
                                            transpositionEvents: [(scoreTime: ScoreTime, transpose: MXLTranspose.Content)],
                                            instruments: InstrumentCollector,
@@ -75,16 +75,19 @@ extension MusicXML.Importer {
     // it lies between the two (or before it, for the first note), and from
     // there; otherwise it's one note naming another instrument, as in a drum
     // part, and the strand plays the one most notes name until the next
-    // change, the first written on a tie. That's reported.
+    // change, the first written on a tie. That's reported. An
+    // `<instrument-change>` that makes something else of the instrument
+    // playing starts a segment too (see `InstrumentReplacement`).
     internal static func instrumentSegments(_ voices: [MusicXML.Voice],
-                                            changes: [(scoreTime: ScoreTime, id: String)],
+                                            changes: [InstrumentChange],
                                             firstID: String?,
-                                            warnings: inout [ExternWarning.Kind: Int]) -> [(time: ScoreTime, id: String?)] {
+                                            warnings: inout [ExternWarning.Kind: Int]) -> [InstrumentSegment] {
         let events = voices.flatMap(\.instrumentEvents)
             .map { (time: $0.scoreTime, id: $0.id ?? firstID) }
             .enumerated()
             .sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }
             .map(\.element)
+        var firstAttacks: [ScoreTime?] = [nil]
         var segments: [(time: ScoreTime, changedTo: String?, counts: [String?: Int])] = [(.zero, nil, [:])]
         var previous: (time: ScoreTime, id: String?)?
 
@@ -98,17 +101,19 @@ extension MusicXML.Importer {
                     segments[0].changedTo = id
                 } else {
                     segments.append((change.scoreTime, id, [:]))
+                    firstAttacks.append(nil)
                 }
             }
 
             segments[segments.count - 1].counts[event.id, default: 0] += 1
+            firstAttacks[segments.count - 1] = firstAttacks[segments.count - 1] ?? event.time
             previous = event
         }
 
         var isMixed = false
-        var result: [(time: ScoreTime, id: String?)] = []
+        var result: [InstrumentSegment] = []
 
-        for segment in segments {
+        for (index, segment) in segments.enumerated() {
             let mostNamed = segment.counts.max { ($0.value, $1.key ?? "") < ($1.value, $0.key ?? "") }?.key ?? firstID
             let id = segment.changedTo ?? mostNamed
 
@@ -116,8 +121,22 @@ extension MusicXML.Importer {
                 isMixed = true
             }
 
-            if result.last.map({ $0.id != id }) ?? true {
-                result.append((time: segment.time, id: id))
+            //
+            // A replacement before the segment's first note holds for the whole of it, so that
+            // the instrument it was isn't listed for no notes.
+            //
+            let replacements = changes.filter { $0.id == id && $0.replacement != nil }
+            let firstAttack = firstAttacks[index] ?? segment.time
+            let end = index + 1 < segments.count ? segments[index + 1].time : nil
+            var candidates = [InstrumentSegment(time: segment.time,
+                                                id: id,
+                                                replacement: replacements.last { $0.scoreTime <= firstAttack }?.replacement)]
+
+            candidates += replacements.filter { change in change.scoreTime > firstAttack && end.map { change.scoreTime < $0 } ?? true }
+                .map { InstrumentSegment(time: $0.scoreTime, id: id, replacement: $0.replacement) }
+
+            for candidate in candidates where result.last.map({ $0.id != candidate.id || $0.replacement != candidate.replacement }) ?? true {
+                result.append(candidate)
             }
         }
 
@@ -140,6 +159,9 @@ extension MusicXML.Importer {
     // it. The channel of a `<midi-instrument>` isn't instrument data: it goes
     // in the part's own extras instead (see `_makeExtras`).
     //
+    // An instrument an `<instrument-change>` has made something else of has a
+    // definition of its own, if the catalog knows its new sound.
+    //
     // Each transposition the part's `<transpose>` (or a concert score's
     // `<for-part>`) puts in force gives a definition of its own, from where
     // it takes effect: matched to the catalog with that transposition, an
@@ -149,11 +171,20 @@ extension MusicXML.Importer {
     // instrument and the transposition in force there. An
     // `<instrument-sound>` that isn't a valid sound ID is dropped.
     internal static func makeInstrumentTable(_ scorePart: MusicXML.ScorePart,
-                                             segments: [(time: ScoreTime, id: String?)],
+                                             segments: [InstrumentSegment],
                                              transpositionEvents: [(scoreTime: ScoreTime, transpose: MXLTranspose.Content)],
                                              instruments: InstrumentCollector,
                                              warnings: inout [ExternWarning.Kind: Int]) -> InstrumentTable<ScoreTime> {
+        var replacementSoundIDs: [InstrumentReplacement: Instrument.SoundID] = [:]
         var soundIDs: [String?: Instrument.SoundID?] = [:]
+
+        for replacement in Set(segments.compactMap(\.replacement)) {
+            if let soundID = Instrument.SoundID(stringValue: replacement.sound) {
+                replacementSoundIDs[replacement] = soundID
+            } else {
+                warnings[.droppedInstrumentSound, default: 0] += 1
+            }
+        }
 
         for id in segments.map(\.id) where soundIDs[id] == nil {
             let scoreInstrument = id.flatMap { id in scorePart.instrument.first { $0.id == id } } ?? scorePart.instrument.first
@@ -212,6 +243,24 @@ extension MusicXML.Importer {
                                             isNamedByProgram: scoreInstrument?.name.normalizingWhitespace().nilIfEmpty == nil)
         }
 
+        //
+        // An instrument an `<instrument-change>` makes of another isn't what the part list's
+        // names say, so it's matched by its sound alone, and named after its match.
+        //
+        func replacementID(_ replacement: InstrumentReplacement,
+                           _ soundID: Instrument.SoundID,
+                           _ hint: InstrumentCatalog.TranspositionHint?) -> InstrumentID? {
+            guard let entry = InstrumentCatalog.match(names: [], soundID: soundID, transposition: hint)
+            else { return nil }
+
+            return instruments.instrumentID(name: entry.instrument().name,
+                                            program: replacement.program,
+                                            bank: replacement.bank,
+                                            soundID: soundID,
+                                            hint: hint,
+                                            transposition: hint.flatMap(_exactTransposition))
+        }
+
         func extras(_ id: String?) -> Extras? {
             _midiInstrument(scorePart, id: id)?.midiUnpitched.map { unpitched in
                 Extras(elements: [Extra(name: Extra.midiUnpitched.name, values: [.int(Int(unpitched.uintValue))])])
@@ -222,9 +271,14 @@ extension MusicXML.Importer {
         var previous: (instrumentID: InstrumentID?, extras: Extras?)?
 
         for time in Set(hints.map(\.time) + segments.map(\.time)).sorted() {
-            let id = segments.last { $0.time <= time }?.id ?? segments.first?.id
+            let segment = segments.last { $0.time <= time } ?? segments.first
+            let id = segment?.id
             let startsSegment = time == .zero || segments.contains { $0.time == time }
-            let entryID = definitionID(id, hints.last { $0.time <= time }?.hint)
+            let hint = hints.last { $0.time <= time }?.hint
+            let replacedID = segment?.replacement.flatMap { replacement in
+                replacementSoundIDs[replacement].flatMap { replacementID(replacement, $0, hint) }
+            }
+            let entryID = replacedID ?? definitionID(id, hint)
             let entryExtras = startsSegment ? extras(id) : nil
             let isNew = if let previous {
                 entryID != previous.instrumentID || (startsSegment && entryExtras != previous.extras)

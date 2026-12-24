@@ -182,7 +182,7 @@ extension MusicXML.Importer {
         let firstInstrumentID = scorePart.instrument.first?.id
         var strands: [Strand<ScoreTime, Pitch>] = []
         var strandMaps: [DynamicMap<ScoreTime>?] = []
-        var strandSegments: [[(time: ScoreTime, id: String?)]] = []
+        var strandSegments: [[InstrumentSegment]] = []
 
         for layout in layouts {
             let noteDynamicEvents = layout.voices.flatMap(\.noteDynamicEvents)
@@ -475,18 +475,20 @@ extension MusicXML.Importer {
     // MARK: Private Instance Methods
 
     private func _parse(_ file: FileWrapper,
-                        _ compressed: Bool) throws -> MusicXML.Document {
+                        _ compressed: Bool,
+                        _ warnings: WarningCollector) throws -> MusicXML.Document {
         let data = try file.contentsOfRegularFile()
 
         return try MusicXML.Parser().parse(data,
-                                           compressed: compressed)
+                                           compressed: compressed,
+                                           warnings: warnings)
     }
 
     private func _read(_ file: FileWrapper,
                        _ compressed: Bool,
                        _ options: ImportOptions,
                        _ warnings: WarningCollector) throws -> [Work] {
-        let document = try _parse(file, compressed)
+        let document = try _parse(file, compressed, warnings)
 
         return try [convert(document, options: options, warnings: warnings)]
     }

@@ -17,7 +17,7 @@ struct MusicXMLHarpFunctionsTests {
 extension MusicXMLHarpFunctionsTests {
     @Test
     func convertToHarpMuffle_noDamp_isNil() {
-        let direction = MXLDirection(kind: [MXLDirection.Kind(content: .words(MXLFormattedTextID(value: "D3")))])
+        let direction = MXLDirection(kind: [MXLDirection.Kind(content: .text("D3"))])
 
         #expect(convertToHarpMuffle(direction) == nil)
     }

@@ -20,6 +20,19 @@ extension ABCParserTests {
         }
     }
 
+    // Text between tunes, and a version it doesn't know, don't affect the music.
+    @Test(arguments: [("%abc-2.0\nX:1\nT:Test\nK:C\nCDEF|\n\nabc\n", []),
+                      ("%abc-2.0\n%%abc-charset klingon\nX:1\nT:Test\nK:C\nCDEF|\n", [.repairedContent]),
+                      ("X:1\nT:Test\nE:abc\nK:C\nCDEF|\n", [.lostContent])] as [(String, [ExternWarning.Kind])])
+    func parse_reportsWhatItLostOrRepaired(abc: String,
+                                           expected: [ExternWarning.Kind]) throws {
+        let warnings = WarningCollector()
+
+        _ = try ABC.Parser().parse(Data(abc.utf8), warnings: warnings)
+
+        #expect(warnings.warnings.map(\.kind) == expected)
+    }
+
     @Test
     func parse_validData_returnsTunebook() throws {
         let abc = """
