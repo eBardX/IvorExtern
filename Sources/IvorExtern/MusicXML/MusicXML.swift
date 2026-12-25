@@ -11,6 +11,8 @@ internal struct MusicXML {
     internal typealias Document      = MXLDocument
     internal typealias Normalizer    = MXLNormalizer
     internal typealias Octave        = MXLOctave
+    internal typealias PartGroup     = MXLPartGroup
+    internal typealias PartList      = MXLPartList
     internal typealias Pitch         = MXLPitch
     internal typealias Score         = MXLScorePartwise
     internal typealias ScorePart     = MXLScorePart

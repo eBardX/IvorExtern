@@ -1,5 +1,5 @@
 {
-  "originHash" : "0cfde236ed70cec3b4966b0a84edb79cefed92479d2b0752885e8cbf1dc12b51",
+  "originHash" : "5bf7ddba1a8c85e7a4b1f42fb8484ed008a44214dcbb1ce2e3c9fbe9a610eadf",
   "pins" : [
     {
       "identity" : "bigint",
@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorMIDI.git",
       "state" : {
-        "revision" : "9e153016292abeead60edddae8e3543646d113dd",
-        "version" : "0.6.1"
+        "revision" : "340ec18fe8b20995cc06365cc4fde700efa619d3",
+        "version" : "0.7.0"
       }
     },
     {
@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorModel.git",
       "state" : {
-        "revision" : "3415b214681ad97b74c91e8ba35372710f3a0296",
-        "version" : "0.88.0"
+        "revision" : "8ddad942177cdcbd68bc61e230c6486107765037",
+        "version" : "0.89.0"
       }
     },
     {
@@ -114,8 +114,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorTuning.git",
       "state" : {
-        "revision" : "215f5d55ceaa3314ff89a93b71e7ecc2c78c9230",
-        "version" : "0.18.0"
+        "revision" : "2431de26e69a73cce3a67e9aef8df4b953cb0e65",
+        "version" : "0.19.0"
       }
     },
     {

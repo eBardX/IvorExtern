@@ -44,13 +44,47 @@ extension MusicXML.Importer {
 
     // MARK: Private Type Methods
 
+    // The part list with every `<part-group>` closed. A stop whose number no
+    // open group has — old music21 exports open groups 1 and 2, then close 1
+    // twice — closes the innermost open group, or is dropped if none is open,
+    // and a group never closed runs to the end of the list.
+    private static func _balancedPartList(_ score: MusicXML.Score) -> [MusicXML.PartList.Item] {
+        var openNumbers: [String] = []
+        var items: [MusicXML.PartList.Item] = []
+
+        for item in score.partList.items {
+            guard case let .partGroup(group) = item
+            else { items.append(item); continue }
+
+            switch group.kind {
+            case .start:
+                openNumbers.append(group.number)
+                items.append(item)
+
+            case .stop:
+                guard let index = openNumbers.lastIndex(of: group.number) ?? openNumbers.indices.last
+                else { continue }
+
+                items.append(.partGroup(MusicXML.PartGroup(stretchesTimeSignature: false,
+                                                           kind: .stop,
+                                                           number: openNumbers.remove(at: index))))
+            }
+        }
+
+        return items + openNumbers.reversed().map {
+            .partGroup(MusicXML.PartGroup(stretchesTimeSignature: false,
+                                          kind: .stop,
+                                          number: $0))
+        }
+    }
+
     // The score-part ids of each brace `<part-group>`, for `joinBracedParts`.
     // A brace nested in another joins with it.
     private static func _bracedGroups(_ score: MusicXML.Score) -> [[String]] {
         var openBraces: [(number: String, ids: [String])] = []
         var groups: [[String]] = []
 
-        for item in score.partList.items {
+        for item in _balancedPartList(score) {
             switch item {
             case let .partGroup(group) where group.kind == .start:
                 if group.symbol?.value == .brace {
@@ -270,7 +304,7 @@ extension MusicXML.Importer {
         var openGroups: [(number: String, name: String?)] = []
         var groupNames: [String: String] = [:]
 
-        for item in score.partList.items {
+        for item in _balancedPartList(score) {
             switch item {
             case let .partGroup(group) where group.kind == .start:
                 openGroups.append((group.number, group.name?.value.nilIfEmpty))
@@ -297,10 +331,12 @@ extension MusicXML.Importer {
     // with no start — which old Finale exports write, closing a first ending
     // that was never opened, or stopping one already discontinued — isn't:
     // `Plan` infers the missing start of a first ending and otherwise lets a
-    // stray stop end nothing.
+    // stray stop end nothing. Nor are `<part-group>`s that don't pair up,
+    // which `_balancedPartList` closes.
     private static func _isFatal(_ issue: MusicXML.Validator.Issue) -> Bool {
         switch issue {
-        case .unknownInstrumentSound,
+        case .unbalancedPartGroup,
+             .unknownInstrumentSound,
              .unmatchedEndingStop:
             false
 

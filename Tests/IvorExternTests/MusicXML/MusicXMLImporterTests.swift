@@ -964,6 +964,85 @@ extension MusicXMLImporterTests {
     }
 
     @Test
+    func read_partGroupClosedByTheWrongNumber_closesTheInnermost() throws {
+        //
+        // Old music21 exports open groups 1 and 2, then close 1 twice.  P3, after both, is in
+        // neither.
+        //
+        let musicXML = Fixtures.musicXMLScore(partList: """
+            <part-group type="start" number="1"><group-symbol>bracket</group-symbol></part-group>
+            <part-group type="start" number="2"><group-name>Horns</group-name><group-symbol>brace</group-symbol></part-group>
+            <score-part id="P1"><part-name>1</part-name></score-part>
+            <score-part id="P2"><part-name>2</part-name></score-part>
+            <part-group type="stop" number="1"/>
+            <part-group type="stop" number="1"/>
+            <score-part id="P3"><part-name>3</part-name></score-part>
+            """,
+                                              scoreParts: "",
+                                              parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            <part id="P2"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            <part id="P3"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            """)
+
+        #expect(try musicXMLParts(musicXML).map(\.name) == ["Horns (1)", "Horns (2)", "3"])
+        #expect(try musicXMLParts(musicXML, options: ImportOptions(joinBracedParts: true)).count == 2)
+    }
+
+    @Test
+    func read_partGroupNeverClosed_runsToTheEnd() throws {
+        let musicXML = Fixtures.musicXMLScore(partList: """
+            <part-group type="stop" number="1"/>
+            <score-part id="P1"><part-name>1</part-name></score-part>
+            <part-group type="start" number="1"><group-name>Horns</group-name><group-symbol>brace</group-symbol></part-group>
+            <score-part id="P2"><part-name>2</part-name></score-part>
+            <score-part id="P3"><part-name>3</part-name></score-part>
+            """,
+                                              scoreParts: "",
+                                              parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            <part id="P2"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            <part id="P3"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            """)
+
+        #expect(try musicXMLParts(musicXML).map(\.name) == ["1", "Horns (2)", "Horns (3)"])
+        #expect(try musicXMLParts(musicXML, options: ImportOptions(joinBracedParts: true)).count == 2)
+    }
+
+    @Test
+    func read_partGroupsOverlapping_closeByNumber() throws {
+        let musicXML = Fixtures.musicXMLScore(partList: """
+            <part-group type="start" number="1"><group-name>Horns</group-name></part-group>
+            <score-part id="P1"><part-name>1</part-name></score-part>
+            <part-group type="start" number="2"><group-name>Trumpets</group-name></part-group>
+            <score-part id="P2"><part-name>2</part-name></score-part>
+            <part-group type="stop" number="1"/>
+            <score-part id="P3"><part-name>3</part-name></score-part>
+            <part-group type="stop" number="2"/>
+            <score-part id="P4"><part-name>4</part-name></score-part>
+            """,
+                                              scoreParts: "",
+                                              parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>2</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            <part id="P2"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            <part id="P3"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            <part id="P4"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            """)
+
+        #expect(try musicXMLParts(musicXML).map(\.name) == ["Horns (1)", "Trumpets (2)", "Trumpets (3)", "4"])
+    }
+
+    @Test
     func read_piano_differingDynamics_giveTheLowerStaffItsOwnMap() throws {
         let piano = try onlyMusicXMLPart(Fixtures.pianoMusicXML(lowerDynamic: "f"))
 
@@ -1420,6 +1499,29 @@ extension MusicXMLImporterTests {
 
         #expect(throws: (any Error).self) {
             try MusicXML.Importer().read(from: wrapper, as: .midi)
+        }
+    }
+
+    @Test
+    func read_unusedScorePart_throws() {
+        let musicXML = Fixtures.musicXMLScore(partList: """
+            <score-part id="P1"><part-name>1</part-name></score-part>
+            <score-part id="P2"><part-name>2</part-name></score-part>
+            """,
+                                              scoreParts: "",
+                                              parts: """
+            <part id="P1"><measure number="1"><attributes><divisions>1</divisions></attributes>\
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>
+            """)
+
+        #expect {
+            _ = try musicXMLParts(musicXML)
+        } throws: { error in
+            guard case let .convertFailure(cause) = error as? MusicXML.Error,
+                  case let .validationFailure(issues) = cause as? MusicXML.Error
+            else { return false }
+
+            return issues == [.unusedScorePart("P2")]
         }
     }
 
