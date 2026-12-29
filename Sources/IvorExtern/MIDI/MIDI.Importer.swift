@@ -94,7 +94,8 @@ extension MIDI.Importer {
         let timeline = _timeline(validated.tracks)
         let voices = try _makeVoices(validated.tracks)
         let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(voices.map(\.voice.name)),
-                                              library: options.libraryInstruments)
+                                              options: options,
+                                              warnings: warnings)
         let (balances, volumeWarnings) = channelBalances(voices.map(\.voice))
 
         for (kind, count) in volumeWarnings {
@@ -238,11 +239,12 @@ extension MIDI.Importer {
            !timeline.contains(where: { if case .meta(_, .tempo) = $0 { true } else { false } }) {
             let wallMap = MIDI.WallMap(timeCode: timeCode)
 
-            return .keyboardWall(_convert(voices,
-                                          balances,
-                                          wallMap,
-                                          joinsTracks: joinsTracks,
-                                          instruments: instruments),
+            return .keyboardWall(markingSections(_convert(voices,
+                                                          balances,
+                                                          wallMap,
+                                                          joinsTracks: joinsTracks,
+                                                          instruments: instruments),
+                                                 instruments: instruments),
                                  _makeKeyTable(keyEvents,
                                                wallMap))
         }
@@ -250,11 +252,12 @@ extension MIDI.Importer {
         let scoreMap = try _makeScoreMap(division,
                                          timeline)
 
-        return .keyboardScore(_convert(voices,
-                                       balances,
-                                       scoreMap,
-                                       joinsTracks: joinsTracks,
-                                       instruments: instruments),
+        return .keyboardScore(markingSections(_convert(voices,
+                                                       balances,
+                                                       scoreMap,
+                                                       joinsTracks: joinsTracks,
+                                                       instruments: instruments),
+                                              instruments: instruments),
                               _convert(timeline,
                                        scoreMap),
                               _makeMeterTable(timeline,

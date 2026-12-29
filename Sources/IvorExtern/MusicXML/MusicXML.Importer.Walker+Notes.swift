@@ -62,6 +62,16 @@ extension MusicXML.Importer.Walker {
             Self.flushPendingTremolo(voiceID: voiceID, &context)
         }
 
+        for (number, kind) in marks.bracketEnds {
+            switch kind {
+            case .bottom:
+                context.bracketEnds[attack, default: [:]][number, default: .init()].bottom = pitch
+
+            case .top:
+                context.bracketEnds[attack, default: [:]][number, default: .init()].top = pitch
+            }
+        }
+
         var graceBefore: NoteTable<ScoreTime, Pitch>.GraceFigure?
 
         if !isChordTone,
@@ -114,16 +124,10 @@ extension MusicXML.Importer.Walker {
     // MARK: Private Type Methods
 
     // The tone's roll: one group per `<arpeggiate>` number at each attack,
-    // shared by every voice of the part. A `<non-arpeggiate>` bracket is
-    // dropped, reported once per attack.
+    // shared by every voice of the part.
     private static func _arpeggio(_ marks: MusicXML.Importer.NoteMarks,
                                   attack: ScoreTime,
                                   _ context: inout MusicXML.Importer.Context) -> NoteTable<ScoreTime, Pitch>.Arpeggio? {
-        if marks.hasNonArpeggiate,
-           context.nonArpeggiateAttacks.insert(attack).inserted {
-            context.report(.droppedNonArpeggiate)
-        }
-
         guard marks.isArpeggiated
         else { return nil }
 

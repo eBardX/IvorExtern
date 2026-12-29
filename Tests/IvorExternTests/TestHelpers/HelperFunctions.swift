@@ -2725,7 +2725,7 @@ internal func quarterTempoMap(_ entries: [(Int, String)]) throws -> TempoMap {
 // The catalog entry each part's first instrument was copied from.
 internal func openingCatalogIDs(of work: Work) throws -> [String?] {
     try #require(standardScoreParts(of: work)).map { part in
-        part.instrumentTable.first?.instrumentID.flatMap { work.instruments[$0]?.origin?.catalogID.stringValue }
+        part.instrumentTable.first?.instrumentID.flatMap { work.instruments[$0]?.origin?.catalogID?.stringValue }
     }
 }
 
@@ -2807,6 +2807,41 @@ internal func abcNoteLetters(_ abc: String,
         .joined()
 }
 
+// A library with two clarinets, which a plain "Clarinet" matches equally well.
+internal func clarinetLibrary() throws -> [Instrument.LibraryEntry] {
+    func entry(_ libraryID: Instrument.LibraryID,
+               _ name: String,
+               _ transposition: String) throws -> Instrument.LibraryEntry {
+        let profile = try Instrument.Profile(transposition: Instrument.Transposition(stringValue: transposition))
+
+        return try Instrument.LibraryEntry(libraryID: libraryID,
+                                           definition: #require(Instrument(name: name, profile: profile)))
+    }
+
+    return try [entry("clarinet-a", "Clarinet in A", "-m3"),
+                entry("clarinet-d", "Clarinet in D", "+M2")]
+}
+
+// A MusicXML score of one part named "Clarinet", with this `<transpose>`, if any.
+internal func clarinetMusicXML(transpose: String = "") -> String {
+    Fixtures.musicXMLScore(scoreParts: #"<score-part id="P1"><part-name>Clarinet</part-name></score-part>"#,
+                           parts: """
+        <part id="P1"><measure number="1"><attributes><divisions>1</divisions>\(transpose)</attributes>\
+        <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note>\
+        </measure></part>
+        """)
+}
+
+internal func libraryEntry(_ instrument: Instrument) -> Instrument.LibraryEntry {
+    Instrument.LibraryEntry(libraryID: "library-1",
+                            definition: instrument)
+}
+
+// The library entries that the instruments of `work` are copies of.
+internal func libraryIDs(in work: Work) -> Set<Instrument.LibraryID> {
+    Set(work.instruments.values.compactMap { $0.origin?.libraryID })
+}
+
 // Import options whose library is a lone shawm. It's brass, unlike the
 // catalog's oboe, so that only a match to the library gives that family.
 internal func shawmLibraryOptions() throws -> ImportOptions {
@@ -2814,7 +2849,61 @@ internal func shawmLibraryOptions() throws -> ImportOptions {
                                         shortName: "Shm.",
                                         profile: Instrument.Profile(family: .brass)))
 
-    return ImportOptions(libraryInstruments: [shawm])
+    return ImportOptions(libraryInstruments: [libraryEntry(shawm)])
+}
+
+// A score instrument that `size` players play, or a section if it's `nil`.
+internal func ensembleInstrument(_ size: Int?) -> MXLScoreInstrument {
+    MXLScoreInstrument(id: "P1-I1",
+                       name: "Clarinet",
+                       virtualInstrumentData: MXLVirtualInstrumentData(content: .ensemble(size)))
+}
+
+// A part that plays the instrument it's named after.
+internal func instrumentPart(_ name: String,
+                             instruments: InstrumentCollector) -> Part<ScoreTime, Pitch> {
+    var part = Part<ScoreTime, Pitch>(name: name)
+
+    part.instrumentTable.insert(time: 0,
+                                instrumentID: instruments.instrumentID(name: name))
+
+    return part
+}
+
+// A work with a one-note part, and an instrument, for each name, in a pitch
+// notation that the format with this tag can hold.
+internal func namedPartsWork(_ names: [String],
+                             for tag: String) throws -> Work {
+    let instruments = InstrumentCollector()
+    let parts = names.map { name in
+        var part = instrumentPart(name, instruments: instruments)
+
+        part.strandNoteTable.insert(attack: .zero, duration: .quarter, pitch: .c4)
+
+        return part
+    }
+    let work = Work(name: "Test",
+                    content: .standardScore(parts, TempoMap(), MeterTable(), KeyTable()),
+                    instruments: instruments.instruments,
+                    defaultInstrumentID: instruments.defaultInstrumentID)
+
+    return ["dkm", "midi"].contains(tag)
+        ? try #require(try work.convert(timeBasis: .score, pitchNotation: .keyboard))
+        : work
+}
+
+// What an instrument known only by its name is matched by.
+internal func nameLookup(_ name: String) -> InstrumentLookup {
+    InstrumentLookup(names: [name], soundID: nil, transposition: nil, isChoral: false)
+}
+
+// The players of each part of a score, by the part's name.
+internal func playersByName(_ work: Work) -> [String: Players] {
+    let players = standardScoreParts(of: work)?.map { ($0.name, $0.players) }
+        ?? keyboardScoreParts(of: work)?.map { ($0.name, $0.players) }
+        ?? []
+
+    return Dictionary(players) { first, _ in first }
 }
 
 // swiftlint:enable file_length

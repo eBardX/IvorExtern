@@ -195,7 +195,9 @@ abbreviation, and gets a definition only if one matches. A transposition the
 file states narrows the match (see
 <doc:UsingIvorExtern#Transposing-instruments>), and of several entries left the
 primary one wins: a plain “Clarinet” is the clarinet in B♭. Several library
-definitions that match equally well don’t count, and the catalog is tried. A
+definitions that match equally well don’t count, and the catalog is tried, but
+they’re listed in ``ImportResult/ambiguousInstruments``, and reading the file
+again with ``ImportOptions/instrumentChoices`` uses the ones chosen. A
 matched definition is a copy of the one it matched, with the file’s name and
 short name and the entry’s transposition. Where the file gives only a program
 number, a library definition keeps its own name instead of taking the program’s:
@@ -206,6 +208,12 @@ a steel-string guitar matched by name keeps `pluck.guitar.steel-string`. A
 MusicXML voice of no stated kind (`voice.vocals`, as most songs have) becomes
 the voice whose range best fits its notes. A definition that matches nothing
 holds what the file gives, transposition included.
+
+A part’s players (`Part.players`) come from a MusicXML `<ensemble>`, if the file
+has one. Otherwise a part is a section if its name is plural (“Violins I”), is
+for a group (“Choir”) or numbers several players (“Oboe 1 & 2”), or if it’s a
+voice’s in a work whose part names look like a choir’s; any other part has one
+player. No export writes them.
 
 ## Exporting
 
@@ -233,7 +241,8 @@ a Standard MIDI File and a JohnnySonic score — render the work first (see
 IvorModel’s `Work.rendered(options:)`), so its grace notes, trills, mordents,
 tremolos and rolls become the notes that sound, and its fermatas and caesuras
 become time; ``ExportOptions/fermataMode`` says how, slowing the tempo over
-each hold by default. A Standard MIDI File also marks each fermata with a
+each hold by default. A harp’s notes marked as harmonics are written an octave
+up, where they sound. A Standard MIDI File also marks each fermata with a
 marker meta event, in every mode. The ``MIDIExportOptions`` of a Standard MIDI
 File give the ticks per quarter note for a score-time work, and the frame rate
 and ticks per frame for a wall-time one. A format ignores any option it doesn’t
@@ -301,6 +310,24 @@ marks (`!/!` to `!///!`, and `!trem1!` to `!trem4!` between two notes), and
 fermatas — on a note, on a rest, or before a bar line, where it becomes a
 fermata mark over the last event. A lone grace note is an eighth and each of a
 group a sixteenth, whatever `L:` says, as the ABC renderers read them.
+
+### Harmonics and brackets
+
+MusicXML, ABC and Guido read and write a note’s mark as a harmonic. MusicXML
+marks each note of a chord on its own. ABC and Guido mark only whole chords, so a
+chord gets the mark if every note has it; otherwise it’s dropped, reported as
+``ExternWarning/Kind/droppedHarmonic``. A harp’s harmonic is kept at the pitch of
+its string, an octave below where it sounds. MusicXML export says that’s the
+pitch written (`<base-pitch>`), and import moves a harp’s note marked
+`<sounding-pitch>` down to its string.
+
+A bracket that keeps a chord from being rolled is MusicXML’s `<non-arpeggiate>`,
+which marks only the bracket’s two ends. Import puts every note between them, in
+any of the part’s voices, under the bracket, and export writes the ends back.
+One that’s missing an end, isn’t over at least two notes struck together, or is
+over a rolled chord is dropped on import. ABC and Guido have no such bracket, so
+export drops it. Either way it’s reported as
+``ExternWarning/Kind/droppedNonArpeggiate``.
 
 ### Keys
 

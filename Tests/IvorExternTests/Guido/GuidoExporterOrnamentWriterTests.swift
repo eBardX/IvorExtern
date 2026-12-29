@@ -71,6 +71,24 @@ extension GuidoExporterOrnamentWriterTests {
     }
 
     @Test
+    func warnings_bracket() throws {
+        let bracketed = Extras().settingNonArpeggioGroup(1)
+        var upper = ScoreNotes()
+        var lower = ScoreNotes()
+
+        //
+        // One bracket across the part's two strands is one warning, though it's in two voices.
+        //
+        upper.insert(attack: 0, duration: dur(1, 4), pitch: .c5, extras: bracketed)
+        upper.insert(attack: 0, duration: dur(1, 4), pitch: .e5, extras: bracketed)
+        lower.insert(attack: 0, duration: dur(1, 4), pitch: .c4, extras: bracketed)
+
+        let part = Part(name: "Hands", strands: [Strand(name: "Upper", noteTable: upper), Strand(name: "Lower", noteTable: lower)])
+
+        #expect(try guidoExportWarnings(standardScoreWork(parts: [part])) == [ExternWarning(kind: .droppedNonArpeggiate, count: 1, workIndex: 0)])
+    }
+
+    @Test
     func warnings_caesuraFermataAndExecutionsAreDropped() throws {
         var part = Part<ScoreTime, Pitch>(name: "P")
         let trill = try #require(ScoreNotes.Ornament(sign: .trill,

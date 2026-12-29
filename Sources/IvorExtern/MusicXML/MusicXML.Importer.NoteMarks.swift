@@ -12,7 +12,7 @@ extension MusicXML.Importer {
     // What one note's `<notations>` say about its ornamentation and the marks
     // around it (see `MusicXML.Importer.Walker.noteMarks(_:written:transpose:_:)`):
     // its trill or mordent, its tremolo (single, unmeasured, or a two-note
-    // tremolo's start or stop), its roll, its fermata, a caesura after it, and the wavy lines and
+    // tremolo's start or stop), its roll, the brackets it's an end of, by number, its fermata, a caesura after it, and the wavy lines and
     // slurs it starts or stops.
     internal struct NoteMarks {
 
@@ -20,9 +20,9 @@ extension MusicXML.Importer {
 
         internal var arpeggioDirection: ArpeggioDirection?
         internal var arpeggioNumber: UInt = 0
+        internal var bracketEnds: [UInt: MXLTopBottom] = [:]
         internal var fermata: FermataShape?
         internal var hasCaesura = false
-        internal var hasNonArpeggiate = false
         internal var isArpeggiated = false
         internal var ornament: NoteTable<ScoreTime, Pitch>.Ornament?
         internal var slurStops: [UInt] = []

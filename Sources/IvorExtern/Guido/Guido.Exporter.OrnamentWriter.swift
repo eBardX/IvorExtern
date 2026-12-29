@@ -86,7 +86,7 @@ extension Guido.Exporter.OrnamentWriter {
         else { return }
 
         carriedFigure = figure
-        _report(.movedFigureAfterNote)
+        report(.movedFigureAfterNote)
     }
 
     // The `\grace` before the attacked tones: any figure carried from the
@@ -105,12 +105,12 @@ extension Guido.Exporter.OrnamentWriter {
         else { return [] }
 
         if own?.isSlashed ?? false || carried?.isSlashed ?? false {
-            _report(.droppedSlash)
+            report(.droppedSlash)
         }
 
         if [carried?.execution, own?.execution].contains(where: { !($0?.isEmpty ?? true) })
            || events.contains(where: { !($0.execution?.isEmpty ?? true) }) {
-            _report(.droppedExecution)
+            report(.droppedExecution)
         }
 
         let defaultLength = ScoreDuration(numberValue: Number(numerator: 1, denominator: events.count == 1 ? 8 : 16)) ?? .zero
@@ -142,6 +142,10 @@ extension Guido.Exporter.OrnamentWriter {
         }
 
         return [.tag(.grace(GMNGrace(body: body)))]
+    }
+
+    internal func report(_ kind: ExternWarning.Kind) {
+        warnings.add(kind, workIndex: workIndex)
     }
 
     // The note of a slice holding nothing but one note with a two-note
@@ -194,11 +198,11 @@ extension Guido.Exporter.OrnamentWriter {
         if let tone = attackedTones.first(where: { $0.ornamentation?.arpeggio != nil }),
            let arpeggio = tone.ornamentation?.arpeggio {
             if sharedRolls[RollKey(attack: tone.attack, group: arpeggio.group)] == partIndex {
-                _report(.splitArpeggio)
+                report(.splitArpeggio)
             }
 
             if !(arpeggio.execution?.isEmpty ?? true) {
-                _report(.droppedExecution)
+                report(.droppedExecution)
             }
 
             let direction = arpeggio.direction.map { $0 == .down ? "down" : "up" }
@@ -208,7 +212,7 @@ extension Guido.Exporter.OrnamentWriter {
 
         if let fermata = attackedTones.lazy.compactMap(\.ornamentation?.fermata).first {
             if fermata.execution != nil {
-                _report(.droppedExecution)
+                report(.droppedExecution)
             }
 
             if let tag = Self._fermataTag(fermata, body: wrapped) {
@@ -292,7 +296,7 @@ extension Guido.Exporter.OrnamentWriter {
             if execution?.acceleration != nil || execution?.startNote != nil || execution?.partnerRule != nil
                || (execution?.rate != nil && dur == nil)
                || (execution?.extent != nil && !(ornament.sign == .mordent && (count == 1 || isDouble))) {
-                _report(.droppedExecution)
+                report(.droppedExecution)
             }
 
             let note = written.map { convertToGuidoPitchText($0, includesOctave: false) }
@@ -324,16 +328,12 @@ extension Guido.Exporter.OrnamentWriter {
             return nil
 
         case (nil, _):
-            _report(.droppedOrnament)
+            report(.droppedOrnament)
             return nil
 
         default:
             return nil
         }
-    }
-
-    private func _report(_ kind: ExternWarning.Kind) {
-        warnings.add(kind, workIndex: workIndex)
     }
 
     // A tremolo tag: `speed` is the subdivision its strokes give, and `style`
@@ -346,7 +346,7 @@ extension Guido.Exporter.OrnamentWriter {
                              execution: NoteTable<ScoreTime, Pitch>.OrnamentExecution?,
                              body: [GMNSymbol]) -> GMNTag? {
         if !(execution?.isEmpty ?? true) {
-            _report(.droppedExecution)
+            report(.droppedExecution)
         }
 
         let style: String

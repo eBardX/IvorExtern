@@ -33,7 +33,8 @@ extension MIDI.Exporter {
     // The work is rendered first, in its own time basis (see
     // `Work.rendered(options:)`): its ornaments become the notes that sound,
     // and its fermata holds and caesura pauses become time as `fermataMode`
-    // says. A score-time work's lead-in grows its pickup, which is written as
+    // says. A harp's harmonics are written an octave up, where they sound, since
+    // a key number can't say it's a harmonic. A score-time work's lead-in grows its pickup, which is written as
     // any pickup is. A marker meta event marks each fermata, in every mode.
     internal func convert(_ work: Work,
                           options: MIDIExportOptions = MIDIExportOptions(),
@@ -46,7 +47,8 @@ extension MIDI.Exporter {
         else { throw MIDI.Error.invalidTimeCode(options.timeCodeFrameRate, options.ticksPerFrame) }
 
         do {
-            let rendering = try work.rendered(options: RenderingOptions(fermataMode: fermataMode))
+            let rendering = try work.rendered(options: RenderingOptions(fermataMode: fermataMode,
+                                                                        soundsHarpHarmonics: true))
 
             return try Self._convert(work: rendering.work,
                                      fermataTimes: rendering.fermataTimes,
@@ -401,14 +403,6 @@ extension MIDI.Exporter {
         return events
     }
 
-    // `midiPan`, when present, is the exact combined 14-bit value — split
-    // back into an LSB/MSB pair, rather than re-deriving a 7-bit-only value
-    // from `Pan`. LSB is emitted first (unlike Bank Select's MSB-then-LSB
-    // convention) so `MIDI.Importer`'s same-tick merge — which reads events
-    // in emission order, not MIDI-standard byte order — already knows the
-    // LSB by the time it processes the MSB that actually creates the
-    // `PanMap` entry. Entries at the same time are a step, so only the last
-    // of them is written.
     // One time signature per meter entry, and a marker where it doesn't
     // state the meter exactly (see `makeMeterMarker(_:)`); a meter with no
     // time signature of its own (such as 4/3) repeats the one before it, so
@@ -495,6 +489,14 @@ extension MIDI.Exporter {
         return events
     }
 
+    // `midiPan`, when present, is the exact combined 14-bit value — split
+    // back into an LSB/MSB pair, rather than re-deriving a 7-bit-only value
+    // from `Pan`. LSB is emitted first (unlike Bank Select's MSB-then-LSB
+    // convention) so `MIDI.Importer`'s same-tick merge — which reads events
+    // in emission order, not MIDI-standard byte order — already knows the
+    // LSB by the time it processes the MSB that actually creates the
+    // `PanMap` entry. Entries at the same time are a step, so only the last
+    // of them is written.
     private static func _panEvents<TickMap: MIDI.ExportTimeMap>(_ panMap: PanMap<TickMap.TimeType>,
                                                                 channel: MIDI.Channel,
                                                                 tickMap: TickMap) -> [MIDI.Event] {

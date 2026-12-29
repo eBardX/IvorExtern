@@ -2,7 +2,8 @@
 
 //
 // Counts the losses an importer or exporter reports while it runs, by kind and work, so each
-// can be reported once with its count (see `ExternWarning`). A reference type, so the walkers
+// can be reported once with its count (see `ExternWarning`). It also gathers the instruments an
+// importer finds several library matches for, each once. A reference type, so the walkers
 // and exporters it is handed to all add to the one count.
 //
 internal final class WarningCollector {
@@ -11,6 +12,10 @@ internal final class WarningCollector {
 
     internal init() {
     }
+
+    // MARK: Internal Instance Properties
+
+    internal private(set) var ambiguousInstruments: [AmbiguousInstrument] = []
 
     // MARK: Private Nested Types
 
@@ -42,6 +47,12 @@ extension WarningCollector {
     }
 
     // MARK: Internal Instance Methods
+
+    internal func add(_ ambiguousInstrument: AmbiguousInstrument) {
+        if !ambiguousInstruments.contains(ambiguousInstrument) {
+            ambiguousInstruments.append(ambiguousInstrument)
+        }
+    }
 
     internal func add(_ kind: ExternWarning.Kind,
                       count: Int = 1,

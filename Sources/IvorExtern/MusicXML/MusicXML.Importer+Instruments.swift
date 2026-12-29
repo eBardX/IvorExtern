@@ -299,6 +299,25 @@ extension MusicXML.Importer {
         return instrumentTable
     }
 
+    // How many players a part's instruments are for, from the `<ensemble>` of any that has
+    // one: a section, or the largest size given. A `<solo>` says nothing, since a chord
+    // for two players on one staff may carry one too.
+    internal static func makePlayers(_ scoreInstruments: [MXLScoreInstrument]) -> Players {
+        var count: UInt = 1
+
+        for instrument in scoreInstruments {
+            guard case let .ensemble(size) = instrument.virtualInstrumentData.content
+            else { continue }
+
+            guard let size, size > 0
+            else { return .section }
+
+            count = max(count, UInt(size))
+        }
+
+        return Players(count: count) ?? .one
+    }
+
     // MARK: Private Type Methods
 
     private static func _exactTransposition(_ hint: InstrumentCatalog.TranspositionHint) -> Instrument.Transposition? {

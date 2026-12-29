@@ -1502,6 +1502,25 @@ extension MIDIExporterTests {
         #expect(found == 100)
     }
 
+    @Test(arguments: [(true, false, [64, 72]),
+                      (true, true, [64, 72]),
+                      (false, false, [60, 64])])
+    func roundTrip_harmonic_isWrittenWhereAHarpSoundsIt(isHarp: Bool,
+                                                        isLocked: Bool,
+                                                        expected: [UInt]) throws {
+        let standard = harpChordWork(harmonics: [.c4], isHarp: isHarp)
+        var work = try #require(try standard.convert(timeBasis: .score, pitchNotation: .keyboard))
+
+        work.isLocked = isLocked
+
+        let recovered = try roundTrip(work,
+                                      exporter: MIDI.Exporter(),
+                                      importer: MIDI.Importer(),
+                                      fileFormat: .midi)
+
+        #expect(try keyNumbers(recovered) == Set(expected.map { NoteNumber($0) }))
+    }
+
     @Test
     func roundTrip_info_preservesWhatMIDICanHold() throws {
         let recovered = try roundTrip(sampleMIDIWork(),

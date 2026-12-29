@@ -4,6 +4,7 @@
 import IvorInstrument
 import IvorModel
 import Testing
+import XestiTools
 
 struct ImportOptionsTests {
 }
@@ -15,15 +16,24 @@ extension ImportOptionsTests {
     func default_changesNothing() {
         #expect(ImportOptions.default.pedalSimplification == nil)
         #expect(ImportOptions.default.playsRepeats == nil)
+        #expect(ImportOptions.default.instrumentChoices.isEmpty)
         #expect(ImportOptions.default.libraryInstruments.isEmpty)
         #expect(ImportOptions.default == ImportOptions())
+    }
+
+    @Test
+    func equatable_comparesInstrumentChoices() {
+        let options = ImportOptions(instrumentChoices: [nameLookup("Clarinet"): "clarinet-a"])
+
+        #expect(options != ImportOptions())
+        #expect(options != ImportOptions(instrumentChoices: [nameLookup("Clarinet"): "clarinet-d"]))
     }
 
     @Test
     func equatable_comparesLibraryInstruments() throws {
         let serpent = try #require(Instrument(name: "Serpent"))
 
-        #expect(ImportOptions(libraryInstruments: [serpent]) != ImportOptions())
+        #expect(ImportOptions(libraryInstruments: [libraryEntry(serpent)]) != ImportOptions())
     }
 
     @Test

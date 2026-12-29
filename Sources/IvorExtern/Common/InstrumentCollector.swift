@@ -10,27 +10,31 @@ internal import IvorModel
 // work's default, for the gaps a file leaves. A reference type, so the walkers and contexts it
 // is handed to all add to the one set. `isChoral` says whether the work's part names look like a
 // choir's (see `InstrumentCatalog.looksChoral(_:)`), which lets voices match by name. The
-// user's own definitions, `library`, are matched before the catalog.
+// user's own definitions, in `options`, are matched before the catalog; an instrument that
+// several match equally well is reported to `warnings`.
 //
 internal final class InstrumentCollector {
 
     // MARK: Internal Initializers
 
     internal init(isChoral: Bool = false,
-                  library: [Instrument] = []) {
+                  options: ImportOptions = .default,
+                  warnings: WarningCollector = WarningCollector()) {
         let defaultInstrumentID = InstrumentID()
 
+        self.choices = options.instrumentChoices
         self.defaultInstrumentID = defaultInstrumentID
         self.isChoral = isChoral
         self.instrumentIDs = [.vanilla: defaultInstrumentID]
         self.instruments = [defaultInstrumentID: .vanilla]
-        self.libraryInstrumentIDs = []
-        self.libraryMatcher = InstrumentMatcher(instruments: library)
+        self.libraryMatcher = InstrumentMatcher(library: options.libraryInstruments)
+        self.warnings = warnings
     }
 
     // MARK: Internal Instance Properties
 
     internal let defaultInstrumentID: InstrumentID
+    internal let isChoral: Bool
 
     //
     // Every definition found so far, with the default, as `Work.init` takes them.
@@ -39,11 +43,11 @@ internal final class InstrumentCollector {
 
     // MARK: Private Instance Properties
 
-    private let isChoral: Bool
+    private let choices: [InstrumentLookup: Instrument.LibraryID]
     private let libraryMatcher: InstrumentMatcher
+    private let warnings: WarningCollector
 
     private var instrumentIDs: [Instrument: InstrumentID]
-    private var libraryInstrumentIDs: Set<InstrumentID>
 }
 
 // MARK: -
@@ -55,12 +59,11 @@ extension InstrumentCollector {
     //
     // The definitions whose sound is only known to be a voice's: they matched no catalog entry,
     // and their sound ID is the general one. One with a transposition isn't counted, nor is a
-    // copy of a library definition, which is what the user wants played.
+    // copy of a library definition, which has an origin: it's what the user wants played.
     //
     internal var genericVoiceIDs: Set<InstrumentID> {
-        Set(instruments.filter { instrumentID, instrument in
+        Set(instruments.filter { _, instrument in
             instrument.origin == nil
-                && !libraryInstrumentIDs.contains(instrumentID)
                 && instrument.profile.transposition == nil
                 && instrument.profile.soundID.map { Self.genericVoiceSounds.contains($0.stringValue) } ?? false
         }.keys)
@@ -93,7 +96,7 @@ extension InstrumentCollector {
     // The identity of the definition for an imported instrument, made the first time an equal
     // one is seen; `nil` if the name is empty once its whitespace is normalized.
     //
-    // The instrument is matched to the library by its name, then to the catalog by its sound ID
+    // The instrument is matched to the library by its name (see `_libraryMatch(for:)`), then to the catalog by its sound ID
     // and its name; both try `fallbackName` next, another name the file gives the instrument,
     // such as the name of its part or the label of the staff it's on, and keep only definitions
     // that agree with `hint`, what the file says about transposition (`nil` when it says
@@ -134,10 +137,10 @@ extension InstrumentCollector {
         else { return nil }
 
         let names = [instrument.name] + (fallbackName.map { [$0] } ?? [])
-        let libraryInstrument = libraryMatcher.match(names: names,
-                                                     soundID: soundID,
-                                                     transposition: hint,
-                                                     isChoral: isChoral)
+        let libraryInstrument = _libraryMatch(for: InstrumentLookup(names: names,
+                                                                    soundID: soundID,
+                                                                    transposition: hint,
+                                                                    isChoral: isChoral))?.instrument()
         let match = libraryInstrument ?? InstrumentCatalog.match(names: names,
                                                                  soundID: soundID,
                                                                  transposition: hint,
@@ -171,13 +174,7 @@ extension InstrumentCollector {
             return nil
         }
 
-        let instrumentID = _collect(instrument)
-
-        if libraryInstrument != nil {
-            libraryInstrumentIDs.insert(instrumentID)
-        }
-
-        return instrumentID
+        return _collect(instrument)
     }
 
     //
@@ -228,5 +225,24 @@ extension InstrumentCollector {
         instruments[instrumentID] = instrument
 
         return instrumentID
+    }
+
+    //
+    // The library entry for an instrument, if just one matches it, or if several do and one of
+    // them was chosen for it. Several are reported either way.
+    //
+    private func _libraryMatch(for lookup: InstrumentLookup) -> Instrument.LibraryEntry? {
+        let matches = libraryMatcher.matches(names: lookup.names,
+                                             soundID: lookup.soundID,
+                                             transposition: lookup.transposition,
+                                             isChoral: lookup.isChoral)
+
+        guard matches.count > 1
+        else { return matches.first }
+
+        warnings.add(AmbiguousInstrument(lookup: lookup,
+                                         candidates: matches))
+
+        return choices[lookup].flatMap { choice in matches.first { $0.libraryID == choice } }
     }
 }

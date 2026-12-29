@@ -103,7 +103,7 @@ extension ABC.Importer {
         internal var pendingDiminuendo: ScoreTime?
         internal var pendingEvent: ABC.Importer.PendingEvent?
         internal var pendingNoteExtras: [Extra] = []
-        internal var pendingTuplet: (beatCount: UInt, noteCount: UInt, remainingCount: UInt)?
+        internal var pendingTuplets: [(beatCount: UInt, noteCount: UInt, remainingCount: UInt)] = []
         internal var pendingTwoNoteTremolo: UInt?
         internal var shorthands: [ABCShorthand: ABCUserSymbol.Definition] = Self.defaultShorthands
         internal var stagedOrnaments = ABC.Importer.Ornaments()

@@ -23,9 +23,10 @@ extension JohnnySonic.Importer {
     // MARK: Internal Instance Methods
 
     internal func convert(_ score: JohnnySonic.Score,
-                          options: ImportOptions = .default) throws(JohnnySonic.Error) -> Work {
+                          options: ImportOptions = .default,
+                          warnings: WarningCollector = WarningCollector()) throws(JohnnySonic.Error) -> Work {
         do {
-            return try Self._convert(score: score, options: options)
+            return try Self._convert(score: score, options: options, warnings: warnings)
         } catch let error as any EnhancedError {
             throw JohnnySonic.Error.convertFailure(error)
         } catch {
@@ -72,7 +73,8 @@ extension JohnnySonic.Importer {
     // straight from the validated score — both branches walk
     // `activeCommands` directly, and neither goes through a resolver.
     private static func _convert(score: JohnnySonic.Score,
-                                 options: ImportOptions) throws -> Work {
+                                 options: ImportOptions,
+                                 warnings: WarningCollector) throws -> Work {
         let (normalized, _) = JohnnySonic.Normalizer().normalize(score)
         let (validated, issues) = try JohnnySonic.Validator().validate(normalized)
 
@@ -86,7 +88,8 @@ extension JohnnySonic.Importer {
         // follow — parking material after it is a common DKM convention.
         let activeCommands = _commands(precedingEndIn: validated.commands)
         let tempoMap = _makeTempoMap(activeCommands)
-        let instruments = InstrumentCollector(library: options.libraryInstruments)
+        let instruments = InstrumentCollector(options: options,
+                                              warnings: warnings)
 
         var hasPitchesNotes = false
         var hasAbsolutePitch = false
@@ -114,7 +117,8 @@ extension JohnnySonic.Importer {
 
         if hasAbsolutePitch {
             let tuning = Tuning(activeCommands)
-            let parts = _convertAbsolute(activeCommands, tuning: tuning, instruments: instruments)
+            let parts = markingSections(_convertAbsolute(activeCommands, tuning: tuning, instruments: instruments),
+                                        instruments: instruments)
 
             return Work(name: workName,
                         content: .absoluteScore(parts,
@@ -125,7 +129,8 @@ extension JohnnySonic.Importer {
                         instruments: instruments.instruments,
                         defaultInstrumentID: instruments.defaultInstrumentID)
         } else {
-            let parts = try _convertKeyboard(activeCommands, instruments: instruments)
+            let parts = try markingSections(_convertKeyboard(activeCommands, instruments: instruments),
+                                            instruments: instruments)
 
             return Work(name: workName,
                         content: .keyboardScore(parts,
@@ -409,7 +414,7 @@ extension JohnnySonic.Importer: ImporterProtocol {
             else { throw JohnnySonic.Error.parseFailure(nil) }
 
             let score = try JohnnySonic.Parser().parse(data, warnings: warnings)
-            let work = try convert(score, options: options)
+            let work = try convert(score, options: options, warnings: warnings)
 
             return [work]
 

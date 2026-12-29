@@ -37,11 +37,15 @@ extension JohnnySonic.Exporter {
     // ornaments become the notes that sound, and its fermata holds and
     // caesura pauses become time as `fermataMode` says. In the default
     // tempo-changes mode, a hold is a step down in the tempo map and back,
-    // which the tempo lines follow.
+    // which the tempo lines follow. A harp's harmonics are written an octave
+    // up, where they sound, since a frequency can't say it's a harmonic.
     internal func convert(_ work: Work,
                           fermataMode: RenderingOptions.FermataMode = .tempoChanges) throws(JohnnySonic.Error) -> JohnnySonic.Score {
         do {
-            return try Self._convert(work: work.rendered(options: RenderingOptions(fermataMode: fermataMode)).work)
+            let options = RenderingOptions(fermataMode: fermataMode,
+                                           soundsHarpHarmonics: true)
+
+            return try Self._convert(work: work.rendered(options: options).work)
         } catch let error as any EnhancedError {
             throw JohnnySonic.Error.convertFailure(error)
         } catch {

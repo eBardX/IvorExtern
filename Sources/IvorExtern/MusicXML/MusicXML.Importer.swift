@@ -140,7 +140,8 @@ extension MusicXML.Importer {
         let strandsFromVoices = options.isOn(.strandsFromVoices, defaults: optionDefaults)
         var strandWarnings: [ExternWarning.Kind: Int] = [:]
         let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { normalizeName($0.part.part.name.value) }),
-                                              library: options.libraryInstruments)
+                                              options: options,
+                                              warnings: warnings)
         var parts = results.map {
             _convert($0,
                      groupName: groupNames[$0.part.part.id],
@@ -157,7 +158,7 @@ extension MusicXML.Importer {
                      instruments: instruments)
 
         var work = Work(name: determineWorkName(score),
-                        content: .standardScore(fillEmptyPartNames(parts),
+                        content: .standardScore(markingSections(fillEmptyPartNames(parts), instruments: instruments),
                                                 _makeTempoMap(results.flatMap(\.tempoEvents)),
                                                 makeMeterTable(results.first?.barlines ?? []),
                                                 makeKeyTable((results.first?.keyEvents ?? []).map { (time: $0.scoreTime, key: $0.key) })),
@@ -173,7 +174,7 @@ extension MusicXML.Importer {
             }
         }
 
-        return work
+        return try work.settlingHarmonics()
     }
 
     // One Ivor `Part` per `<score-part>`, its strands laid out by the number
@@ -286,6 +287,7 @@ extension MusicXML.Importer {
                     harpPedals: makeHarpPedalTable(result.harpPedalEvents),
                     harpMuffles: makeHarpMuffleTable(result.harpMuffleEvents),
                     markTable: mergedMarkTables(part.voices.map(\.markTable)),
+                    players: makePlayers(scorePart.instrument),
                     extras: _makeExtras(scorePart))
     }
 

@@ -107,6 +107,53 @@ extension ImportFileFormatTests {
         #expect(!ImportFileFormat.preferredMIMETypes.isEmpty)
     }
 
+    @Test(arguments: [("abc", """
+                          X:1
+                          T:One
+                          K:C
+                          %%MIDI program 71
+                          CDE|
+
+                          X:2
+                          T:Two
+                          K:C
+                          %%MIDI program 71
+                          EDC|
+                          """),
+                      ("gmn", #"{ [ \instr<"Clarinet"> c d e ] }"#),
+                      ("musicxml", clarinetMusicXML())])
+    func read_ambiguousInstrument_asksOnce_andTakesTheAnswer(tag: String,
+                                                             text: String) throws {
+        let format = try #require(ImportFileFormat.importFileFormat(for: tag))
+        let library = try clarinetLibrary()
+        let file = FileWrapper(regularFileWithContents: Data(text.utf8))
+        let asked = try format.read(from: file, options: ImportOptions(libraryInstruments: library))
+        let ambiguous = try #require(asked.ambiguousInstruments.first)
+
+        #expect(asked.ambiguousInstruments.count == 1)
+        #expect(ambiguous.candidates == library)
+        #expect(asked.works.allSatisfy { !libraryIDs(in: $0).contains(library[0].libraryID) })
+
+        let answered = try format.read(from: file,
+                                       options: ImportOptions(libraryInstruments: library,
+                                                              instrumentChoices: [ambiguous.lookup: library[0].libraryID]))
+
+        #expect(!answered.works.isEmpty)
+        #expect(answered.works.allSatisfy { libraryIDs(in: $0).contains(library[0].libraryID) })
+    }
+
+    @Test
+    func read_ambiguousInstrument_statedTransposition_doesNotAsk() throws {
+        let format = try #require(ImportFileFormat.importFileFormat(for: "musicxml"))
+        let library = try clarinetLibrary()
+        let text = clarinetMusicXML(transpose: "<transpose><diatonic>-2</diatonic><chromatic>-3</chromatic></transpose>")
+        let result = try format.read(from: FileWrapper(regularFileWithContents: Data(text.utf8)),
+                                     options: ImportOptions(libraryInstruments: library))
+
+        #expect(result.ambiguousInstruments.isEmpty)
+        #expect(try libraryIDs(in: #require(result.works.first)) == [library[0].libraryID])
+    }
+
     @Test
     func read_channels_addARealizationNamedAfterTheFile() throws {
         let fmt = try #require(ImportFileFormat.importFileFormat(for: "abc"))
@@ -179,6 +226,16 @@ extension ImportFileFormatTests {
         let work = try #require(fmt.read(from: file).works.first)
 
         #expect(work.realizations.count == 1)
+    }
+
+    @Test(arguments: ["abc", "dkm", "gmn", "midi", "musicxml"])
+    func read_partNamedForSeveralPlayers_isASection(tag: String) throws {
+        let exportFormat = try #require(ExportFileFormat.exportFileFormat(for: tag))
+        let importFormat = try #require(ImportFileFormat.importFileFormat(for: tag))
+        let file = try exportFormat.write(works: [namedPartsWork(["Violins", "Oboe"], for: tag)]).file
+        let work = try #require(importFormat.read(from: file).works.first)
+
+        #expect(playersByName(work) == ["Oboe": .one, "Violins": .section])
     }
 
     @Test

@@ -28,16 +28,20 @@ public struct ImportOptions {
     ///                                         dropped, or `nil` for the format’s default.
     /// - Parameter playsRepeats:               Whether repeats are played out, or `nil` for the
     ///                                         format’s default.
-    /// - Parameter libraryInstruments:         The user’s own instrument definitions, to match
-    ///                                         instruments to before the catalog.
+    /// - Parameter libraryInstruments:         The entries of the user’s own instrument library,
+    ///                                         to match instruments to before the catalog.
+    /// - Parameter instrumentChoices:          The library entry to use for each instrument that
+    ///                                         several match equally well.
     public init(pedalSimplification: Pedal.SimplifyMode? = nil,
                 strandsFromVoices: Bool? = nil,
                 joinBracedParts: Bool? = nil,
                 joinTracksSharingChannel: Bool? = nil,
                 dropEmptyStavesAndVoices: Bool? = nil,
                 playsRepeats: Bool? = nil,
-                libraryInstruments: [Instrument] = []) {
+                libraryInstruments: [Instrument.LibraryEntry] = [],
+                instrumentChoices: [InstrumentLookup: Instrument.LibraryID] = [:]) {
         self.dropEmptyStavesAndVoices = dropEmptyStavesAndVoices
+        self.instrumentChoices = instrumentChoices
         self.joinBracedParts = joinBracedParts
         self.joinTracksSharingChannel = joinTracksSharingChannel
         self.libraryInstruments = libraryInstruments
@@ -55,6 +59,14 @@ public struct ImportOptions {
     /// Every format’s default is off.
     public var dropEmptyStavesAndVoices: Bool?
 
+    /// The ID of the library entry to use for each instrument that several of
+    /// ``libraryInstruments`` match equally well, by its lookup (see
+    /// ``ImportResult/ambiguousInstruments``). An instrument with no choice here goes on to the
+    /// catalog, and so does one whose choice isn’t among its matches.
+    ///
+    /// The default is empty.
+    public var instrumentChoices: [InstrumentLookup: Instrument.LibraryID]
+
     /// A Boolean value indicating whether parts that the file braces together — a piano
     /// written as two parts, say — become one part, each braced part’s strands becoming the
     /// joined part’s, or `nil` for the format’s default.
@@ -69,13 +81,13 @@ public struct ImportOptions {
     /// MIDI’s default is on.
     public var joinTracksSharingChannel: Bool?
 
-    /// The user’s own instrument definitions, which every format matches a file’s instruments to,
+    /// The entries of the user’s own instrument library, which every format matches a file’s instruments to,
     /// by name, before the catalog (see ``/IvorInstrument/InstrumentMatcher``). An instrument
-    /// that matches one gets a copy of it under the file’s own labels, or under the definition’s
-    /// own name if the file gives only a program.
+    /// that matches one gets a copy of it, which records where it came from, under the file’s
+    /// own labels, or under the definition’s own name if the file gives only a program.
     ///
     /// The default is empty.
-    public var libraryInstruments: [Instrument]
+    public var libraryInstruments: [Instrument.LibraryEntry]
 
     /// The way to simplify each imported pedal table, with
     /// ``/IvorModel/PedalTable/simplify(_:)``, or `nil` to keep the tables as read.

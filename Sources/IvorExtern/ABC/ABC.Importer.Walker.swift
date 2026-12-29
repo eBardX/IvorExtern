@@ -674,7 +674,7 @@ extension ABC.Importer.Walker {
         case let .tuplet(tuplet):
             let resolved = rhythm.resolvedTuplet(tuplet, meter: context.meter)
 
-            context.pendingTuplet = (resolved.beatCount, resolved.noteCount, resolved.affectedCount)
+            context.pendingTuplets.append((resolved.beatCount, resolved.noteCount, resolved.affectedCount))
         }
     }
 

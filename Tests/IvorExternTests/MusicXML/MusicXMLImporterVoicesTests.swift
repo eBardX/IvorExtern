@@ -43,7 +43,7 @@ extension MusicXMLImporterVoicesTests {
                                            ("voice.vocals", "", ["D5", "A5"])])
         let parts = try #require(standardScoreParts(of: work))
 
-        #expect(try openingInstruments(of: work).map { $0.origin?.catalogID.stringValue } == ["soprano", "bass", "soprano"])
+        #expect(try openingInstruments(of: work).map { $0.origin?.catalogID?.stringValue } == ["soprano", "bass", "soprano"])
         #expect(parts[0].instrumentTable.instrumentIDs == parts[2].instrumentTable.instrumentIDs)
         #expect(work.instruments.count == 3)
     }
@@ -54,7 +54,7 @@ extension MusicXMLImporterVoicesTests {
                                         expected: String?) throws {
         let work = try readMusicXMLVoices([(soundID, "", ["C5", "G5"])])
 
-        #expect(try openingInstruments(of: work).map { $0.origin?.catalogID.stringValue } == [expected])
+        #expect(try openingInstruments(of: work).map { $0.origin?.catalogID?.stringValue } == [expected])
     }
 
     @Test(arguments: ["musicxml", "abc"], [("voice.vocals", "tenor"), ("voice.synth", nil)])
@@ -70,7 +70,7 @@ extension MusicXMLImporterVoicesTests {
         let back = try #require(importFormat.read(from: file).works.first)
         let part = try #require(standardScoreParts(of: back)?.first)
 
-        #expect(try openingInstruments(of: work).first?.origin?.catalogID.stringValue == voice.catalogID)
+        #expect(try openingInstruments(of: work).first?.origin?.catalogID?.stringValue == voice.catalogID)
         #expect(!text.contains("transpose"))
         #expect(part.mergedNoteTable.map(\.startPitch) == [.c4, .g4])
     }

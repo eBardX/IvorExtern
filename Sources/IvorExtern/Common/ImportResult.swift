@@ -8,6 +8,11 @@ public struct ImportResult {
 
     // MARK: Public Instance Properties
 
+    /// The instruments that several entries of ``ImportOptions/libraryInstruments`` match equally
+    /// well, each once, in the order they were found, whether or not
+    /// ``ImportOptions/instrumentChoices`` settles them.
+    public let ambiguousInstruments: [AmbiguousInstrument]
+
     /// The warnings for what was dropped or approximated while reading, one per kind of loss in
     /// each work.
     public let warnings: [ExternWarning]
@@ -18,7 +23,9 @@ public struct ImportResult {
     // MARK: Internal Initializers
 
     internal init(works: [Work],
-                  warnings: [ExternWarning]) {
+                  warnings: [ExternWarning],
+                  ambiguousInstruments: [AmbiguousInstrument] = []) {
+        self.ambiguousInstruments = ambiguousInstruments
         self.warnings = warnings
         self.works = works
     }

@@ -674,6 +674,9 @@ private func _convertToMusicXMLNotationItem(_ element: Extra) -> MXLNotations.It
     case Extra.harmonic.name:
         .technical(MXLTechnical(items: [.harmonic(MXLHarmonic())]))
 
+    case Extra.harmonicAtStringPitch.name:
+        .technical(MXLTechnical(items: [.harmonic(MXLHarmonic(content: .natural, content2: .basePitch))]))
+
     case Extra.marcato.name:
         .articulations(MXLArticulations(items: [.strongAccent(MXLStrongAccent())]))
 

@@ -291,8 +291,8 @@ extension MusicXML.Importer.Walker {
             case let .fingering(fingering):
                 Extra(name: Extra.fingering.name, values: [.string(fingering.value)])
 
-            case .harmonic:
-                .harmonic
+            case let .harmonic(harmonic):
+                harmonic.content2 == .soundingPitch ? .harmonicAtSoundingPitch : .harmonic
 
             case let .otherTechnical(text):
                 Extra(name: Extra.articulation.name, values: [.string(text.value)])
@@ -642,6 +642,8 @@ extension MusicXML.Importer.Walker {
         for (voiceID, noteTable) in context.noteTables {
             context.noteTables[voiceID] = Self.movingFiguresToLowestTones(noteTable)
         }
+
+        Self.placeBrackets(&context)
 
         return context
     }

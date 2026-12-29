@@ -108,7 +108,7 @@ extension MusicXMLImporterTests {
         let ids = part.instrumentTable.map { work.resolvedInstrumentID($0.instrumentID) }
 
         #expect(part.strands[0].noteTable.map(\.startPitch) == [.c4, "C#4"])
-        #expect(ids.compactMap { work.instrument($0)?.origin?.catalogID.stringValue } == ["clarinet-in-b-flat", "clarinet-in-a"])
+        #expect(ids.compactMap { work.instrument($0)?.origin?.catalogID?.stringValue } == ["clarinet-in-b-flat", "clarinet-in-a"])
     }
 
     @Test
@@ -1190,7 +1190,7 @@ extension MusicXMLImporterTests {
         })
         let parts = try #require(standardScoreParts(of: work))
         let matches = parts.map { part in
-            part.instrumentTable.first.flatMap { instrument($0.instrumentID, in: work).origin?.catalogID.stringValue }
+            part.instrumentTable.first.flatMap { instrument($0.instrumentID, in: work).origin?.catalogID?.stringValue }
         }
 
         #expect(matches == expected)

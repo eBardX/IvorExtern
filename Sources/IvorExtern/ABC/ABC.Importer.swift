@@ -66,7 +66,8 @@ extension ABC.Importer {
                                         playsRepeats: options.isOn(.playsRepeats, defaults: optionDefaults))
         let directives = _findMIDIDirectives(tune, fileHeader: fileHeader)
         let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(results.map { determinePartName($0.identity) }),
-                                              library: options.libraryInstruments)
+                                              options: options,
+                                              warnings: warnings)
         var voices: [Part<ScoreTime, Pitch>] = []
         var clefs: [String?] = []
         var identities: [ABC.Voice?] = []
@@ -148,7 +149,7 @@ extension ABC.Importer {
         let tempoEvents = results.flatMap(\.context.tempoEvents)
 
         return Work(name: determineWorkName(tune),
-                    content: .standardScore(fillEmptyPartNames(parts),
+                    content: .standardScore(markingSections(fillEmptyPartNames(parts), instruments: instruments),
                                             _makeTempoMap(tempoEvents),
                                             _makeMeterTable(results),
                                             _makeKeyTable(results)),

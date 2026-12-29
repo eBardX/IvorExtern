@@ -19,7 +19,7 @@ extension MusicXMLImporterNoteMarksTests {
         #expect(marks.arpeggioNumber == 0)
         #expect(marks.fermata == nil)
         #expect(!marks.hasCaesura)
-        #expect(!marks.hasNonArpeggiate)
+        #expect(marks.bracketEnds.isEmpty)
         #expect(!marks.isArpeggiated)
         #expect(marks.ornament == nil)
         #expect(marks.slurStops.isEmpty)

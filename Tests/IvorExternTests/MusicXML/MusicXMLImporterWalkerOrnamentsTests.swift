@@ -7,6 +7,7 @@ import IvorTiming
 import IvorTuning
 import Testing
 import XestiNumbers
+import XestiTools
 
 // Reading MusicXML's grace notes, trills, mordents, tremolos, rolls, fermatas and caesuras into
 // ornamentation and marks.
@@ -239,11 +240,38 @@ extension MusicXMLImporterWalkerOrnamentsTests {
     }
 
     @Test
-    func nonArpeggiate_isDroppedWithAWarning() throws {
-        let warnings = try musicXMLImportWarnings([mxlNote("C", 4, 4, notations: #"<non-arpeggiate type="bottom"/>"#),
-                                                   mxlNote("E", 4, 4, chord: true, notations: #"<non-arpeggiate type="top"/>"#)])
+    func nonArpeggiate_bracketsEveryNoteBetweenItsEnds() throws {
+        let items = [mxlNote("C", 4, 4, notations: #"<non-arpeggiate type="bottom"/>"#),
+                     mxlNote("E", 4, 4, chord: true),
+                     mxlNote("G", 4, 4, chord: true, notations: #"<non-arpeggiate type="top"/>"#),
+                     mxlNote("C", 5, 4, chord: true),
+                     mxlNote("C", 4, 4, notations: #"<non-arpeggiate type="top"/>"#),
+                     mxlNote("A", 3, 4, chord: true, notations: #"<non-arpeggiate type="bottom"/>"#)]
+        let part = try musicXMLImportedPart(items)
+        let groups = Dictionary(grouping: part.mergedNoteTable, by: \.attack).sorted { $0.key < $1.key }.map { _, notes in
+            notes.sorted { $0.startPitch < $1.startPitch }.map { $0.extras?.nonArpeggioGroup?.uintValue }
+        }
 
-        #expect(warnings == [ExternWarning(kind: .droppedNonArpeggiate, count: 1, workIndex: 0)])
+        #expect(groups == [[1, 1, 1, nil], [2, 2]])
+        #expect(try musicXMLImportWarnings(items).isEmpty)
+    }
+
+    @Test
+    func nonArpeggiate_overARoll_isDroppedAndTheRollKept() throws {
+        let items = [mxlNote("C", 4, 4, notations: #"<arpeggiate/><non-arpeggiate type="bottom"/>"#),
+                     mxlNote("E", 4, 4, chord: true, notations: #"<arpeggiate/><non-arpeggiate type="top"/>"#)]
+        let part = try musicXMLImportedPart(items)
+
+        #expect(part.mergedNoteTable.allSatisfy { $0.ornamentation?.arpeggio != nil && $0.extras?.nonArpeggioGroup == nil })
+        #expect(try musicXMLImportWarnings(items) == [ExternWarning(kind: .droppedNonArpeggiate, count: 1, workIndex: 0)])
+    }
+
+    @Test
+    func nonArpeggiate_withoutBothEnds_isDroppedWithAWarning() throws {
+        let warnings = try musicXMLImportWarnings([mxlNote("C", 4, 4, notations: #"<non-arpeggiate type="bottom"/>"#),
+                                                   mxlNote("E", 4, 4, chord: true, notations: #"<non-arpeggiate type="top" number="2"/>"#)])
+
+        #expect(warnings == [ExternWarning(kind: .droppedNonArpeggiate, count: 2, workIndex: 0)])
     }
 
     @Test

@@ -22,11 +22,16 @@ extension ExternWarning {
         /// format can only put a fermata on a note or rest, or before a bar line.
         case droppedFermata
 
+        /// A chord whose marks of a harmonic were dropped, since only some of its notes have one: the
+        /// format marks whole chords, and marking them all would change how the others sound.
+        case droppedHarmonic
+
         /// A dropped MusicXML sound ID of an instrument: it isn’t in the form of a sound ID.
         case droppedInstrumentSound
 
-        /// A dropped MusicXML `<non-arpeggiate>` bracket: it has no effect on playback, and the
-        /// model doesn’t keep it.
+        /// A dropped bracket that keeps a chord from being rolled: on export, the format has none;
+        /// on import, a MusicXML `<non-arpeggiate>` that’s missing an end, isn’t over at least two
+        /// notes struck together, or is over a rolled chord.
         case droppedNonArpeggiate
 
         /// A dropped ornament with no standard sign, such as a lower trill: the format can only

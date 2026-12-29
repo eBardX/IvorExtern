@@ -21,7 +21,8 @@ extension MusicXML.Exporter {
     // an `<accidental-mark>`, and a `<wavy-line>` over a trill that's split
     // into tied pieces; tremolos (a two-note tremolo split back into two
     // halves with a 2:1 `<time-modification>`); `<arpeggiate>`, numbered
-    // only when one attack has several rolls; fermatas on notes, rests and
+    // only when one attack has several rolls; `<non-arpeggiate>` at both ends of
+    // a bracket, numbered likewise; fermatas on notes, rests and
     // bar lines; and caesuras at the release of the note or rest they
     // follow. What MusicXML can't hold is dropped and reported (see
     // `ExternWarning.Kind`).
@@ -54,6 +55,7 @@ extension MusicXML.Exporter {
             }
 
             self.bindingSlur = MXLNumberLevel(uintValue: min(16, (slurNumbers.max() ?? 0) + 1))
+            self.brackets = Dictionary(grouping: NonArpeggioBracket.brackets(of: part), by: \.attack)
             self.fermataMarks = FermataMarkPlacements(markTable,
                                                       sliceStarts: sliceStarts,
                                                       barTimes: barTimes,
@@ -68,6 +70,7 @@ extension MusicXML.Exporter {
         // MARK: Private Instance Properties
 
         private let bindingSlur: MXLNumberLevel?
+        private let brackets: [ScoreTime: [NonArpeggioBracket]]
         private let fermataMarks: FermataMarkPlacements
         private let partIndex: Int
         private let rollsByAttack: [ScoreTime: [ArpeggioGroup]]
@@ -144,6 +147,7 @@ extension MusicXML.Exporter.OrnamentWriter {
             }
 
             items += _arpeggioItems(tone, in: slice)
+            items += _bracketItems(tone)
 
             if let fermata = tone.ornamentation?.fermata {
                 if fermata.execution != nil {
@@ -323,6 +327,19 @@ extension MusicXML.Exporter.OrnamentWriter {
 
         return [.arpeggiate(MXLArpeggiate(number: number,
                                           direction: arpeggio.direction.map { $0 == .down ? .down : .up }))]
+    }
+
+    // `<non-arpeggiate>` on the highest or lowest tone of a bracket, numbered
+    // when its attack has several.
+    private func _bracketItems(_ tone: ExportTone) -> [MXLNotations.Item] {
+        let brackets = brackets[tone.attack] ?? []
+
+        guard let index = brackets.firstIndex(where: { $0.group == tone.extras?.nonArpeggioGroup }),
+              [brackets[index].highest, brackets[index].lowest].contains(tone.pitch)
+        else { return [] }
+
+        return [.nonArpeggiate(MXLNonArpeggiate(kind: tone.pitch == brackets[index].highest ? .top : .bottom,
+                                                number: brackets.count > 1 ? MXLNumberLevel(uintValue: UInt(index + 1)) : nil))]
     }
 
     private func _figureHolder(_ tones: [ExportTone],

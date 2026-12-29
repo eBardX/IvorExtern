@@ -18,6 +18,34 @@ struct MusicXMLExporterOrnamentWriterTests {
 
 extension MusicXMLExporterOrnamentWriterTests {
     @Test
+    func roundTrip_brackets_areWrittenAtTheirEnds() throws {
+        var upper = ScoreNotes()
+        var lower = ScoreNotes()
+
+        for pitch in [Pitch.c5, .e5, .g5] {
+            upper.insert(attack: 0, duration: dur(1, 4), pitch: pitch, extras: Extras().settingNonArpeggioGroup(1))
+        }
+
+        for pitch in [Pitch.c3, .g3] {
+            lower.insert(attack: 0, duration: dur(1, 4), pitch: pitch, extras: Extras().settingNonArpeggioGroup(2))
+        }
+
+        lower.insert(attack: scoreTime(1, 4), duration: dur(1, 4), pitch: .c3, extras: Extras().settingNonArpeggioGroup(3))
+
+        let part = Part(name: "Hands", strands: [Strand(noteTable: upper), Strand(noteTable: lower)])
+        let text = try writeMusicXML(standardScoreWork(parts: [part]))
+        let read = try #require(standardScoreParts(of: readMusicXMLText(text))?.first)
+        let brackets = NonArpeggioBracket.brackets(of: read)
+
+        //
+        // The last bracket has only one note left, so it isn't written.
+        //
+        #expect(text.components(separatedBy: "<non-arpeggiate").count == 5)
+        #expect(brackets.map(\.lowest) == [.c5, .c3] || brackets.map(\.lowest) == [.c3, .c5])
+        #expect(read.mergedNoteTable.count { $0.extras?.nonArpeggioGroup != nil } == 5)
+    }
+
+    @Test
     func roundTrip_everyOrnament() throws {
         let graceD = #"<note><grace slash="yes"/><pitch><step>D</step><octave>4</octave></pitch><voice>1</voice><type>eighth</type></note>"#
         let graceF = #"""

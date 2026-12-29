@@ -84,7 +84,8 @@ extension Guido.Importer {
             normalizeName(context.instrumentName ?? determinePartName(voice))
         }
         let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(partNames),
-                                              library: options.libraryInstruments)
+                                              options: options,
+                                              warnings: warnings)
         let voices = zip(partNames, contexts).map { name, context in
             Part(name: name,
                  noteTable: context.noteTable,
@@ -121,7 +122,7 @@ extension Guido.Importer {
                                               attacks: contexts.flatMap { $0.noteTable.map(\.attack) })
 
         return Work(name: determineWorkName(validated),
-                    content: .standardScore(fillEmptyPartNames(parts),
+                    content: .standardScore(markingSections(fillEmptyPartNames(parts), instruments: instruments),
                                             tempoMapBuilder.build(),
                                             _makeMeterTable(contexts.first),
                                             _makeKeyTable(contexts.first)),

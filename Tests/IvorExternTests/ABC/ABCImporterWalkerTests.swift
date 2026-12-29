@@ -274,6 +274,19 @@ extension ABCImporterWalkerTests {
     }
 
     @Test
+    func walk_nestedTuplet_scalesInnerNotesByBothRatios() throws {
+        let notes = try abcNotes("""
+            X:1
+            L:1/8
+            K:C
+            (3:2:5(3cdefg a|
+            """)
+
+        #expect(notes.prefix(3).allSatisfy { $0.duration == dur(1, 18) })
+        #expect(notes.dropFirst(3).map(\.duration) == [dur(1, 12), dur(1, 12), dur(1, 8)])
+    }
+
+    @Test
     func walk_octaveMarks_areDropped() throws {
         let abc = """
             X:1

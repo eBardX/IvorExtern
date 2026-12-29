@@ -22,6 +22,7 @@ extension ExternWarningKindTests {
         #expect(ExternWarning.Kind.droppedCaesura.rawValue == "droppedCaesura")
         #expect(ExternWarning.Kind.droppedExecution.rawValue == "droppedExecution")
         #expect(ExternWarning.Kind.droppedFermata.rawValue == "droppedFermata")
+        #expect(ExternWarning.Kind.droppedHarmonic.rawValue == "droppedHarmonic")
         #expect(ExternWarning.Kind.droppedInstrumentSound.rawValue == "droppedInstrumentSound")
         #expect(ExternWarning.Kind.droppedNonArpeggiate.rawValue == "droppedNonArpeggiate")
         #expect(ExternWarning.Kind.droppedOrnament.rawValue == "droppedOrnament")

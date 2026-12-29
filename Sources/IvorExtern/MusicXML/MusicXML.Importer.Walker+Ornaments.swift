@@ -19,7 +19,9 @@ private import XestiNumbers
 //   `<tremolo>` is a single, unmeasured or two-note tremolo, its strokes the marks plus the written
 //   note's flags or beams.
 // - `<arpeggiate>` rolls a chord: one group per `number` at each attack in the MusicXML part,
-//   shared by every voice made from it. `<non-arpeggiate>` is dropped, with a warning.
+//   shared by every voice made from it. `<non-arpeggiate>` marks the two ends of a bracket, paired by
+//   `number` in the same way; every note between them gets it. One missing an end, or over a rolled
+//   chord, is dropped, with a warning.
 // - `<fermata>` on a note is its own; on a rest or bar line, a mark over the rest or the last event
 //   before the bar line. `<caesura>` is a mark at the note's or rest's release.
 extension MusicXML.Importer.Walker {
@@ -199,6 +201,46 @@ extension MusicXML.Importer.Walker {
         context.lastEvents[voiceID] = (attack, duration)
     }
 
+    // Puts every note between a bracket's two ends, in any voice, under it
+    // (see `Extra.nonArpeggio`), once every voice is read. A bracket with an
+    // end missing, with fewer than two notes struck there, or over a note
+    // that's rolled, is dropped.
+    internal static func placeBrackets(_ context: inout MusicXML.Importer.Context) {
+        guard !context.bracketEnds.isEmpty
+        else { return }
+
+        var struck: [ScoreTime: [(voiceID: String?, note: NoteTable<ScoreTime, Pitch>.Note)]] = [:]
+
+        for (voiceID, noteTable) in context.noteTables {
+            for note in noteTable where context.bracketEnds[note.attack] != nil {
+                struck[note.attack, default: []].append((voiceID, note))
+            }
+        }
+
+        for (attack, brackets) in context.bracketEnds.sorted(by: { $0.key < $1.key }) {
+            for (_, ends) in brackets.sorted(by: { $0.key < $1.key }) {
+                let bracketed = ends.range.map { range in
+                    (struck[attack] ?? []).filter { range.contains($0.note.startPitch) }
+                } ?? []
+
+                guard bracketed.count > 1,
+                      bracketed.allSatisfy({ $0.note.ornamentation?.arpeggio == nil }),
+                      let group = ArpeggioGroup(uintValue: context.nextArpeggioGroup)
+                else {
+                    context.report(.droppedNonArpeggiate)
+                    continue
+                }
+
+                context.nextArpeggioGroup += 1
+
+                for (voiceID, note) in bracketed {
+                    context.noteTables[voiceID]?.updateExtras(noteID: note.noteID,
+                                                              extras: (note.extras ?? Extras()).settingNonArpeggioGroup(group))
+                }
+            }
+        }
+    }
+
     // MARK: Internal Instance Methods
 
     // What one note's `<notations>` say (see `MusicXML.Importer.NoteMarks`).
@@ -226,8 +268,8 @@ extension MusicXML.Importer.Walker {
             case let .fermata(fermata):
                 marks.fermata = marks.fermata ?? convertToFermataShape(fermata.value)
 
-            case .nonArpeggiate:
-                marks.hasNonArpeggiate = true
+            case let .nonArpeggiate(nonArpeggiate):
+                marks.bracketEnds[nonArpeggiate.number?.uintValue ?? 0] = nonArpeggiate.kind
 
             case let .ornaments(ornaments):
                 for entry in ornaments.entries {

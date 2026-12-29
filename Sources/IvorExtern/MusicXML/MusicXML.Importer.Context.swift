@@ -85,8 +85,9 @@ internal import XestiTools
 // the trill of each open wavy line, by number; and `markTables` its
 // fermatas on rests and bar lines and its caesuras. `arpeggioGroups` gives
 // each `<arpeggiate>` number at each attack its group, shared by every
-// voice of the part, and `nextArpeggioGroup` numbers them across the
-// score. `nonArpeggiateAttacks` and `warningCounts` count what's dropped.
+// voice of the part, `bracketEnds` the ends of each `<non-arpeggiate>`
+// number at each attack, and `nextArpeggioGroup` numbers both across the
+// score. `warningCounts` counts what's dropped.
 extension MusicXML.Importer {
 
     // MARK: Internal Nested Types
@@ -98,6 +99,7 @@ extension MusicXML.Importer {
         internal var activeDivisions: Int?
         internal var arpeggioGroups: [ScoreTime: [UInt: ArpeggioGroup]] = [:]
         internal var barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)] = []
+        internal var bracketEnds: [ScoreTime: [UInt: BracketEnds]] = [:]
         internal var clefs: [UInt: MXLClef.Content] = [:]
         internal var cursor: MusicXML.Duration = .zero
         internal var directionDynamicEvents: [DynamicEvent] = []
@@ -116,7 +118,6 @@ extension MusicXML.Importer {
         internal var measureAdvance: MusicXML.Duration = .zero
         internal var measureStart: MusicXML.Duration = .zero
         internal var nextArpeggioGroup: UInt = 1
-        internal var nonArpeggiateAttacks: Set<ScoreTime> = []
         internal var noteDynamicEvents: [String?: [(scoreTime: ScoreTime, dynamic: Dynamic)]] = [:]
         internal var noteTables: [String?: NoteTable<ScoreTime, IvorTuning.Pitch>] = [:]
         internal var openPedals: [UInt: Pedal] = [:]

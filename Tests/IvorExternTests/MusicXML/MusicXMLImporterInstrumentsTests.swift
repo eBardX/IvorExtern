@@ -1,5 +1,6 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
+import Foundation
 @testable import IvorExtern
 import IvorInstrument
 import IvorModel
@@ -15,6 +16,33 @@ struct MusicXMLImporterInstrumentsTests {
 // MARK: -
 
 extension MusicXMLImporterInstrumentsTests {
+    @Test(arguments: [("<ensemble/>", Players.section),
+                      ("<ensemble>2</ensemble>", Players(count: 2)),
+                      ("<solo/>", .one),
+                      ("", .one)])
+    func makePlayers_fromEnsemble(content: String,
+                                  players: Players?) throws {
+        let scorePart = """
+            <score-part id="P1"><part-name>Clarinet</part-name>\
+            <score-instrument id="P1-I1"><instrument-name>Clarinet</instrument-name>\(content)</score-instrument></score-part>
+            """
+        let xml = clarinetMusicXML().replacingOccurrences(of: #"<score-part id="P1"><part-name>Clarinet</part-name></score-part>"#,
+                                                          with: scorePart)
+        let format = try #require(ImportFileFormat.importFileFormat(for: "musicxml"))
+        let work = try #require(try format.read(from: FileWrapper(regularFileWithContents: Data(xml.utf8))).works.first)
+        let part = try #require(work.part(work.partIDs[0], as: Part<ScoreTime, Pitch>.self))
+
+        #expect(part.players == players)
+    }
+
+    @Test
+    func makePlayers_severalEnsembles_takesTheLargestOrASection() {
+        #expect(MusicXML.Importer.makePlayers([ensembleInstrument(2), ensembleInstrument(3), ensembleInstrument(1)]) == Players(count: 3))
+        #expect(MusicXML.Importer.makePlayers([ensembleInstrument(2), ensembleInstrument(nil)]) == .section)
+        #expect(MusicXML.Importer.makePlayers([ensembleInstrument(0)]) == .section)
+        #expect(MusicXML.Importer.makePlayers([]) == .one)
+    }
+
     @Test
     func read_bareChoralParts_matchTheVoices() throws {
         let work = try readMusicXMLBareParts(["Soprano", "Alto", "Tenor", "Bass"].map { "<part-name>\($0)</part-name>" })

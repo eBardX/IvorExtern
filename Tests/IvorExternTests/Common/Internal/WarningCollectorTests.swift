@@ -10,6 +10,21 @@ struct WarningCollectorTests {
 
 extension WarningCollectorTests {
     @Test
+    func ambiguousInstruments_areKeptOnceInOrder() throws {
+        let library = try clarinetLibrary()
+        let first = AmbiguousInstrument(lookup: nameLookup("Clarinet 2"), candidates: library)
+        let second = AmbiguousInstrument(lookup: nameLookup("Clarinet 1"), candidates: library)
+        let collector = WarningCollector()
+
+        collector.add(first)
+        collector.add(second)
+        collector.add(first)
+
+        #expect(collector.ambiguousInstruments == [first, second])
+        #expect(collector.warnings.isEmpty)
+    }
+
+    @Test
     func warnings_countByKindAndWorkInOrder() {
         let collector = WarningCollector()
 

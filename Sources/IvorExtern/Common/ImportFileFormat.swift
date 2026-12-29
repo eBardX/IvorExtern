@@ -155,10 +155,13 @@ extension ImportFileFormat {
 
             guard let mode = options.pedalSimplification,
                   importer.supportedOptions.contains(.pedalSimplification)
-            else { return ImportResult(works: works, warnings: warnings.warnings) }
+            else { return ImportResult(works: works,
+                                       warnings: warnings.warnings,
+                                       ambiguousInstruments: warnings.ambiguousInstruments) }
 
             return try ImportResult(works: works.map { try simplifyingPedals(of: $0, mode) },
-                                    warnings: warnings.warnings)
+                                    warnings: warnings.warnings,
+                                    ambiguousInstruments: warnings.ambiguousInstruments)
         } catch let error as any EnhancedError {
             throw Error.readFailure(error)
         } catch {

@@ -114,6 +114,10 @@ extension ABC.Exporter {
                                  eighthsInPairs: options.beamsEighthsInPairs,
                                  report: report)
 
+        for _ in parts.flatMap(NonArpeggioBracket.brackets) {
+            report(.droppedNonArpeggiate)
+        }
+
         guard let tune = ABCTune(header: header,
                                  body: body)
         else { throw ABC.Error.noWorksToExport }
@@ -235,8 +239,9 @@ extension ABC.Exporter {
     // a `(` slur-start marker, both written immediately before a note/
     // chord's own symbol(s), from the tones attacked there — never from a
     // tie-continuation.
-    private static func _leadingArticulationSymbols(_ extrasList: [Extras?]) -> [ABCSymbol] {
-        let elements = _unionElements(extrasList)
+    private static func _leadingArticulationSymbols(_ extrasList: [Extras?],
+                                                    report: (ExternWarning.Kind) -> Void) -> [ABCSymbol] {
+        let elements = chordWideElements(extrasList, report: report)
         var symbols: [ABCSymbol] = []
 
         for name in _decorationNames(elements) {
@@ -471,7 +476,7 @@ extension ABC.Exporter {
                                                sharedRolls: sharedRolls,
                                                partIndex: partIndex,
                                                report: report)
-                    pending += _leadingArticulationSymbols(attackedTones.map(\.extras))
+                    pending += _leadingArticulationSymbols(attackedTones.map(\.extras), report: report)
                     carriedFigure = nil
                 }
 

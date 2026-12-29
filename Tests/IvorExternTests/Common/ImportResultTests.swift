@@ -16,8 +16,17 @@ extension ImportResultTests {
     func init_empty() {
         let result = ImportResult(works: [], warnings: [])
 
+        #expect(result.ambiguousInstruments.isEmpty)
         #expect(result.warnings.isEmpty)
         #expect(result.works.isEmpty)
+    }
+
+    @Test
+    func init_storesAmbiguousInstruments() throws {
+        let ambiguous = try AmbiguousInstrument(lookup: nameLookup("Clarinet"), candidates: clarinetLibrary())
+        let result = ImportResult(works: [], warnings: [], ambiguousInstruments: [ambiguous])
+
+        #expect(result.ambiguousInstruments == [ambiguous])
     }
 
     @Test

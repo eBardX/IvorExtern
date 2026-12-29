@@ -60,20 +60,24 @@ extension ABC.Importer.Rhythm {
         return isLong ? (numerator, denominator) : (1, denominator)
     }
 
-    // Consumes one unit of any pending tuplet scope and/or the pending
-    // "right" side of a broken-rhythm pair, returning the combined
+    // Consumes one unit of every pending tuplet and/or the pending "right"
+    // side of a broken-rhythm pair, returning the combined
     // `(numerator, denominator)` scale to apply to the note/chord/rest about
-    // to be built.
+    // to be built. The standard says nothing of a tuplet that starts inside
+    // another; as in abcm2ps and abc2svg, its notes are scaled by both ratios
+    // and count toward both. One that outlasts the tuplet around it goes on
+    // without it.
     internal func consumedScale(_ context: inout ABC.Importer.Context) -> (numerator: UInt, denominator: UInt) {
         var scale: (numerator: UInt, denominator: UInt) = (1, 1)
 
-        if let tuplet = context.pendingTuplet {
+        for index in context.pendingTuplets.indices {
+            let tuplet = context.pendingTuplets[index]
+
             scale = multiplied(scale, (tuplet.beatCount, tuplet.noteCount))
-
-            let remainingCount = tuplet.remainingCount - 1
-
-            context.pendingTuplet = remainingCount == 0 ? nil : (tuplet.beatCount, tuplet.noteCount, remainingCount)
+            context.pendingTuplets[index].remainingCount -= 1
         }
+
+        context.pendingTuplets.removeAll { $0.remainingCount == 0 }
 
         if let brokenRhythmRight = context.pendingBrokenRhythmRight {
             scale = multiplied(scale, brokenRhythmRight)

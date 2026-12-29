@@ -79,7 +79,8 @@ extension MusicXML.Exporter {
     // `<notations>`-block-per-note shape instead of a symbol stream. See
     // `ABC.Exporter._unionElements(_:)` for why a chord-wide union, not a
     // per-tone split, is this vocabulary's accepted chord simplification.
-    // A tone's own `releaseVelocity` is the exception: it's per-note data,
+    // A harmonic is an exception, since it changes how its note sounds, so it's written
+    // on its own tone. A tone's own `releaseVelocity` is another: it's per-note data,
     // not a marker, so it's written as that tone's `end-dynamics`, where it
     // is released. A chord's beams go on its first note only.
     private static func _makeNoteItems(piece: ExportPiece,
@@ -111,7 +112,8 @@ extension MusicXML.Exporter {
             }
 
             if isAttacked {
-                notationItems += convertToMusicXMLNotationItems(attackElements)
+                notationItems += convertToMusicXMLNotationItems(attackElements.filter { !$0.isAnyHarmonic }
+                    + (tone.extras?.elements ?? []).filter(\.isAnyHarmonic))
                 notationItems += convertToMusicXMLSlurStartItems(attackElements)
             }
 

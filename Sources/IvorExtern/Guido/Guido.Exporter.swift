@@ -143,6 +143,10 @@ extension Guido.Exporter {
                                    warnings: warnings,
                                    workIndex: workIndex)
 
+        warnings.add(.droppedNonArpeggiate,
+                     count: parts.flatMap(NonArpeggioBracket.brackets).count,
+                     workIndex: workIndex)
+
         return Guido.Score(variables: [], voices: voices)
     }
 
@@ -490,7 +494,7 @@ extension Guido.Exporter {
         let releasedTones = slice.releasedTones
 
         if !attackedTones.isEmpty {
-            noteSymbols = _wrapArticulations(noteSymbols, attackedTones.map(\.extras))
+            noteSymbols = _wrapArticulations(noteSymbols, chordWideElements(attackedTones.map(\.extras), report: writer.report))
             noteSymbols = writer.wrapOrnaments(noteSymbols,
                                                attackedTones: attackedTones,
                                                start: slice.start,
@@ -530,8 +534,8 @@ extension Guido.Exporter {
     // wrapping). `body:`-form tags are the only
     // shape guidolib's own template gives most of these kinds — see
     // `convertToGuidoTag(_:body:)`.
-    private static func _wrapArticulations(_ symbols: [GMNSymbol], _ extrasList: [Extras?]) -> [GMNSymbol] {
-        _unionElements(extrasList).reduce(symbols) { wrapped, element in
+    private static func _wrapArticulations(_ symbols: [GMNSymbol], _ elements: [Extra]) -> [GMNSymbol] {
+        elements.reduce(symbols) { wrapped, element in
             guard let tag = convertToGuidoTag(element, body: wrapped)
             else { return wrapped }
 

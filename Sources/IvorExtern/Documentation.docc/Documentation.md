@@ -56,6 +56,8 @@ exporting, playing a work, and error handling.
 ### Results and warnings
 
 - ``ImportResult``
+- ``AmbiguousInstrument``
+- ``InstrumentLookup``
 - ``ExportResult``
 - ``ExternWarning``
 

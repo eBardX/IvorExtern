@@ -91,13 +91,42 @@ extension ABCImporterRhythmTests {
     @Test
     func consumedScale_combinesTupletAndBrokenRhythm() {
         var context = ABC.Importer.Context()
-        context.pendingTuplet = (beatCount: 2, noteCount: 3, remainingCount: 1)
+        context.pendingTuplets = [(beatCount: 2, noteCount: 3, remainingCount: 1)]
         context.pendingBrokenRhythmRight = (numerator: 3, denominator: 2)
 
         let scale = rhythm.consumedScale(&context)
 
         #expect(scale.numerator == 6)
         #expect(scale.denominator == 6)
+    }
+
+    @Test
+    func consumedScale_nestedTupletOutlastingOuter_continuesAlone() {
+        var context = ABC.Importer.Context()
+        context.pendingTuplets = [(beatCount: 2, noteCount: 3, remainingCount: 1),
+                                  (beatCount: 4, noteCount: 5, remainingCount: 5)]
+
+        _ = rhythm.consumedScale(&context)
+
+        let scale = rhythm.consumedScale(&context)
+
+        #expect(scale.numerator == 4)
+        #expect(scale.denominator == 5)
+        #expect(context.pendingTuplets.map(\.remainingCount) == [3])
+    }
+
+    @Test
+    func consumedScale_nestedTuplets_combinesRatiosAndCountsTowardBoth() {
+        var context = ABC.Importer.Context()
+        context.pendingTuplets = [(beatCount: 2, noteCount: 3, remainingCount: 5),
+                                  (beatCount: 4, noteCount: 5, remainingCount: 1)]
+
+        let scale = rhythm.consumedScale(&context)
+
+        #expect(scale.numerator == 8)
+        #expect(scale.denominator == 15)
+        #expect(context.pendingTuplets.map(\.noteCount) == [3])
+        #expect(context.pendingTuplets.map(\.remainingCount) == [4])
     }
 
     @Test
@@ -125,23 +154,23 @@ extension ABCImporterRhythmTests {
     @Test
     func consumedScale_pendingTuplet_appliesRatioAndDecrementsRemaining() {
         var context = ABC.Importer.Context()
-        context.pendingTuplet = (beatCount: 2, noteCount: 3, remainingCount: 2)
+        context.pendingTuplets = [(beatCount: 2, noteCount: 3, remainingCount: 2)]
 
         let scale = rhythm.consumedScale(&context)
 
         #expect(scale.numerator == 2)
         #expect(scale.denominator == 3)
-        #expect(context.pendingTuplet?.remainingCount == 1)
+        #expect(context.pendingTuplets.map(\.remainingCount) == [1])
     }
 
     @Test
-    func consumedScale_pendingTupletExhausted_clearsPendingTuplet() {
+    func consumedScale_pendingTupletExhausted_removesPendingTuplet() {
         var context = ABC.Importer.Context()
-        context.pendingTuplet = (beatCount: 2, noteCount: 3, remainingCount: 1)
+        context.pendingTuplets = [(beatCount: 2, noteCount: 3, remainingCount: 1)]
 
         _ = rhythm.consumedScale(&context)
 
-        #expect(context.pendingTuplet == nil)
+        #expect(context.pendingTuplets.isEmpty)
     }
 
     @Test
