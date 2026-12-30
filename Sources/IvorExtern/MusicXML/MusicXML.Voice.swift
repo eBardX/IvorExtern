@@ -24,11 +24,13 @@ extension MusicXML {
         // MARK: Internal Initializers
 
         internal init(id: String?,
+                      beamGroups: [WrittenBeamGroup] = [],
                       noteDynamicEvents: [(scoreTime: ScoreTime, dynamic: Dynamic)] = [],
                       noteTable: NoteTable<ScoreTime, IvorTuning.Pitch>,
                       markTable: MarkTable<ScoreTime> = MarkTable(),
                       homeStaff: UInt = 1,
                       instrumentEvents: [(scoreTime: ScoreTime, id: String?)] = []) {
+            self.beamGroups = beamGroups
             self.homeStaff = homeStaff
             self.id = id
             self.instrumentEvents = instrumentEvents
@@ -39,9 +41,11 @@ extension MusicXML {
 
         // MARK: Internal Instance Properties
 
+        internal let beamGroups: [WrittenBeamGroup]
+        internal let homeStaff: UInt
+
         // The `<voice>` identifier, or `nil` for the implicit single voice of
         // a part that never declares one.
-        internal let homeStaff: UInt
         internal let id: String?
         internal let instrumentEvents: [(scoreTime: ScoreTime, id: String?)]
         internal let markTable: MarkTable<ScoreTime>

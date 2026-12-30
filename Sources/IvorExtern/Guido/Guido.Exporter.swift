@@ -304,19 +304,22 @@ extension Guido.Exporter {
     // whose `\meter` opens the voice) starts with a `\meter` tag, and a key
     // signature is a `\key` tag at its own time.
     //
-    // A sextuplet is one chunk (see `SextupletWriter`).
+    // A sextuplet is one chunk (see `SextupletWriter`). Most beams are left to
+    // guidolib (see `BeamWriter`).
     private static func _makeChunks(pieces: [ExportPiece],
+                                    bars: [ExportBar],
                                     directives: [(ScoreTime, GMNTag)],
                                     tempos: [(ScoreTime, GMNTag)],
                                     annotations: [DynamicAnnotation],
-                                    barTimes: Set<ScoreTime>,
                                     meterTags: [ScoreTime: GMNMeter],
                                     keyTags: [ScoreTime: GMNKey],
                                     writer: inout OrnamentWriter) throws(Guido.Error) -> [(start: ScoreTime, symbols: [GMNSymbol])] {
         var chunks: [(start: ScoreTime, symbols: [GMNSymbol])] = []
+        let barTimes = Set(bars.dropFirst().map(\.start))
         var directiveIndex = 0
         var tempoIndex = 0
         let slurs = Slurs(pieces.map(\.slice))
+        var beamWriter = BeamWriter(pieces, in: bars)
         var tieWriter = TieWriter()
         var sextuplets = SextupletWriter(rampEdges: _rampEdges(annotations))
 
@@ -344,6 +347,7 @@ extension Guido.Exporter {
                 }
             }
 
+            symbols += beamWriter.stateSymbols(before: piece)
             sextuplets.begin(at: index, of: pieces, after: &symbols)
 
             let segmentDuration = ScoreDuration(end.numberValue - start.numberValue)
@@ -353,9 +357,11 @@ extension Guido.Exporter {
             } else {
                 symbols += try _segmentSymbols(slice: slice,
                                                duration: segmentDuration,
+                                               beamStart: beamWriter.beginSymbols(piece),
                                                slurs: slurs,
                                                tieWriter: &tieWriter,
                                                writer: &writer)
+                symbols += beamWriter.endSymbols(piece)
             }
 
             guard var chunk = sextuplets.chunk(of: piece, symbols)
@@ -427,10 +433,10 @@ extension Guido.Exporter {
                                     warnings: warnings,
                                     workIndex: workIndex)
         let chunks = try _makeChunks(pieces: ExportSpeller.pieces(of: slices, in: bars),
+                                     bars: bars,
                                      directives: directives,
                                      tempos: tempos,
                                      annotations: annotations,
-                                     barTimes: barTimes,
                                      meterTags: meterTags,
                                      keyTags: keyTags,
                                      writer: &writer)
@@ -473,9 +479,11 @@ extension Guido.Exporter {
 
     // One slice's own symbols: articulation-wrapped note/chord symbols,
     // with a leading `\slurBegin:n` from the tones attacked there and a
-    // trailing `\slurEnd:n` from the tones released there.
+    // trailing `\slurEnd:n` from the tones released there. `beamStart` goes after
+    // any grace notes.
     private static func _segmentSymbols(slice: ExportSlice,
                                         duration: ScoreDuration,
+                                        beamStart: [GMNSymbol],
                                         slurs: Slurs,
                                         tieWriter: inout TieWriter,
                                         writer: inout OrnamentWriter) throws(Guido.Error) -> [GMNSymbol] {
@@ -504,7 +512,7 @@ extension Guido.Exporter {
             symbols += try writer.graceSymbols(attackedTones, tieIdent: ties.grace)
         }
 
-        symbols += makeTieSymbols(ties.wholeBegin, .begin) + noteSymbols
+        symbols += beamStart + makeTieSymbols(ties.wholeBegin, .begin) + noteSymbols
         symbols += makeTieSymbols(ties.wholeEnd, .end) + makeTieSymbols(ties.grace, .end)
 
         if !releasedTones.isEmpty {

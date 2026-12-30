@@ -1206,6 +1206,7 @@ extension MusicXMLExporterTests {
     }
 
     @Test(arguments: [["0 6/8"],
+                      ["0 3/4+3/8", "9/4 3+2/8+1/4"],
                       ["0 2+2+3/8"],
                       ["0 5/8"],
                       ["0 4/3"],

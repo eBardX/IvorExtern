@@ -273,6 +273,11 @@ extension ABC.Importer.Walker {
                         accumulators[index(for: currentID)].items.append(.symbol(symbol))
                     }
                 }
+
+                //
+                // The end of a line ends a beam, as a space does.
+                //
+                accumulators[index(for: currentID)].items.append(.symbol(.beamBreak))
             }
         }
 
@@ -431,6 +436,7 @@ extension ABC.Importer.Walker {
             notes.append(ABC.Note(duration: duration, pitch: foldedPitch, tie: note.tie))
         }
 
+        try context.recordBeamedNote(at: _fieldScoreTime(context))
         try _considerTie(.chord(ABC.Chord(notes: notes, tie: chord.tie)), &context)
     }
 
@@ -546,6 +552,7 @@ extension ABC.Importer.Walker {
         let foldedPitch = try soundingPitch(writtenPitch, context)
         let duration = ABC.Duration(written: note.length, unitNoteLength: context.unitNoteLength) * scale
 
+        try context.recordBeamedNote(at: _fieldScoreTime(context))
         try _considerTie(.note(ABC.Note(duration: duration, pitch: foldedPitch, tie: note.tie)), &context)
     }
 
@@ -560,7 +567,16 @@ extension ABC.Importer.Walker {
             ABC.Duration(written: length, unitNoteLength: context.unitNoteLength)
         }
 
-        try _considerTie(.rest(ABC.Rest(duration: base * scale)), &context)
+        let duration = base * scale
+
+        //
+        // Notes are joined across a rest only if it's shorter than a quarter.
+        //
+        if try convertToScoreDuration(duration) >= .quarter {
+            context.endsBeam = true
+        }
+
+        try _considerTie(.rest(ABC.Rest(duration: duration)), &context)
     }
 
     private func _process(_ item: ABC.Importer.Item,
@@ -578,7 +594,7 @@ extension ABC.Importer.Walker {
     }
 
     // Every case here that can never reach the note table (attachments,
-    // grace notes, beam-breaks, voice overlays, typesetting spacers) is a
+    // grace notes, voice overlays, typesetting spacers) is a
     // deliberate no-op. A redefinable shorthand resolves through
     // `context.shorthands` to the decoration it stands for, then takes the
     // same path as that decoration written out longhand; one mapped to an
@@ -589,7 +605,6 @@ extension ABC.Importer.Walker {
                           _ context: inout ABC.Importer.Context) throws(ABC.Error) {
         switch symbol {
         case .annotation,
-             .beamBreak,
              .chordSymbol,
              .inlineField,
              .spacer,
@@ -599,12 +614,17 @@ extension ABC.Importer.Walker {
         case .barLine:
             try endOverlays(&context)
 
+            context.endsBeam = true
+
             context.barAccidentals = [:]
 
             try Self.attachToBarLine(&context, rhythm: rhythm)
             try _addBarline(nil, &context)
 
             context.barStart = try _fieldScoreTime(context)
+
+        case .beamBreak:
+            context.endsBeam = true
 
         case let .brokenRhythm(marker):
             if let pending = context.pendingEvent {

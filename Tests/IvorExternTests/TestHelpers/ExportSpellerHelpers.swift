@@ -11,15 +11,33 @@ import XestiTools
 
 // MARK: -
 
+// A full bar of `plainMeter`, from `start`.
+internal func exportBar(_ plainMeter: String,
+                        start: ScoreTime = .zero) -> ExportBar {
+    let barMeter = meter(plainMeter)
+
+    return ExportBar(customPulse: nil,
+                     extras: nil,
+                     isMeterWritten: true,
+                     isPickup: false,
+                     length: barMeter.barLength.require(),
+                     meter: barMeter,
+                     start: start)
+}
+
 // The pieces of one bar of `plainMeter` holding these notes and rests (see
-// `exportBarSlices(_:ornament:)`). The bar is as long as they are.
+// `exportBarSlices(_:ornament:)`). The bar is as long as they are, and `pulse`
+// is its beats set by hand, each a length such as `"3/8"`.
 internal func exportBarPieces(_ plainMeter: String,
                               _ lengths: String,
+                              pulse: String? = nil,
                               isPickup: Bool = false,
                               ornament: NoteTable<ScoreTime, Pitch>.Ornament? = nil,
                               eighthsInPairs: Bool = false) throws -> [ExportPiece] {
     let slices = try exportBarSlices(lengths, ornament: ornament)
-    let bar = ExportBar(extras: nil,
+    let customPulse = pulse.map { $0.split(separator: " ").map { ScoreDuration(plain: String($0)).require() } }
+    let bar = ExportBar(customPulse: customPulse,
+                        extras: nil,
                         isMeterWritten: true,
                         isPickup: isPickup,
                         length: ScoreDuration((slices.last?.end ?? .zero).numberValue),
@@ -33,10 +51,11 @@ internal func exportBarPieces(_ plainMeter: String,
 // `c`ontinue, `e`nd, or a hook `>` or `<`, and `-` for none.
 internal func exportBeams(_ plainMeter: String,
                           _ lengths: String,
+                          pulse: String? = nil,
                           isPickup: Bool = false,
                           ornament: NoteTable<ScoreTime, Pitch>.Ornament? = nil,
                           eighthsInPairs: Bool = false) throws -> String {
-    try exportBarPieces(plainMeter, lengths, isPickup: isPickup, ornament: ornament, eighthsInPairs: eighthsInPairs).map { piece in
+    try exportBarPieces(plainMeter, lengths, pulse: pulse, isPickup: isPickup, ornament: ornament, eighthsInPairs: eighthsInPairs).map { piece in
         let beams = piece.beams.map { beam in
             switch beam {
             case .backwardHook:
@@ -108,9 +127,10 @@ internal func measuredTremolo(_ partner: Pitch? = nil) -> NoteTable<ScoreTime, P
 // number, and a piece with a tuplet number but no group has it and a colon.
 internal func exportSpelling(_ plainMeter: String,
                              _ lengths: String,
+                             pulse: String? = nil,
                              isPickup: Bool = false,
                              ornament: NoteTable<ScoreTime, Pitch>.Ornament? = nil) throws -> String {
-    try exportBarPieces(plainMeter, lengths, isPickup: isPickup, ornament: ornament).map { piece in
+    try exportBarPieces(plainMeter, lengths, pulse: pulse, isPickup: isPickup, ornament: ornament).map { piece in
         let rest = piece.slice.tones.isEmpty ? "r" : ""
         let tie = piece.slice.isWhollyTied ? "~" : ""
         let value = piece.noteValue.map {

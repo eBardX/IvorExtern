@@ -205,6 +205,11 @@ extension Guido.Importer.Walker {
         let members = try resolveChordMembers(chord, &context)
         var notes = Guido.Chord(notes: members.map(\.note)).notes
         let ornaments = takeOrnaments(&notes, &context)
+
+        if notes.contains(where: { $0.pitch.name != .empty }) {
+            context.recordBeamedNote()
+        }
+
         let maxDuration = notes.map { convertToScoreDuration($0.duration) }.max() ?? .zero
 
         try context.considerTie(notes,
@@ -227,6 +232,10 @@ extension Guido.Importer.Walker {
         var notes = try [resolveNote(note, &context)]
         let ornaments = takeOrnaments(&notes, &context)
         let duration = convertToScoreDuration(notes[0].duration)
+
+        if notes[0].pitch.name != .empty {
+            context.recordBeamedNote()
+        }
 
         try context.considerTie(notes,
                                 attack: attack,
@@ -311,6 +320,24 @@ extension Guido.Importer.Walker {
         defer { inProgressVariableNames.remove(name) }
 
         try _walk(expandedSymbols(name), &context, &inProgressVariableNames)
+    }
+
+    // Joins the notes between `\beamBegin` and `\beamEnd`, or in the body of a `\beam`; or for
+    // `\beamsOff` and the like, says whether notes outside them are written with flags.
+    private func _handleBeams(_ tag: GMNTag,
+                              _ context: inout Guido.Importer.Context,
+                              _ inProgressVariableNames: inout Set<GMNVariable.Name>) throws(Guido.Error) {
+        if case let .beamState(state) = tag {
+            context.joinsNoBeams = state.kind == .off
+        } else if tag.span != .end {
+            context.openBeams.append((tag.ident, []))
+        }
+
+        try _walk(tag.body, &context, &inProgressVariableNames)
+
+        if case .beam = tag, tag.span != .begin {
+            context.endBeam(tag.ident)
+        }
     }
 
     // `GMNDynamicRamp` carries a direction, not a level, so where a ramp
@@ -425,6 +452,11 @@ extension Guido.Importer.Walker {
         // event before it.
         case .barLine:
             Self.startBar(&context)
+
+        // Beams join notes without a break in any tie.
+        case .beam,
+             .beamState:
+            try _handleBeams(tag, &context, &inProgressVariableNames)
 
         // A breath comes after the note or chord before it.
         case let .breathMark(breathMark):
@@ -569,7 +601,7 @@ extension Guido.Importer.Walker {
         case let .tie(tie):
             try _handleTie(tie, &context, &inProgressVariableNames)
 
-        // Every other bodied tag (`\beam`, `\tuplet`, `\lyrics`, `\harmony`,
+        // Every other bodied tag (`\tuplet`, `\lyrics`, `\harmony`,
         // and the rest) is a transparent wrapper around the notes it covers
         // — those notes are its whole reason for having a body — so its body
         // is walked exactly as if the wrapping tag were not there. A gap

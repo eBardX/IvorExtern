@@ -14,8 +14,8 @@ internal import XestiTools
 // from it, so a part-bar at the start is a pickup (a free first meter gives
 // one free bar instead). A meterless work (an empty table) is written in 4/4.
 // The meter is written at the first bar and wherever the meter or its
-// `meterSymbol` changes, so a restart (or a redundant entry) is written only
-// as a barline.
+// `meterSymbol` changes, so a restart (or a redundant entry, or one that only
+// changes the pulse) is written only as a barline.
 internal func exportBars(_ meterTable: MeterTable,
                          through end: ScoreTime) -> [ExportBar] {
     let table = meterTable.isEmpty ? commonTimeTable : meterTable
@@ -33,7 +33,10 @@ internal func exportBars(_ meterTable: MeterTable,
     let upper = end > last.scoreTime ? end : last.scoreTime + (last.meter.barLength ?? .quarter)
 
     for bar in table.bars(overlapping: first.scoreTime..<upper) {
-        bars.append(ExportBar(extras: table.last { $0.scoreTime <= bar.range.lowerBound }?.extras,
+        let entry = table.last { $0.scoreTime <= bar.range.lowerBound }
+
+        bars.append(ExportBar(customPulse: entry?.customPulse,
+                              extras: entry?.extras,
                               isMeterWritten: false,
                               isPickup: bar.isPickup,
                               length: bar.range.upperBound - bar.range.lowerBound,
@@ -51,7 +54,8 @@ internal func exportBars(_ meterTable: MeterTable,
             written = (bar.meter, symbol)
         }
 
-        return ExportBar(extras: bar.extras,
+        return ExportBar(customPulse: bar.customPulse,
+                         extras: bar.extras,
                          isMeterWritten: isMeterWritten,
                          isPickup: bar.isPickup,
                          length: bar.length,
@@ -145,7 +149,8 @@ private func _leadingBars(before first: MeterTable.Entry) -> [ExportBar] {
     func bar(_ start: ScoreTime,
              _ length: ScoreDuration,
              isPickup: Bool) -> ExportBar {
-        ExportBar(extras: first.extras,
+        ExportBar(customPulse: first.customPulse,
+                  extras: first.extras,
                   isMeterWritten: false,
                   isPickup: isPickup,
                   length: length,

@@ -136,6 +136,8 @@ extension MusicXML.Importer {
             warnings.add(kind, count: count, workIndex: 0)
         }
 
+        let meterTable = makeMeterTable(results.first?.barlines ?? [])
+        let bars = exportBars(meterTable, through: _notesEnd(results))
         let groupNames = _groupNames(score)
         let strandsFromVoices = options.isOn(.strandsFromVoices, defaults: optionDefaults)
         var strandWarnings: [ExternWarning.Kind: Int] = [:]
@@ -146,6 +148,7 @@ extension MusicXML.Importer {
             _convert($0,
                      groupName: groupNames[$0.part.part.id],
                      strandsFromVoices: strandsFromVoices,
+                     bars: bars,
                      instruments: instruments,
                      warnings: &strandWarnings)
         }
@@ -160,7 +163,7 @@ extension MusicXML.Importer {
         var work = Work(name: determineWorkName(score),
                         content: .standardScore(markingSections(fillEmptyPartNames(parts), instruments: instruments),
                                                 _makeTempoMap(results.flatMap(\.tempoEvents)),
-                                                makeMeterTable(results.first?.barlines ?? []),
+                                                meterTable,
                                                 makeKeyTable((results.first?.keyEvents ?? []).map { (time: $0.scoreTime, key: $0.key) })),
                         info: determineWorkInfo(score),
                         instruments: instruments.instruments,
@@ -188,7 +191,8 @@ extension MusicXML.Importer {
     // Each strand records its staff (`exportStaff`, when the part has more
     // than one strand or staff) and that staff's clef (`exportClef`), and
     // each note the voice it was written in within its staff (`exportVoice`,
-    // where the staff has more than one), so that export lays the part out
+    // where the staff has more than one) and its beams, where Ivor's own would
+    // differ (`exportBeam`; see `addingBeamHints(_:to:in:)`), so that export lays the part out
     // again as it was. A part with no voices still yields one empty strand.
     //
     // Pan, pedals, harp pedals and muffles, the instrument and the channel
@@ -204,6 +208,7 @@ extension MusicXML.Importer {
     private static func _convert(_ result: Walker.WalkResult,
                                  groupName: String?,
                                  strandsFromVoices: Bool,
+                                 bars: [ExportBar],
                                  instruments: InstrumentCollector,
                                  warnings: inout [ExternWarning.Kind: Int]) -> Part<ScoreTime, Pitch> {
         let part = result.part
@@ -236,14 +241,16 @@ extension MusicXML.Importer {
             var noteTable = NoteTable<ScoreTime, Pitch>()
 
             for voice in layout.voices {
+                let voiceNotes = addingBeamHints(voice.beamGroups, to: voice.noteTable, in: bars)
+
                 guard let number = layout.voiceNumbers[voice.id]
                 else {
-                    noteTable.merge(with: voice.noteTable)
+                    noteTable.merge(with: voiceNotes)
                     continue
                 }
 
                 noteTable.merge(with: addingNoteExtra(Extra(name: Extra.exportVoice.name, values: [.int(number)]),
-                                                      to: voice.noteTable))
+                                                      to: voiceNotes))
             }
 
             var elements: [Extra] = []
@@ -466,6 +473,11 @@ extension MusicXML.Importer {
         }
 
         return tempoMap
+    }
+
+    // Where the last note of any voice ends.
+    private static func _notesEnd(_ results: [Walker.WalkResult]) -> ScoreTime {
+        results.flatMap(\.part.voices).compactMap { $0.noteTable.timeRange?.upperBound }.max() ?? .zero
     }
 
     // How a part's voices become strands (see `_convert(_:groupName:...)`):

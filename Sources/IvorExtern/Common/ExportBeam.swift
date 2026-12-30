@@ -1,8 +1,9 @@
 // © 2026 John Gary Pusey (see LICENSE.md)
 
 // What one beam does at a note: the first beam joins eighths, the second
-// sixteenths, and so on. A hook is a short beam that joins no other note.
-internal enum ExportBeam {
+// sixteenths, and so on. A hook is a short beam that joins no other note. The
+// raw values are those of an `exportBeam`.
+internal enum ExportBeam: String {
     case backwardHook
     case begin
     case `continue`

@@ -1,5 +1,5 @@
 {
-  "originHash" : "330a0bb4d38794c89cd2132477e7469046ed3cc3d735d814b3392f4b5e10487d",
+  "originHash" : "5f5c932e0a3dcb9d663a410a3f2141b648d7772ac1b959afd3c8f470e08bddee",
   "pins" : [
     {
       "identity" : "bigint",
@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorModel.git",
       "state" : {
-        "revision" : "c0df3317a6b194228a5d152e01b369d0c72047b3",
-        "version" : "0.91.0"
+        "revision" : "84a87f21d03b318f92388f8bbfc4631f7878929d",
+        "version" : "0.93.0"
       }
     },
     {
@@ -105,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorTiming.git",
       "state" : {
-        "revision" : "c508fcca5307f5a297a75456c866334489abe64c",
-        "version" : "0.24.0"
+        "revision" : "c4af82f4811863927b466fceee0503f65133881e",
+        "version" : "0.25.0"
       }
     },
     {
@@ -141,8 +141,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/XestiMarkov.git",
       "state" : {
-        "revision" : "e433803de67fa99ed74192a6cd8640cf31f0cb1d",
-        "version" : "4.0.1"
+        "revision" : "d926528a762b5940f515e047792e96363d8402b5",
+        "version" : "4.0.2"
       }
     },
     {

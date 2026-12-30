@@ -9,10 +9,9 @@ private import Foundation
 
 // MARK: Internal Functions
 
-// A `<time>`'s meter: `<senza-misura>` is free; otherwise every `<beats>`
-// group (`3+2` is two) over one `<beat-type>`. Several signatures with
-// different beat types (3/4 + 3/8) are brought over their least common
-// beat type (6+3/8). Any beat type is accepted, so an irrational one (4/3)
+// A `<time>`'s meter: `<senza-misura>` is free; otherwise every signature is
+// a term, each `<beats>` group (`3+2` is two) over its `<beat-type>`, so
+// 3/4 + 3/8 keeps both. Any beat type is accepted, so an irrational one (4/3)
 // comes through as is. `nil` if a field isn't a positive whole number.
 internal func convertToMeter(_ time: MXLTime) -> Meter? {
     switch time.content {
@@ -20,7 +19,7 @@ internal func convertToMeter(_ time: MXLTime) -> Meter? {
         return .free
 
     case let .timeSignature(signatures, _):
-        var groups: [(numerators: [UInt], beatType: UInt)] = []
+        var terms: [Meter.Term] = []
 
         for signature in signatures {
             let fields = signature.beats.split(separator: "+",
@@ -29,16 +28,14 @@ internal func convertToMeter(_ time: MXLTime) -> Meter? {
 
             guard numerators.count == fields.count,
                   let beatType = UInt(signature.beatType.trimmingCharacters(in: .whitespaces)),
-                  beatType > 0
+                  let term = Meter.Term(numerators: numerators,
+                                        denominator: beatType)
             else { return nil }
 
-            groups.append((numerators, beatType))
+            terms.append(term)
         }
 
-        let denominator = groups.reduce(1) { _lcm($0, $1.beatType) }
-
-        return Meter(numerators: groups.flatMap { group in group.numerators.map { $0 * (denominator / group.beatType) } },
-                     denominator: denominator)
+        return Meter(terms: terms)
     }
 }
 
@@ -63,12 +60,12 @@ internal func convertToMeterExtras(_ time: MXLTime) -> Extras? {
 }
 
 // A meter as a `<time>`: `<senza-misura>` if it's free, otherwise its groups
-// joined by `+` over its denominator. A `meterSymbol` extra is drawn only if
+// joined by `+` over its denominator, a signature for each term. A `meterSymbol` extra is drawn only if
 // it matches the meter (C for 4/4, ¢ for 2/2), since a transform can scale
 // the meter without touching its extras.
 internal func convertToMusicXMLTime(_ meter: Meter,
                                     _ extras: Extras?) -> MXLTime {
-    guard let denominator = meter.denominator
+    guard !meter.isFree
     else { return MXLTime(content: .senzaMisura("")) }
 
     let symbol: MXLTimeSymbol? = switch (stringValue(extras, .meterSymbol), meter.plain) {
@@ -82,10 +79,12 @@ internal func convertToMusicXMLTime(_ meter: Meter,
         nil
     }
 
-    let signature = MXLTimeSignature(beats: meter.numerators.map(String.init).joined(separator: "+"),
-                                     beatType: String(denominator))
+    let signatures = meter.terms.map {
+        MXLTimeSignature(beats: $0.numerators.map(String.init).joined(separator: "+"),
+                         beatType: String($0.denominator))
+    }
 
-    return MXLTime(content: .timeSignature([signature], interchangeable: nil),
+    return MXLTime(content: .timeSignature(signatures, interchangeable: nil),
                    symbol: symbol)
 }
 
@@ -107,16 +106,4 @@ internal func makeMusicXMLBarline(_ measure: MXLScorePartwise.Part.Measure,
     return (scoreTime,
             meter,
             isTimeWritten ? convertToMeterExtras(time) : nil)
-}
-
-// MARK: Private Functions
-
-private func _gcd(_ lhs: UInt,
-                  _ rhs: UInt) -> UInt {
-    rhs == 0 ? lhs : _gcd(rhs, lhs % rhs)
-}
-
-private func _lcm(_ lhs: UInt,
-                  _ rhs: UInt) -> UInt {
-    lhs / _gcd(lhs, rhs) * rhs
 }

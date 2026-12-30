@@ -37,4 +37,33 @@ extension ABCImporterContextTests {
 
         #expect(context.unitNoteLength == (1, 4))
     }
+
+    @Test
+    func recordBeamedNote_startsAGroupAfterEachBreak() {
+        var context = ABC.Importer.Context()
+
+        context.recordBeamedNote(at: scoreTime(0))
+        context.recordBeamedNote(at: scoreTime(1, 8))
+        context.endsBeam = true
+        context.recordBeamedNote(at: scoreTime(1, 4))
+
+        #expect(context.beamGroups == [0: [[scoreTime(0), scoreTime(1, 8)], [scoreTime(1, 4)]]])
+        #expect(!context.endsBeam)
+    }
+
+    @Test
+    func switchOverlay_keepsEachVoicesBeamsApart() {
+        var context = ABC.Importer.Context()
+
+        context.recordBeamedNote(at: scoreTime(0))
+        context.switchOverlay(to: 1)
+
+        #expect(context.endsBeam)
+
+        context.recordBeamedNote(at: scoreTime(0))
+        context.switchOverlay(to: 0)
+        context.recordBeamedNote(at: scoreTime(1, 4))
+
+        #expect(context.beamGroups == [0: [[scoreTime(0)], [scoreTime(1, 4)]], 1: [[scoreTime(0)]]])
+    }
 }

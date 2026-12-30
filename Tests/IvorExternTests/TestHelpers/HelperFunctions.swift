@@ -913,6 +913,16 @@ internal func instrumentEventSummary(_ events: [SMFEvent]) -> [String] {
     }
 }
 
+internal func makeMIDINote(startTime: UInt,
+                           duration: UInt) -> MIDI.Note {
+    MIDI.Note(duration: duration,
+              key: MIDI.NoteNumber(60),
+              offVelocity: MIDI.KeyVelocity(64),
+              onVelocity: MIDI.KeyVelocity(80),
+              peakKeyPressure: nil,
+              startTime: MIDI.EventTime(startTime))
+}
+
 internal func makeNoteTrack() -> SMFTrack {
     let key = MIDIData1Value(60)
 
@@ -1546,7 +1556,8 @@ internal func exportBar(_ plainMeter: String,
                         length: ScoreDuration,
                         isMeterWritten: Bool = true,
                         isPickup: Bool = false) -> ExportBar {
-    ExportBar(extras: nil,
+    ExportBar(customPulse: nil,
+              extras: nil,
               isMeterWritten: isMeterWritten,
               isPickup: isPickup,
               length: length,
@@ -1746,9 +1757,9 @@ internal func midiImportedMeters(_ meters: [(tick: UInt, meter: String, marker: 
 
     for entry in meters {
         let timeMeter = meter(entry.meter)
-        let denominator = try #require(timeMeter.denominator)
-        let timeSignature = try #require(SMFTimeSignature(numerator: timeMeter.numerators[0],
-                                                          denominator: UInt(denominator.trailingZeroBitCount),
+        let term = try #require(timeMeter.terms.first)
+        let timeSignature = try #require(SMFTimeSignature(numerator: term.numerators[0],
+                                                          denominator: UInt(term.denominator.trailingZeroBitCount),
                                                           clocksPerClick: 24,
                                                           thirtySecondsPerQuarter: 8))
 

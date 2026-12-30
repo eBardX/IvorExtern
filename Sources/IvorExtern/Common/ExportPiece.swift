@@ -25,6 +25,9 @@ internal struct ExportPiece {
     // What each of its beams does, the first (the eighths') first (see
     // `ExportBeamer`); none if it isn't joined to another note.
     internal var beams: [ExportBeam] = []
+
+    // Whether its beams, or its having none, come from its notes' `exportBeam`.
+    internal var isBeamHinted = false
 }
 
 // MARK: - Sendable

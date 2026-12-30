@@ -43,6 +43,11 @@ internal import XestiTools
 // — what `makeMeterTable(_:)` builds the work's meter table from. `meter`
 // is the meter in force, from the last `\meter` tag the walk read.
 //
+// `beamGroups` holds what each `\beam` or `\fBeam` joins, and each note
+// written with flags, after a `\beamsOff` (`joinsNoBeams`) and outside them.
+// Any other note is beamed as the program drawing it likes, so nothing is
+// known of it. `openBeams` are the beams the walk is inside, outermost first.
+//
 // `keyEvents` holds each `\key` tag as it's met, with the key
 // `convertToKey(_:)` gives it — what `makeKeyTable(_:)` builds the work's
 // key table from. A key it can't represent is left out.
@@ -75,6 +80,7 @@ extension Guido.Importer {
         internal var accolades: [GMNAccolade] = []
         internal var activeOrnamentTags: [GMNTag] = []
         internal var barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)] = []
+        internal var beamGroups: [WrittenBeamGroup] = []
         internal var clefs: [Int?: String] = [:]
         internal var currentScoreTime: ScoreTime = .zero
         internal var dynamicEvents: [DynamicEvent] = []
@@ -82,6 +88,7 @@ extension Guido.Importer {
         internal var instrumentEvents: [(scoreTime: ScoreTime, tag: GMNInstrument)] = []
         internal var instrumentName: String?
         internal var isPendingInTie = false
+        internal var joinsNoBeams = false
         internal var keyEvents: [(scoreTime: ScoreTime, key: Key)] = []
         internal var lastDuration: Guido.Duration = Self.defaultDuration
         internal var lastEvent: (attack: ScoreTime, duration: ScoreDuration)?
@@ -90,6 +97,7 @@ extension Guido.Importer {
         internal var meter: Meter?
         internal var nextArpeggioGroup: UInt = 1
         internal var noteTable: NoteTable<ScoreTime, Pitch> = NoteTable()
+        internal var openBeams: [(ident: GMNTag.Ident?, attacks: [ScoreTime])] = []
         internal var openTies: [GMNTag.Ident?] = []
         internal var pendingDynamicRamps: [GMNTag.Ident?: (scoreTime: ScoreTime, direction: GMNDynamicRamp.Direction)] = [:]
         internal var pendingNote: Guido.Importer.PendingNote?
@@ -177,6 +185,19 @@ extension Guido.Importer.Context {
         tieArmed = false
     }
 
+    // Ends the open beam with the ident `ident`, or the last if none has it. A beam inside another
+    // only divides it, so it's no group of its own.
+    internal mutating func endBeam(_ ident: GMNTag.Ident?) {
+        guard let index = openBeams.lastIndex(where: { $0.ident == ident }) ?? openBeams.indices.last
+        else { return }
+
+        let beam = openBeams.remove(at: index)
+
+        if index == 0 {
+            beamGroups.append(WrittenBeamGroup(attacks: beam.attacks, beams: nil))
+        }
+    }
+
     // Ends the open tie with the ident `ident`, whose last note is the one
     // before this; it's still tied if it's inside another. With no such tie,
     // that note is tied to whatever follows.
@@ -249,6 +270,17 @@ extension Guido.Importer.Context {
         for note in Array(noteTable) where note.attack == lastAttack {
             noteTable.updateExtras(noteID: note.noteID,
                                    extras: (note.extras ?? Extras(elements: [])).inserting(.breathMark))
+        }
+    }
+
+    // Records a note or chord written here in the beams it's inside, or as one with flags.
+    internal mutating func recordBeamedNote() {
+        for index in openBeams.indices {
+            openBeams[index].attacks.append(currentScoreTime)
+        }
+
+        if openBeams.isEmpty, joinsNoBeams {
+            beamGroups.append(WrittenBeamGroup(attacks: [currentScoreTime], beams: nil))
         }
     }
 

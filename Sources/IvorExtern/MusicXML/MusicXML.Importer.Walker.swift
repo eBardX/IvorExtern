@@ -321,6 +321,7 @@ extension MusicXML.Importer.Walker {
     private static func _voices(from context: MusicXML.Importer.Context) -> [MusicXML.Voice] {
         context.voiceIDs.sorted { _voiceSortKey($0) < _voiceSortKey($1) }.map { id in
             MusicXML.Voice(id: id,
+                           beamGroups: WrittenBeamGroup.groups(of: context.beamedNotes[id] ?? []),
                            noteDynamicEvents: context.noteDynamicEvents[id] ?? [],
                            noteTable: context.noteTables[id] ?? NoteTable(),
                            markTable: context.markTables[id] ?? MarkTable(),
@@ -533,6 +534,8 @@ extension MusicXML.Importer.Walker {
                 _ = context.noteTable(forVoice: voiceID)  // registers the voice
             } else {
                 let attack = convertToScoreTime(context.measureStart + context.cursor)
+
+                context.beamedNotes[voiceID, default: []].append((attack, convertToExportBeams(note.beam)))
 
                 insertTone(note,
                            pitch: pitch,

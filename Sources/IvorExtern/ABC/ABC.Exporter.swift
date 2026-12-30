@@ -114,6 +114,10 @@ extension ABC.Exporter {
                                  eighthsInPairs: options.beamsEighthsInPairs,
                                  report: report)
 
+        for bar in bars where bar.isMeterWritten && bar.meter.terms.count > 1 {
+            report(.mergedMeter)
+        }
+
         for _ in parts.flatMap(NonArpeggioBracket.brackets) {
             report(.droppedNonArpeggiate)
         }

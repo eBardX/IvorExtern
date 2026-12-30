@@ -12,13 +12,14 @@ private import XestiNumbers
 // A meter as an `M:` field's time signature: `none` if it's free; `C` or
 // `C|` if a `meterSymbol` extra asks for it and matches the meter (4/4 or
 // 2/2), since a transform can scale the meter without touching its extras;
-// otherwise its groups over its denominator. ABC only writes a denominator
+// otherwise its groups over its denominator. ABC writes only one, so a meter
+// of several terms is merged (3/4+3/8 as (6+3)/8). It also only writes a denominator
 // that's a power of two up to 64, so any other meter is written as a
 // stand-in of the same bar length (see `_abcStandInTimeSignature(_:)`), or
 // as `none` if there isn't one.
 internal func convertToABCTimeSignature(_ meter: Meter,
                                         _ extras: Extras?) -> ABCTimeSignature {
-    guard let denominator = meter.denominator
+    guard !meter.isFree
     else { return .empty }
 
     switch (stringValue(extras, .meterSymbol), meter.plain) {
@@ -32,13 +33,16 @@ internal func convertToABCTimeSignature(_ meter: Meter,
         break
     }
 
-    if meter.numerators.count == 1 {
-        if let standard = ABCTimeSignature.StandardMeter(numerator: meter.numerators[0],
-                                                         denominator: denominator) {
+    let term = meter.merged?.terms.first
+
+    if let term, term.numerators.count == 1 {
+        if let standard = ABCTimeSignature.StandardMeter(numerator: term.numerators[0],
+                                                         denominator: term.denominator) {
             return .standard(standard)
         }
-    } else if let additive = ABCTimeSignature.AdditiveMeter(numerators: meter.numerators,
-                                                            denominator: denominator) {
+    } else if let term,
+              let additive = ABCTimeSignature.AdditiveMeter(numerators: term.numerators,
+                                                            denominator: term.denominator) {
         return .complex(additive)
     }
 

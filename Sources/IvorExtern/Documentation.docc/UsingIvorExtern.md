@@ -255,7 +255,10 @@ MusicXML, ABC and Guido write each note and rest as note values (see IvorTiming�
 value can write, or that would hide a beat, becomes several tied notes, or
 several rests: five eighths on the first beat of a 4/4 bar are a half note tied
 to an eighth. The beats are the meter’s, so 2+2+3/8 shows its three, and a free
-meter has none. A simple syncopation (eighth, quarter, eighth) isn’t split.
+meter has none; or, where a meter table entry has a pulse set by hand, that one’s,
+so a plain 7/8 can be written as 2+2+3. A pulse that only divides the meter’s beats
+further, such as a 6/8 felt in six, changes nothing. A simple syncopation (eighth,
+quarter, eighth) isn’t split.
 
 Notes that share a tuplet are found together and written as one: with a bracket
 in MusicXML, as `(3:2:3` in ABC, and as fractions in Guido, where a sextuplet
@@ -265,14 +268,24 @@ keeps a ratio of its own.
 Notes shorter than a quarter are beamed by the meter’s beats in MusicXML and ABC.
 Plain eighths are joined across half a 4/4 bar, or all of a 2/4 or 3/4 one. 5/8 is
 beamed as 2+3 and 7/8 as 2+2+3; a meter written in groups, such as 3+2+2/8, keeps
-its own. With ``ExportOptions/beamsEighthsInPairs``, plain eighths are instead
+its own, as does a pulse set by hand, and each part of 3/4+3/8 is beamed as it would
+be by itself. With ``ExportOptions/beamsEighthsInPairs``, plain eighths are instead
 joined a quarter at a time, as in many vocal scores; beats that aren’t whole
 quarters, such as 6/8’s, keep their groupings. In MusicXML, only the first beam of
 a run of 32nds crosses from one eighth to the next. A rest ends a beam,
 unless it lies between two notes of one beat and is no longer than either. In free
 meter, which has no beats, each run of short notes is joined a quarter at a time
-from its start. Guido is written without beams, since its renderer adds them by
-the beat.
+from its start. Guido is mostly written without beams, since its renderer adds them by
+the beat. They’re written only in the bars it would get wrong: those with a pulse set by
+hand, a meter of several terms, or imported beams.
+
+A score’s own beams are kept where they differ from these, such as a vocal line’s,
+beamed by syllable. Importing MusicXML, ABC or Guido gives the notes of each such group an
+`exportBeam` extra, and exporting beams them as it says, whatever the meter, pulse or
+options. A group that no longer fits its notes, as after one is deleted or lengthened, is
+beamed as usual instead, and so is one with a tied note or one that crosses a bar line.
+ABC and Guido say only which notes are joined, not how their inner beams are broken. A
+voice with no beams at all in MusicXML or ABC is taken as one whose beams were left out.
 
 A length that no note value fits, such as 1/17, is written in MusicXML with its
 `<duration>` but no `<type>`, in Guido as its fraction, and in ABC as the nearest
@@ -296,7 +309,10 @@ note and reports ``ExternWarning/Kind/movedFigureAfterNote``; and it has no
 caesura, so writing one drops it and reports
 ``ExternWarning/Kind/droppedCaesura``. A note length that ABC can’t write, such as
 1/17, is rounded to the nearest one it can, and reported as
-``ExternWarning/Kind/roundedNoteLength``. A warning never stops a read or write.
+``ExternWarning/Kind/roundedNoteLength``. ABC has one denominator per meter, so it
+writes 3/4+3/8 as (6+3)/8 and reports ``ExternWarning/Kind/mergedMeter``; MusicXML
+and Guido write such a meter as it is, and MIDI as 9/8 with a marker that restores
+it. A warning never stops a read or write.
 
 What a file’s parser couldn’t use is reported too, for the file rather than for a
 work: ``ExternWarning/Kind/lostContent`` counts what was passed over, and

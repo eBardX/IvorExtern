@@ -4,6 +4,7 @@
 import IvorInstrument
 import IvorModel
 import IvorSMF
+import IvorSMPTE
 import IvorTiming
 import IvorTuning
 import Testing
@@ -16,6 +17,29 @@ struct MIDIImporterContextTests {
 // MARK: -
 
 extension MIDIImporterContextTests {
+    @Test
+    func handleNote_zeroLength_lastsOneTick() {
+        let scoreMap = MIDI.ScoreMap(division: .metrical(SMFTickRate(480)))
+        var context = MIDI.Importer.Context(timeMap: scoreMap)
+
+        context.handleNote(makeMIDINote(startTime: 480, duration: 0))
+
+        #expect(context.noteTable.map(\.attack) == [scoreTime(1, 4)])
+        #expect(context.noteTable.map(\.duration) == [dur(1, 1_920)])
+    }
+
+    @Test
+    func handleNote_zeroLength_wallTime_lastsOneTick() throws {
+        let timeCode = try #require(SMFTimeCode(frameRate: .fps25, ticksPerFrame: 40))
+        let wallMap = MIDI.WallMap(timeCode: timeCode)
+        var context = MIDI.Importer.Context(timeMap: wallMap)
+
+        context.handleNote(makeMIDINote(startTime: 1_000, duration: 0))
+
+        #expect(context.noteTable.map(\.attack) == [WallTime(1_000_000)])
+        #expect(context.noteTable.map(\.duration) == [WallDuration(1_000)])
+    }
+
     @Test
     func handlePan_insertsPanValue() {
         let scoreMap = MIDI.ScoreMap(division: .metrical(SMFTickRate(480)))

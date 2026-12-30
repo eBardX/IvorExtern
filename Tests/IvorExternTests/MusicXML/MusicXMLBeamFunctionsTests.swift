@@ -12,6 +12,16 @@ struct MusicXMLBeamFunctionsTests {
 
 extension MusicXMLBeamFunctionsTests {
     @Test
+    func convertToExportBeams_readsThemInOrder() throws {
+        let one = try #require(MXLBeamLevel(uintValue: 1))
+        let two = try #require(MXLBeamLevel(uintValue: 2))
+
+        #expect(convertToExportBeams([MXLBeam(value: .backwardHook, number: two), MXLBeam(value: .end, number: one)]) == [.end, .backwardHook])
+        #expect(convertToExportBeams([MXLBeam(value: .begin, number: two)]).isEmpty)
+        #expect(convertToExportBeams([]).isEmpty)
+    }
+
+    @Test
     func convertToMusicXMLBeams_numbersEachBeam() {
         let beams = convertToMusicXMLBeams([.begin, .continue, .end, .forwardHook, .backwardHook])
 

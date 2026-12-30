@@ -51,6 +51,7 @@ extension GuidoFunctionsTests {
     @Test(arguments: [("3/4", String?.none, "3/4"),
                       ("2+2+3/8", nil, "2+2+3/8"),
                       ("4/3", nil, "4/3"),
+                      ("3/4+3/8", nil, "3/4+3/8"),
                       ("free", nil, ""),
                       ("4/4", "common", "C"),
                       ("2/2", "cut", "C/"),
@@ -202,6 +203,7 @@ extension GuidoFunctionsTests {
                       ("", "free", nil),
                       (" 6/8 ", "6/8", nil),
                       ("2+2+3/8", "2+2+3/8", nil),
+                      ("3/4+3/8", "3/4+3/8", nil),
                       ("7/12", "7/12", nil)])
     func convertToMeter_type(_ type: String,
                              _ plain: String,
@@ -214,7 +216,7 @@ extension GuidoFunctionsTests {
 
     @Test
     func convertToMeter_unreadableType_isNil() {
-        #expect(IvorExtern.convertToMeter(GMNMeter(type: "3/4+3/8")) == nil)
+        #expect(IvorExtern.convertToMeter(GMNMeter(type: "3/4+x")) == nil)
     }
 
     @Test(arguments: [nil, "lefthand", "LeftHand", "pluck"])

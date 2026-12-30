@@ -14,6 +14,18 @@ struct ExportSpellerTests {
 // MARK: -
 
 extension ExportSpellerTests {
+    // Each bar has its own pieces, cut at the bar line, with no beams yet.
+    @Test
+    func barPieces_areUnbeamedAndByBar() throws {
+        let slices = try exportBarSlices("1/8 1/8 1/8 1/8 1/4")
+        let bars = [exportBar("1/4"), exportBar("2/4", start: scoreTime(1, 4))]
+        let result = ExportSpeller.barPieces(of: slices, in: bars)
+
+        #expect(result.map(\.bar.start) == [scoreTime(0), scoreTime(1, 4)])
+        #expect(result.map(\.pieces.count) == [2, 3])
+        #expect(result.flatMap(\.pieces).allSatisfy { $0.beams.isEmpty })
+    }
+
     @Test
     func oddPart() {
         #expect(ExportSpeller.oddPart(frac(5, 16)) == 1)
@@ -100,6 +112,19 @@ extension ExportSpellerTests {
         #expect(try exportSpelling("4/4", "1/12", isPickup: true) == "3:8")
     }
 
+    // 7/8 shows its beats once they're set, and 6/8 in six is still written in two.
+    @Test(arguments: [("7/8", "3/8 1/4 1/4", "1/4 1/4 3/8", "4 8~ 8 8~ 4"),
+                      ("7/8", "1/4 1/4 3/8", "1/4 1/4 3/8", "4 4 4."),
+                      ("4/4", "3/8 3/8 1/4", "1/4 1/4 1/2", "4 8~ 8 4~ 4"),
+                      ("6/8", "1/8 1/8 1/8 1/8 1/8 1/8", "1/4 1/4 1/4", "4 8~ 8 4"),
+                      ("3/4+3/8", nil, "3/4 3/8", "2. 4.")])
+    func pieces_pulse(meter: String,
+                      pulse: String?,
+                      lengths: String,
+                      expected: String) throws {
+        #expect(try exportSpelling(meter, lengths, pulse: pulse) == expected)
+    }
+
     @Test(arguments: [("4/4", "1/4 r3/4", "4 r4 r2"),
                       ("4/4", "r3/8 5/8", "r4 r8 8~ 2"),
                       ("4/4", "1/8 r1/4 5/8", "8 r8 r8 8~ 2"),
@@ -113,8 +138,20 @@ extension ExportSpellerTests {
     @Test
     func pieces_severalBars_followEachBarsMeter() {
         let slices = ExportSlice.slices(of: [], at: [scoreTime(0), scoreTime(3, 4), scoreTime(9, 8), scoreTime(3, 2)])
-        let bars = [ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(3, 4), meter: meter("3/4"), start: scoreTime(0)),
-                    ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(3, 4), meter: meter("6/8"), start: scoreTime(3, 4))]
+        let bars = [ExportBar(customPulse: nil,
+                              extras: nil,
+                              isMeterWritten: true,
+                              isPickup: false,
+                              length: dur(3, 4),
+                              meter: meter("3/4"),
+                              start: scoreTime(0)),
+                    ExportBar(customPulse: nil,
+                              extras: nil,
+                              isMeterWritten: true,
+                              isPickup: false,
+                              length: dur(3, 4),
+                              meter: meter("6/8"),
+                              start: scoreTime(3, 4))]
         let pieces = ExportSpeller.pieces(of: slices, in: bars)
 
         #expect(pieces.map(\.isBarRest) == [true, false, false])

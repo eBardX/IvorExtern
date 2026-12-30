@@ -75,6 +75,14 @@ extension GuidoImporterWalkerTests {
         }
     }
 
+    // A tie goes on across a `\beamBegin`.
+    @Test
+    func walk_beamBetweenTiedNotes_keepsTheTie() throws {
+        let work = try readGuido("[ \\meter<\"2/4\"> \\tieBegin c1*1/4 \\beamBegin c*1/8 \\tieEnd d*1/8 \\beamEnd ]")
+
+        #expect(try #require(standardScoreParts(of: work)?.first).mergedNoteTable.count == 2)
+    }
+
     @Test
     func walk_beamTag_walksNotesInBody() throws {
         let octave = try #require(GMNPitch.Octave(intValue: 1))

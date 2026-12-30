@@ -14,7 +14,13 @@ struct ExportBeatGridTests {
 extension ExportBeatGridTests {
     @Test
     func init_freeMeter_hasNoBeats() {
-        let grid = ExportBeatGrid(ExportBar(extras: nil, isMeterWritten: true, isPickup: false, length: dur(5, 4), meter: .free, start: scoreTime(1)))
+        let grid = ExportBeatGrid(ExportBar(customPulse: nil,
+                                            extras: nil,
+                                            isMeterWritten: true,
+                                            isPickup: false,
+                                            length: dur(5, 4),
+                                            meter: .free,
+                                            start: scoreTime(1)))
 
         #expect(grid.edges.isEmpty)
         #expect(grid.beat(at: 0) == nil)
@@ -24,7 +30,13 @@ extension ExportBeatGridTests {
 
     @Test
     func init_pickup_startsPartWayThroughAFullBar() {
-        let grid = ExportBeatGrid(ExportBar(extras: nil, isMeterWritten: true, isPickup: true, length: dur(1, 4), meter: meter("4/4"), start: .zero))
+        let grid = ExportBeatGrid(ExportBar(customPulse: nil,
+                                            extras: nil,
+                                            isMeterWritten: true,
+                                            isPickup: true,
+                                            length: dur(1, 4),
+                                            meter: meter("4/4"),
+                                            start: .zero))
 
         #expect(grid.start == frac(3, 4))
         #expect(grid.end == 1)
@@ -35,7 +47,8 @@ extension ExportBeatGridTests {
 
     @Test
     func tupletWindows_areBeatThenPartsThenPairsThenBar() {
-        let grid = ExportBeatGrid(ExportBar(extras: nil,
+        let grid = ExportBeatGrid(ExportBar(customPulse: nil,
+                                            extras: nil,
                                             isMeterWritten: true,
                                             isPickup: false,
                                             length: dur(1),

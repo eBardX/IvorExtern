@@ -141,7 +141,7 @@ internal func convertToGuidoDuration(_ duration: ScoreDuration) -> GMNDuration? 
 // the meter without touching its extras; an empty type if it's free (Guido
 // has no free meter, and guidolib draws no meter for a type it can't read);
 // otherwise its plain form, which guidolib reads for any denominator
-// (`"2+2+3/8"`, `"4/3"`).
+// and any number of terms (`"2+2+3/8"`, `"4/3"`, `"3/4+3/8"`).
 internal func convertToGuidoMeter(_ meter: Meter,
                                   _ extras: Extras?) -> GMNMeter {
     let type = switch (stringValue(extras, .meterSymbol), meter.plain) {
@@ -308,7 +308,7 @@ internal func convertToInstrumentName(_ instrument: GMNInstrument) -> String? {
 // A `\meter` tag's meter: `C` is 4/4 and `C/` is 2/2 (each with a
 // `meterSymbol`, see `convertToMeterExtras(_:)`), an empty type (or
 // `none`/`free`) is free, and anything else is read in plain form, groups
-// and all (`"2+2+3/8"`). `nil` for a type that's none of these.
+// and all (`"2+2+3/8"`, `"3/4+3/8"`). `nil` for a type that's none of these.
 internal func convertToMeter(_ meter: GMNMeter) -> Meter? {
     let type = meter.type.trimmingCharacters(in: .whitespaces)
 

@@ -3,7 +3,7 @@
 internal import IvorTiming
 internal import XestiNumbers
 
-// Where the beats of one bar fall, as positions in whole notes from where its
+// Where the beats of one bar fall (see `ExportBar.notatedPulse`), as positions in whole notes from where its
 // meter's full bar starts. A pickup is the end of a full bar, so its own start
 // is past 0; any other short bar is the start of one.
 internal struct ExportBeatGrid {
@@ -14,7 +14,7 @@ internal struct ExportBeatGrid {
         let length = bar.length.numberValue
         let fullLength = bar.meter.barLength?.numberValue ?? length
         let start = bar.isPickup && fullLength > length ? fullLength - length : Number(0)
-        let pulse = bar.meter.pulse.map(\.numberValue)
+        let pulse = bar.notatedPulse.map(\.numberValue)
         var edges: [Number] = pulse.isEmpty ? [] : [Number(0)]
 
         for beat in pulse {
@@ -24,7 +24,7 @@ internal struct ExportBeatGrid {
         self.barStart = bar.start.numberValue
         self.edges = edges
         self.end = start + length
-        self.middle = pulse.count == 4 && Set(pulse).count == 1 ? edges[2] : nil
+        self.middle = pulse.count == 4 && Set(pulse).count == 1 && bar.meter.terms.count == 1 ? edges[2] : nil
         self.start = start
     }
 

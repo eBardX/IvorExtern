@@ -30,11 +30,12 @@ extension MusicXMLMeterFunctionsTests {
     @Test(arguments: [([("6", "8")], "6/8"),
                       ([("3+2", "8")], "3+2/8"),
                       ([("2 + 2 + 3", "8")], "2+2+3/8"),
-                      ([("3", "4"), ("3", "8")], "6+3/8"),
-                      ([("3", "8"), ("2", "8")], "3+2/8"),
+                      ([("3", "4"), ("3", "8")], "3/4+3/8"),
+                      ([("3", "8"), ("2", "8")], "3/8+2/8"),
+                      ([("3+2", "8"), ("1", "4")], "3+2/8+1/4"),
                       ([("4", "3")], "4/3")])
-    func convertToMeter_timeSignature_readsGroupsOverOneBeatType(_ signatures: [(String, String)],
-                                                                 _ expected: String) {
+    func convertToMeter_timeSignature_readsATermPerSignature(_ signatures: [(String, String)],
+                                                             _ expected: String) {
         let time = MXLTime(content: .timeSignature(signatures.map { MXLTimeSignature(beats: $0.0, beatType: $0.1) },
                                                    interchangeable: nil))
 
@@ -82,5 +83,10 @@ extension MusicXMLMeterFunctionsTests {
     @Test
     func convertToMusicXMLTime_mismatchedSymbol_isDropped() {
         #expect(convertToMusicXMLTime(meter("4/2"), meterSymbolExtras("common")).symbol == nil)
+    }
+
+    @Test(arguments: ["3/4+3/8", "3+2/8+1/4", "3/4+2/4", "4/3"])
+    func convertToMusicXMLTime_readsBackTheSame(_ plain: String) {
+        #expect(convertToMeter(convertToMusicXMLTime(meter(plain), nil)) == meter(plain))
     }
 }

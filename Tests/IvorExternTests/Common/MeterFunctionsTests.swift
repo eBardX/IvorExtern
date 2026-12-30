@@ -58,6 +58,22 @@ extension MeterFunctionsTests {
         #expect(exportBarSummary(bars) == ["0+1/4 3/4 pickup", "1/4+3/4", "1+3/4"])
     }
 
+    // A new pulse isn't a new meter to write, but its bars have it, and so does a pickup.
+    @Test
+    func exportBars_pulseChange_writesNoMeter() throws {
+        let pulse = [dur(3, 8), dur(1, 4), dur(1, 4)]
+        var table = MeterTable()
+
+        try table.insert(scoreTime: .zero, meter: meter("7/8"), customPulse: pulse)
+        try table.insert(scoreTime: scoreTime(9, 8), meter: meter("7/8"))
+        try table.setPickup(dur(1, 4))
+
+        let bars = exportBars(table, through: scoreTime(2))
+
+        #expect(bars.map(\.isMeterWritten) == [true, false, false])
+        #expect(bars.map(\.customPulse) == [pulse, pulse, nil])
+    }
+
     @Test
     func exportBars_restart_writesAShortBarButNoMeter() throws {
         let table = try meterTable([(.zero, "4/4"), (scoreTime(3, 4), "4/4")])

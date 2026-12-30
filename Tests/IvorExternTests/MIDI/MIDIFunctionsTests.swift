@@ -123,7 +123,7 @@ extension MIDIFunctionsTests {
         #expect(text.stringValue == "A?B")
     }
 
-    @Test(arguments: ["free", "4/3", "7/12"])
+    @Test(arguments: ["free", "4/3", "7/12", "256/4"])
     func convertToMIDITimeSignature_noStandIn_returnsNil(_ plain: String) {
         #expect(convertToMIDITimeSignature(meter(plain), nil) == nil)
     }
@@ -144,6 +144,7 @@ extension MIDIFunctionsTests {
                       ("6/12", "2/4"),
                       ("3/12", "1/4"),
                       ("3/6", "2/4"),
+                      ("3/4+3/8", "9/8"),
                       ("3/3", "4/4")])
     func convertToMIDITimeSignature_writesTheMeterOrAStandIn(_ plain: String,
                                                              _ expected: String) throws {
@@ -293,6 +294,7 @@ extension MIDIFunctionsTests {
     @Test(arguments: [("free", "Ivor meter free"),
                       ("4/3", "Ivor meter 4/3"),
                       ("2+2+3/8", "Ivor meter 2+2+3/8"),
+                      ("3/4+3/8", "Ivor meter 3/4+3/8"),
                       ("2+2+2/12", "Ivor meter 2+2+2/12")])
     func makeMeterMarker_inexactTimeSignature_writesTheMeter(_ plain: String,
                                                              _ expected: String) {

@@ -102,7 +102,8 @@ internal func convertToMIDIText(_ text: String) -> MIDI.Text? {
 // The time signature written for a meter entry, or `nil` if there's none: a
 // time signature can only state one numerator over a power of two. A meter
 // over a power of two is written as the sum of its numerators over its
-// denominator (2+2+3/8 as 7/8). Any other metered meter whose bar length is a
+// denominator (2+2+3/8 as 7/8), and one of several terms over their common
+// denominator (3/4+3/8 as 9/8). Any other metered meter whose bar length is a
 // whole number of some power-of-two note value is written as that (6/12 as
 // 2/4, by its quarter-note pulse; 3/6 as 2/4). A free meter, or one like 4/3
 // or 7/12, has none. The entry's `midiTimeSignature` extra supplies clocks
@@ -229,12 +230,12 @@ internal func impliedSMPTEStartTime(_ division: MIDI.Division) -> SMPTETime {
 // The text of the marker meta event that states a meter entry's meter
 // exactly — `Ivor meter <plain>`, such as `Ivor meter 4/3` — or `nil` if the
 // entry's time signature already says it all (see
-// `convertToMIDITimeSignature(_:_:)`). A free meter, a grouped meter, and a
+// `convertToMIDITimeSignature(_:_:)`). A free meter, a grouped meter or one of several terms, and a
 // meter with no time signature of its own all need one; a simple meter
 // written as a stand-in of the same bar length (6/12 as 2/4) doesn't.
 // `MIDI.Importer` reads it back with `parseMeterMarker(_:)`.
 internal func makeMeterMarker(_ meter: Meter) -> MIDI.Text? {
-    guard meter.numerators.count != 1 || _powerOfTwoMeter(meter) == nil
+    guard meter.terms.count != 1 || meter.terms[0].numerators.count != 1 || _powerOfTwoMeter(meter) == nil
     else { return nil }
 
     return MIDI.Text(stringValue: meterMarkerPrefix + meter.plain)
@@ -286,17 +287,17 @@ private func _isLatin1(_ text: String) -> Bool {
 // The numerator and power-of-two exponent a time signature writes for a
 // meter (see `convertToMIDITimeSignature(_:_:)`), or `nil` if there's none.
 private func _powerOfTwoMeter(_ meter: Meter) -> (numerator: UInt, exponent: UInt)? {
-    guard let denominator = meter.denominator,
+    guard let term = meter.merged?.terms.first,
           let barLength = meter.barLength
     else { return nil }
 
-    if denominator.nonzeroBitCount == 1 {
-        let numerator = meter.numerators.reduce(0, +)
+    if term.denominator.nonzeroBitCount == 1 {
+        let numerator = term.numerators.reduce(0, +)
 
         guard numerator <= 255
         else { return nil }
 
-        return (numerator, UInt(denominator.trailingZeroBitCount))
+        return (numerator, UInt(term.denominator.trailingZeroBitCount))
     }
 
     var exponents: [UInt] = []

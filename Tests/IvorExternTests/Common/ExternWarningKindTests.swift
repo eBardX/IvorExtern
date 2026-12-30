@@ -32,6 +32,7 @@ extension ExternWarningKindTests {
         #expect(ExternWarning.Kind.ignoredVolumeChange.rawValue == "ignoredVolumeChange")
         #expect(ExternWarning.Kind.lostContent.rawValue == "lostContent")
         #expect(ExternWarning.Kind.mismatchedStrandTransposition.rawValue == "mismatchedStrandTransposition")
+        #expect(ExternWarning.Kind.mergedMeter.rawValue == "mergedMeter")
         #expect(ExternWarning.Kind.mixedStrandInstruments.rawValue == "mixedStrandInstruments")
         #expect(ExternWarning.Kind.movedFigureAfterNote.rawValue == "movedFigureAfterNote")
         #expect(ExternWarning.Kind.repairedContent.rawValue == "repairedContent")

@@ -99,6 +99,7 @@ extension MusicXML.Importer {
         internal var activeDivisions: Int?
         internal var arpeggioGroups: [ScoreTime: [UInt: ArpeggioGroup]] = [:]
         internal var barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)] = []
+        internal var beamedNotes: [String?: [(attack: ScoreTime, beams: [ExportBeam])]] = [:]
         internal var bracketEnds: [ScoreTime: [UInt: BracketEnds]] = [:]
         internal var clefs: [UInt: MXLClef.Content] = [:]
         internal var cursor: MusicXML.Duration = .zero

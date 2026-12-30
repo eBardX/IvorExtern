@@ -370,6 +370,15 @@ extension ABCExporterTests {
         #expect(text.contains("M:4/4"))
     }
 
+    // Once per meter written, whatever the number of voices, and only for several terms.
+    @Test
+    func convert_meterOfSeveralTerms_isMergedAndReported() throws {
+        let table = try meterTable(summary: ["0 3/4+3/8", "9/4 3+2/8", "23/8 3/4+2/4"])
+        let work = meteredStandardWork(table, length: dur(4))
+
+        #expect(try abcExportWarnings(work) == [ExternWarning(kind: .mergedMeter, count: 2, workIndex: 0)])
+    }
+
     @Test
     func convert_midiChannelExtraWithoutInstrumentTable_emitsStandaloneChannelDirective() throws {
         var table = NoteTable<ScoreTime, Pitch>()

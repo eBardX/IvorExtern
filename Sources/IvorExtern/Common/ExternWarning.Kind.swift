@@ -57,6 +57,11 @@ extension ExternWarning {
         /// couldn’t make out.
         case lostContent
 
+        /// A meter of several terms, such as 3/4+3/8, written as one over a single denominator, as
+        /// (6+3)/8: the format can’t write several. Its bars are as long, but its beats differ when
+        /// it’s read back.
+        case mergedMeter
+
         /// A strand whose instrument transposes differently from its part’s, written at the part’s
         /// transposition: the format writes one transposition per part or voice. It still sounds as
         /// it should when read back.

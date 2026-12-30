@@ -86,9 +86,11 @@ extension Guido.Importer {
         let instruments = InstrumentCollector(isChoral: InstrumentCatalog.looksChoral(partNames),
                                               options: options,
                                               warnings: warnings)
+        let meterTable = _makeMeterTable(contexts.first)
+        let bars = exportBars(meterTable, through: contexts.map(\.currentScoreTime).max() ?? .zero)
         let voices = zip(partNames, contexts).map { name, context in
             Part(name: name,
-                 noteTable: context.noteTable,
+                 noteTable: addingBeamHints(context.beamGroups, to: context.noteTable, in: bars),
                  dynamicMap: DynamicMapBuilder.dynamicMap(of: context.dynamicEvents),
                  instrumentTable: _makeInstrumentTable(context.instrumentEvents,
                                                        firstAttack: context.noteTable.timeRange?.lowerBound,
@@ -124,7 +126,7 @@ extension Guido.Importer {
         return Work(name: determineWorkName(validated),
                     content: .standardScore(markingSections(fillEmptyPartNames(parts), instruments: instruments),
                                             tempoMapBuilder.build(),
-                                            _makeMeterTable(contexts.first),
+                                            meterTable,
                                             _makeKeyTable(contexts.first)),
                     info: determineWorkInfo(validated),
                     instruments: instruments.instruments,

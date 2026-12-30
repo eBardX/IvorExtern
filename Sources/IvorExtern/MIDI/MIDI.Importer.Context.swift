@@ -67,9 +67,11 @@ extension MIDI.Importer.Context {
     // standing in for the note-off) or 64 (what MIDI prescribes for a
     // device that doesn't sense release velocity) says nothing about the
     // note, so only another value is kept, as `releaseVelocity`.
+    // A note that ends on the tick it starts on, as real recordings have, is
+    // given one tick, since a note table has no room for one with no length.
     internal mutating func handleNote(_ note: MIDI.Note) {
         let (attack, duration) = timeMap.timeSpan(at: note.startTime,
-                                                  ticks: note.duration)
+                                                  ticks: max(note.duration, 1))
 
         var elements = [Extra(name: Extra.attackVelocity.name, values: [.int(Int(note.onVelocity.uintValue))])]
 

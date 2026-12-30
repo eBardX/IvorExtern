@@ -31,6 +31,25 @@ extension ExportSpeller {
 
     // MARK: Internal Type Methods
 
+    // The pieces of `slices` in each of `bars`, in order, without beams. The slices' boundaries must
+    // include every bar line of `bars`.
+    internal static func barPieces(of slices: [ExportSlice],
+                                   in bars: [ExportBar]) -> [(bar: ExportBar, pieces: [ExportPiece])] {
+        var index = 0
+
+        return bars.enumerated().map { barIndex, bar in
+            let isLastBar = barIndex == bars.count - 1
+            let first = index
+
+            while index < slices.count,
+                  isLastBar || slices[index].start < bar.end {
+                index += 1
+            }
+
+            return (bar, _pieces(of: slices[first..<index], in: bar))
+        }
+    }
+
     // What's left of the denominator of `number` without its factors of 2: 1 for a plain
     // position or length, 3 for one in a triplet. `nil` if it's inexact or too fine.
     internal static func oddPart(_ number: Number) -> Int? {
@@ -47,29 +66,14 @@ extension ExportSpeller {
         return part
     }
 
-    // The pieces of `slices`, in order, with their beams. The slices' boundaries must include every bar line of
-    // `bars`. With `eighthsInPairs`, plain eighths are joined a quarter at a time (see `ExportBeamer`).
+    // The pieces of `slices`, in order, with their beams (see `barPieces(of:in:)`). With `eighthsInPairs`, plain eighths are
+    // joined a quarter at a time (see `ExportBeamer`).
     internal static func pieces(of slices: [ExportSlice],
                                 in bars: [ExportBar],
                                 eighthsInPairs: Bool = false) -> [ExportPiece] {
-        var pieces: [ExportPiece] = []
-        var index = 0
-
-        for (barIndex, bar) in bars.enumerated() {
-            let isLastBar = barIndex == bars.count - 1
-            let first = index
-
-            while index < slices.count,
-                  isLastBar || slices[index].start < bar.end {
-                index += 1
-            }
-
-            pieces += ExportBeamer.beamed(_pieces(of: slices[first..<index], in: bar),
-                                          in: bar,
-                                          eighthsInPairs: eighthsInPairs)
+        barPieces(of: slices, in: bars).flatMap { bar, pieces in
+            ExportBeamer.beamed(pieces, in: bar, eighthsInPairs: eighthsInPairs)
         }
-
-        return pieces
     }
 
     // MARK: Private Type Properties

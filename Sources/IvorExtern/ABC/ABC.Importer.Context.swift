@@ -59,7 +59,11 @@ internal import XestiTools
 // (0 for the voice itself), `overlayMainEnd` where the voice's own notes
 // for the bar ended, and `overlays` each overlay voice's notes and held
 // ties (with the voice's own, while an overlay is read). An overlay voice
-// becomes a voice of its own on its voice's staff (see `overlayNoteTables`).
+// becomes a voice of its own on its voice's staff (see `beamedNoteTables(in:)`).
+//
+// `beamGroups` holds, for each overlay voice by its index (0 for the voice
+// itself), where the notes and chords of each group written with nothing
+// between them are attacked. `endsBeam` says that the next starts a new one.
 //
 // `keyEvents` holds each `K:` field (header or inline) as it's met, with
 // the key `convertToKey(_:)` gives it — what `makeKeyTable(_:)` builds the
@@ -82,8 +86,10 @@ extension ABC.Importer {
         internal var barAccidentals: [ABCPitch.Letter: ABCPitch.Accidental] = [:]
         internal var barlines: [(scoreTime: ScoreTime, meter: Meter, extras: Extras?)] = []
         internal var barStart: ScoreTime = .zero
+        internal var beamGroups: [Int: [[ScoreTime]]] = [:]
         internal var currentScoreTime: ScoreTime = .zero
         internal var dynamicEvents: [DynamicEvent] = []
+        internal var endsBeam = true
         internal var hasExplicitUnitNoteLength = false
         internal var heldTies = HeldTies()
         internal var instrumentDirectives: [(scoreTime: ScoreTime, directive: ABCDirective)] = []
@@ -134,11 +140,6 @@ extension ABC.Importer.Context {
         return makeTransposition(semitones: activeClef.transpose)
     }
 
-    // The notes of each `&` overlay voice, in order, once the walk is done.
-    internal var overlayNoteTables: [NoteTable<ScoreTime, Pitch>] {
-        overlays.keys.filter { $0 > 0 }.sorted().compactMap { overlays[$0]?.noteTable }
-    }
-
     // MARK: Internal Instance Methods
 
     internal mutating func advance(_ duration: ScoreDuration) {
@@ -171,6 +172,29 @@ extension ABC.Importer.Context {
         }
     }
 
+    // The notes of the voice, and then of each `&` overlay voice, in order, once the walk is done, with
+    // the hints their beams need (see `addingBeamHints(_:to:in:)`).
+    internal func beamedNoteTables(in bars: [ExportBar]) -> [NoteTable<ScoreTime, Pitch>] {
+        let overlayIndices = overlays.keys.filter { $0 > 0 }.sorted()
+
+        return [addingBeamHints(_beamGroups(ofOverlay: 0), to: noteTable, in: bars)] + overlayIndices.compactMap { index in
+            overlays[index].map { addingBeamHints(_beamGroups(ofOverlay: index), to: $0.noteTable, in: bars) }
+        }
+    }
+
+    // Records a note or chord written at `scoreTime`, as one more of the group being read or, after a
+    // space, a line's end or a bar line, as the first of the next.
+    internal mutating func recordBeamedNote(at scoreTime: ScoreTime) {
+        if endsBeam {
+            beamGroups[overlayIndex, default: []].append([])
+        }
+
+        let last = beamGroups[overlayIndex, default: [[]]].count - 1
+
+        beamGroups[overlayIndex, default: [[]]][last].append(scoreTime)
+        endsBeam = false
+    }
+
     //
     // Records the transposition under the active clef as taking effect at `scoreTime`, if it
     // differs from the one in force (see `transpositionEvents`); a voice that never transposes
@@ -197,6 +221,7 @@ extension ABC.Importer.Context {
         heldTies = next.heldTies
         tieArmed = next.tieArmed
         overlayIndex = index
+        endsBeam = true
     }
 
     // MARK: Private Type Properties
@@ -216,6 +241,19 @@ extension ABC.Importer.Context {
 
     private static func _decoration(_ name: String) -> ABCUserSymbol.Definition {
         .decoration(ABCDecoration(name: ABCDecoration.Name(stringValue: name).require()).require())
+    }
+
+    // MARK: Private Instance Methods
+
+    // The beamed groups of overlay voice `index`, or none if it has a space between every two notes,
+    // as a tune written without a thought for beams does.
+    private func _beamGroups(ofOverlay index: Int) -> [WrittenBeamGroup] {
+        let groups = beamGroups[index] ?? []
+
+        guard groups.contains(where: { $0.count > 1 })
+        else { return [] }
+
+        return groups.map { WrittenBeamGroup(attacks: $0, beams: nil) }
     }
 }
 
