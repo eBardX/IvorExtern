@@ -327,6 +327,14 @@ fermatas — on a note, on a rest, or before a bar line, where it becomes a
 fermata mark over the last event. A lone grace note is an eighth and each of a
 group a sixteenth, whatever `L:` says, as the ABC renderers read them.
 
+### Grace note timing in MusicXML
+
+MusicXML says how much time each grace note takes, as a percentage of the note
+before it (`steal-time-previous`) or after it (`steal-time-following`). Export
+writes a grace figure’s timing that way, whether the figure gives a placement or
+amounts, so it reads back as an amount on each grace note and sounds the same. A
+figure with no timing of its own is written without any.
+
 ### Harmonics and brackets
 
 MusicXML, ABC and Guido read and write a note’s mark as a harmonic. MusicXML

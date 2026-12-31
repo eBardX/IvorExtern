@@ -347,10 +347,13 @@ extension MusicXML.Exporter.OrnamentWriter {
         Self._holder(tones, slot)
     }
 
-    // One figure's grace notes. Each event's timing is its own, else the
-    // figure's: time from the main note is `steal-time-following` before it
-    // and `steal-time-previous` after it, and time from the other neighbor
-    // the other way round. Lengths are written as note types, an event
+    // One figure's grace notes. Each event has its own timing, if the figure
+    // says any (see `Work.resolvingGraceTimes()`): time from the main note is
+    // `steal-time-following` before it and `steal-time-previous` after it,
+    // and time from the other neighbor the other way round. An unslashed
+    // grace note with only `steal-time-previous` is read as following the
+    // note before it, so before its main note it says that it takes nothing
+    // from the main note too. Lengths are written as note types, an event
     // with none (or one no type writes) as an eighth alone, a sixteenth in a
     // group. A group is beamed if all its notes are shorter than a quarter.
     private func _graceItems(_ figure: NoteTable<ScoreTime, Pitch>.GraceFigure,
@@ -365,9 +368,9 @@ extension MusicXML.Exporter.OrnamentWriter {
         var items: [MXLMusicItem] = []
 
         for (eventIndex, event) in figure.events.enumerated() {
-            let execution = event.execution ?? figure.execution
-            let fromMain = execution?.fromMain
-            let fromNeighbor = execution?.fromPrevious
+            let fromMain = event.execution?.fromMain
+            let fromNeighbor = event.execution?.fromPrevious
+            let staysBefore = !isAfter && !figure.isSlashed && fromMain == nil && fromNeighbor != nil
             let isLast = eventIndex == figure.events.count - 1
 
             if [fromMain, fromNeighbor].contains(where: { if case .duration? = $0 { true } else { false } }) {
@@ -375,7 +378,7 @@ extension MusicXML.Exporter.OrnamentWriter {
             }
 
             let grace = MXLGrace(stealTimePrevious: Self._percent(isAfter ? fromMain : fromNeighbor),
-                                 stealTimeFollowing: Self._percent(isAfter ? fromNeighbor : fromMain),
+                                 stealTimeFollowing: staysBefore ? 0 : Self._percent(isAfter ? fromNeighbor : fromMain),
                                  isSlashed: figure.isSlashed ? true : nil)
             let written = writtenKinds[eventIndex]
 

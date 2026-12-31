@@ -2803,6 +2803,28 @@ internal func ornamentedNoteWork(_ ornamentation: ScoreNotes.Ornamentation,
     return standardScoreWork(parts: [part])
 }
 
+// A quarter-note C4 then G4, with `figure` between them: after the first note or before the second.
+internal func graceFigureWork(_ figure: ScoreNotes.GraceFigure,
+                              isAfter: Bool = false) throws -> Work {
+    var part = Part<ScoreTime, Pitch>(name: "P")
+
+    try part.strandNoteTable.insert(attack: 0,
+                                    duration: dur(1, 4),
+                                    pitch: .c4,
+                                    ornamentation: isAfter ? .init(graceAfter: figure) : nil)
+    try part.strandNoteTable.insert(attack: scoreTime(1, 4),
+                                    duration: dur(1, 4),
+                                    pitch: .g4,
+                                    ornamentation: isAfter ? nil : .init(graceBefore: figure))
+
+    return standardScoreWork(parts: [part])
+}
+
+// When each note of the first part sounds, its ornaments played out, in whole notes.
+internal func renderedAttacks(_ work: Work) throws -> [Double] {
+    try #require(standardScoreParts(of: work.rendered().work)?.first).mergedNoteTable.map(\.attack.numberValue.doubleValue)
+}
+
 // An ABC `%%MIDI` directive with the value `value`.
 internal func midiDirective(_ value: String) throws -> ABCDirective {
     try ABCDirective(name: #require(ABCDirective.Name(stringValue: "MIDI")), value: value)

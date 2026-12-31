@@ -1,5 +1,5 @@
 {
-  "originHash" : "5f5c932e0a3dcb9d663a410a3f2141b648d7772ac1b959afd3c8f470e08bddee",
+  "originHash" : "823a4911c52fbe105e897f8af994a7bc2fe1b7bb4ca111a4ae46b8b2876c1845",
   "pins" : [
     {
       "identity" : "bigint",
@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorModel.git",
       "state" : {
-        "revision" : "84a87f21d03b318f92388f8bbfc4631f7878929d",
-        "version" : "0.93.0"
+        "revision" : "555db5d911797540b8c358900992d454b99a8d33",
+        "version" : "0.94.0"
       }
     },
     {

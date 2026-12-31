@@ -78,7 +78,7 @@ extension MusicXML.Exporter {
                           options: ExportOptions = .default,
                           warnings: WarningCollector = WarningCollector()) throws(MusicXML.Error) -> MusicXML.Score {
         do {
-            return try Self._convert(work: work.statingHarpHarmonics(),
+            return try Self._convert(work: work.resolvingGraceTimes().statingHarpHarmonics(),
                                      workIndex: workIndex,
                                      options: options,
                                      warnings: warnings)

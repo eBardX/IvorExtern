@@ -137,6 +137,60 @@ extension MusicXMLExporterOrnamentWriterTests {
         #expect(notes.map(\.extras) == [nil, nil])
     }
 
+    //
+    // A figure's amount, shared among its grace notes, comes back as an amount on each, whichever way
+    // it was said, and always before the same note.
+    //
+    @Test(arguments: [(false, ScoreNotes.GraceExecution(placement: .beforeBeat)),
+                      (true, .init(placement: .beforeBeat)),
+                      (false, .init(placement: .onBeat)),
+                      (true, .init(placement: .onBeat)),
+                      (false, .init(fromPrevious: .duration(PositiveDuration(dur(1, 32)).require()))),
+                      (false, .init(fromMain: .share(Proportion(numberValue: Number(numerator: 1, denominator: 4)).require())))])
+    func roundTrip_graceTimes(isSlashed: Bool,
+                              execution: ScoreNotes.GraceExecution) throws {
+        for pitches in [[Pitch.d4], [.d4, .e4, .f4]] {
+            let events = try pitches.map { try #require(ScoreNotes.GraceFigure.Event(pitches: [$0])) }
+            let figure = try #require(ScoreNotes.GraceFigure(events: events, isSlashed: isSlashed, execution: execution))
+            let work = try graceFigureWork(figure)
+            let again = try readMusicXMLText(writeMusicXML(work))
+            let expected = try renderedAttacks(work)
+            let found = try renderedAttacks(again)
+            let notes = try #require(standardScoreParts(of: again)?.first).mergedNoteTable
+
+            #expect(notes.map { $0.ornamentation?.graceBefore?.pitches } == [nil, pitches])
+            #expect(expected.count == pitches.count + 2)
+            #expect(found.count == expected.count)
+            #expect(zip(found, expected).allSatisfy { abs($0 - $1) < 1 / 10_000 })
+            #expect(try musicXMLExportWarnings(work).isEmpty)
+        }
+    }
+
+    //
+    // The same for a figure after its note, whose time comes from that note's end or the next
+    // note's start.
+    //
+    @Test(arguments: [ScoreNotes.GraceExecution(fromMain: .duration(PositiveDuration(dur(1, 32)).require())),
+                      .init(fromMain: .share(Proportion(numberValue: Number(numerator: 1, denominator: 4)).require())),
+                      .init(fromPrevious: .duration(PositiveDuration(dur(1, 32)).require()))])
+    func roundTrip_graceTimesAfter(execution: ScoreNotes.GraceExecution) throws {
+        for pitches in [[Pitch.d4], [.d4, .e4, .f4]] {
+            let events = try pitches.map { try #require(ScoreNotes.GraceFigure.Event(pitches: [$0])) }
+            let figure = try #require(ScoreNotes.GraceFigure(events: events, execution: execution))
+            let work = try graceFigureWork(figure, isAfter: true)
+            let again = try readMusicXMLText(writeMusicXML(work))
+            let expected = try renderedAttacks(work)
+            let found = try renderedAttacks(again)
+            let notes = try #require(standardScoreParts(of: again)?.first).mergedNoteTable
+
+            #expect(notes.map { $0.ornamentation?.graceAfter?.pitches } == [pitches, nil])
+            #expect(expected.count == pitches.count + 2)
+            #expect(found.count == expected.count)
+            #expect(zip(found, expected).allSatisfy { abs($0 - $1) < 1 / 10_000 })
+            #expect(try musicXMLExportWarnings(work).isEmpty)
+        }
+    }
+
     @Test
     func roundTrip_longTrill_hasAWavyLineOverItsPieces() throws {
         var part = Part<ScoreTime, Pitch>(name: "P")
@@ -226,13 +280,10 @@ extension MusicXMLExporterOrnamentWriterTests {
         let sixteenth = try #require(PositiveDuration(dur(1, 16)))
         let strokes = try #require(TremoloStrokes(uintValue: 3))
         let rated = ScoreNotes.OrnamentExecution(rate: .noteValue(sixteenth))
-        let event = try #require(ScoreNotes.GraceFigure.Event(pitches: [.d4], execution: .init(fromMain: .duration(sixteenth))))
-        let figure = try #require(ScoreNotes.GraceFigure(events: [event]))
         let single = try #require(ScoreNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .repeat, execution: rated))
         let double = try #require(ScoreNotes.Ornament(sign: .tremolo(.measured(strokes)), partner: .pitches([.e4]), execution: rated))
         let trill = try #require(ScoreNotes.Ornament(sign: .trill, partner: .step(.above, written: .e4)))
-        let ornamentations: [ScoreNotes.Ornamentation] = [.init(graceBefore: figure),
-                                                          .init(ornament: single),
+        let ornamentations: [ScoreNotes.Ornamentation] = [.init(ornament: single),
                                                           .init(ornament: double),
                                                           .init(ornament: trill),
                                                           .init(arpeggio: .init(group: 1, execution: .init(anchor: .lastOnBeat))),
@@ -311,6 +362,32 @@ extension MusicXMLExporterOrnamentWriterTests {
         let graceNotes = notes(in: score).filter { if case .graceNote = $0.content { true } else { false } }
 
         #expect(graceNotes.map { $0.beam.map(\.value) } == expected.flatMap { [$0, []] })
+    }
+
+    //
+    // An eighth of a whole note from a quarter is half of it. Only an unslashed figure before its
+    // note, taking time from the note before alone, says it takes nothing from its main note. One
+    // with no timing says nothing.
+    //
+    @Test(arguments: [((false, false), nil, [nil, nil]),
+                      ((true, false), nil, [nil, nil]),
+                      ((false, false), .init(fromPrevious: .duration(PositiveDuration(dur(1, 8)).require())), [50, 0]),
+                      ((true, false), .init(fromPrevious: .duration(PositiveDuration(dur(1, 8)).require())), [50, nil]),
+                      ((false, false), .init(fromMain: .duration(PositiveDuration(dur(1, 8)).require())), [nil, 50]),
+                      ((false, true), .init(fromMain: .duration(PositiveDuration(dur(1, 8)).require())), [50, nil]),
+                      ((false, true), .init(fromPrevious: .duration(PositiveDuration(dur(1, 8)).require())), [nil, 50])]
+        as [((Bool, Bool), ScoreNotes.GraceExecution?, [MXLPercent?])])
+    func write_graceTimes_sayWhichNoteTheyComeFrom(figureKind: (isSlashed: Bool, isAfter: Bool),
+                                                   execution: ScoreNotes.GraceExecution?,
+                                                   previousAndFollowing: [MXLPercent?]) throws {
+        let event = try #require(ScoreNotes.GraceFigure.Event(pitches: [.d4]))
+        let figure = try #require(ScoreNotes.GraceFigure(events: [event], isSlashed: figureKind.isSlashed, execution: execution))
+        let score = try MusicXML.Exporter().convert(graceFigureWork(figure, isAfter: figureKind.isAfter))
+        let graces = notes(in: score).compactMap { if case let .graceNote(_, grace, _) = $0.content { grace } else { nil } }
+
+        #expect(graces.map(\.stealTimePrevious) == [previousAndFollowing[0]])
+        #expect(graces.map(\.stealTimeFollowing) == [previousAndFollowing[1]])
+        #expect(graces.map(\.isSlashed) == [figureKind.isSlashed ? true : nil])
     }
 
     @Test
