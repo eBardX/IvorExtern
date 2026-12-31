@@ -21,6 +21,49 @@ extension MusicXMLParserTests {
         }
     }
 
+    // The archive holds only a `score.xml`, with no container to lead to it. Which file the score was
+    // in doesn't change what's imported.
+    @Test
+    func parse_missingContainer_reportsNothing() throws {
+        let warnings = WarningCollector()
+        let archive = try #require(Data(base64Encoded: """
+            UEsDBBQAAAAIAAAAIVwhtMMcYwAAAKkAAAAJAAAAc2NvcmUueG1sVY5LCoAwDESvUrLXKrhMc4ZeoWoWBdtK4uf6IirF5cy8GQZ1\
+            KsLNGmQ7o7I5WDSW7GBoOyC8/WaJuhFW0MTZge+/OIfE5NFWgbbC9AbPyL+eOOgubPKeRhYHPdgX/03cx+gCUEsBAhQDFAAAAAgA\
+            AAAhXCG0wxxjAAAAqQAAAAkAAAAAAAAAAAAAAKQBAAAAAHNjb3JlLnhtbFBLBQYAAAAAAQABADcAAACKAAAAAAA=
+            """))
+
+        let document = try MusicXML.Parser().parse(archive, compressed: true, warnings: warnings)
+
+        guard case let .scorePartwise(score) = document.content
+        else { Issue.record("Expected a score-partwise document"); return }
+
+        #expect(score.parts.count == 1)
+        #expect(warnings.warnings.isEmpty)
+    }
+
+    // Only the program can change what's imported.
+    @Test
+    func parse_reportsRepairsThatMatter() throws {
+        let warnings = WarningCollector()
+        let musicXML = """
+            <score-partwise version="4.0">
+              <part-list><score-part id="P1"><part-name font-size="9,2">Piano</part-name>
+                <score-instrument id="I1"><instrument-name>Piano</instrument-name></score-instrument>
+                <midi-instrument id="I1"><midi-program>0</midi-program></midi-instrument>
+              </score-part></part-list>
+              <part id="P1"><measure number="1">
+                <harmony><root><root-step>C</root-step></root><kind>maj69</kind></harmony>
+                <figured-bass/>
+                <note><rest/><duration>0</duration></note>
+              </measure></part>
+            </score-partwise>
+            """
+
+        _ = try MusicXML.Parser().parse(Data(musicXML.utf8), compressed: false, warnings: warnings)
+
+        #expect(warnings.warnings == [ExternWarning(kind: .repairedContent, count: 1, workIndex: nil)])
+    }
+
     @Test
     func parse_reportsWhatItLost() throws {
         let warnings = WarningCollector()

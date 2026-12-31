@@ -55,6 +55,19 @@ extension MusicXMLImporterDirectionPlacerTests {
         #expect(map.last?.dynamic == .f)
     }
 
+    // The next voice starts at the measure's start, however far back the backup goes.
+    @Test
+    func import_offsetMarkAfterABackupPastTheStart() throws {
+        let map = try musicXMLImportedPart([musicXMLNote("C"),
+                                            "<backup><duration>12</duration></backup>",
+                                            musicXMLNote("E"),
+                                            musicXMLNote("F"),
+                                            musicXMLNote("G"),
+                                            musicXMLDirection("<dynamics><f/></dynamics>", -4)]).dynamicMap
+
+        #expect(map.last?.time == scoreTime(2, 4))
+    }
+
     @Test
     func import_offsetMarks_keepTheirOwnTimes() throws {
         let notes = (0..<4).map { _ in musicXMLNote("C") }

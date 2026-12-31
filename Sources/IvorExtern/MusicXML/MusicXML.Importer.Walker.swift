@@ -354,10 +354,19 @@ extension MusicXML.Importer.Walker {
                                               activeDivisions: context.activeDivisions,
                                               context: "backup in measure \(measureNumber)")
 
-            guard let rewound = MusicXML.Duration.subtracting(context.cursor, duration)
-            else { throw MusicXML.Error.unbalancedBackup("measure \(measureNumber)") }
+            // A backup can be longer than what comes before it, by a rounding
+            // error or because the voice before is cut short. Either way it's
+            // meant to reach the start of the measure, where the next voice
+            // starts.
+            if let rewound = MusicXML.Duration.subtracting(context.cursor, duration) {
+                context.cursor = rewound
+            } else {
+                context.cursor = .zero
 
-            context.cursor = rewound
+                if !context.isReplaying {
+                    context.report(.repairedContent)
+                }
+            }
 
         case let .barline(barline):
             Self.placeAtBarline(barline, &context)
@@ -591,6 +600,7 @@ extension MusicXML.Importer.Walker {
         }
 
         var context = MusicXML.Importer.Context()
+        var walkedIndexes: Set<Int> = []
 
         context.isConcertScore = isConcertScore
         context.nextArpeggioGroup = firstArpeggioGroup
@@ -599,6 +609,7 @@ extension MusicXML.Importer.Walker {
             let measure = part.measures[index]
 
             context.cursor = .zero
+            context.isReplaying = !walkedIndexes.insert(index).inserted
             context.lastDuration = .zero
             context.measureAdvance = .zero
 

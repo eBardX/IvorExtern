@@ -47,6 +47,7 @@ extension MusicXMLImporterContextTests {
 
         #expect(context.activeDivisions == nil)
         #expect(context.cursor == .zero)
+        #expect(!context.isReplaying)
         #expect(context.lastDuration == .zero)
         #expect(context.measureAdvance == .zero)
         #expect(context.measureStart == .zero)

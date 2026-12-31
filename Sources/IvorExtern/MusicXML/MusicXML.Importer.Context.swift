@@ -87,7 +87,9 @@ internal import XestiTools
 // each `<arpeggiate>` number at each attack its group, shared by every
 // voice of the part, `bracketEnds` the ends of each `<non-arpeggiate>`
 // number at each attack, and `nextArpeggioGroup` numbers both across the
-// score. `warningCounts` counts what's dropped.
+// score. `isReplaying` says whether the measure has been walked before, for a
+// repeat, so that a mistake in it is counted once. `warningCounts` counts
+// what's dropped or repaired.
 extension MusicXML.Importer {
 
     // MARK: Internal Nested Types
@@ -111,6 +113,7 @@ extension MusicXML.Importer {
         internal var hiddenRests: [String?: ScoreTime] = [:]
         internal var instrumentChangeEvents: [InstrumentChange] = []
         internal var isConcertScore = false
+        internal var isReplaying = false
         internal var keyEvents: [(scoreTime: ScoreTime, key: Key)] = []
         internal var lastChords: [String?: (duration: ScoreDuration, tones: [ToneRef])] = [:]
         internal var lastDuration: MusicXML.Duration = .zero

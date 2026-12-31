@@ -101,13 +101,6 @@ extension MusicXMLErrorTests {
     }
 
     @Test
-    func unbalancedBackup_message() {
-        let error = MusicXML.Error.unbalancedBackup("<backup>")
-
-        #expect(error.message == "Unbalanced backup: \u{2018}<backup>\u{2019}")
-    }
-
-    @Test
     func unbalancedRepeat_message() {
         let error = MusicXML.Error.unbalancedRepeat("measure 3")
 

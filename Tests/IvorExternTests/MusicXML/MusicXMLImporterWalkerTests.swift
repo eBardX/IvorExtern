@@ -138,6 +138,30 @@ extension MusicXMLImporterWalkerTests {
     }
 
     @Test
+    func walk_backupPastTheStart_goesToTheStart() throws {
+        let results = try walkMusicXMLMeasure("""
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice></note>
+            <backup><duration>4</duration></backup>
+            <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><voice>2</voice></note>
+            <backup><duration>2</duration></backup>
+            <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><voice>3</voice></note>
+            """)
+        let result = try #require(results.first)
+
+        #expect(result.part.voices.map { $0.noteTable.map(\.attack) } == [[.zero], [.zero], [.zero]])
+        #expect(result.warningCounts == [.repairedContent: 1])
+    }
+
+    @Test
+    func walk_backupPastTheStart_isCountedOncePerMeasure() throws {
+        let bad = musicXMLNote("C", duration: 1) + "<backup><duration>4</duration></backup>"
+        let score = try parseMusicXMLScore(musicXMLDocument([[bad, bad], [bad]]))
+        let results = try MusicXML.Importer.Walker().walk(score, order: [0, 1, 0, 1, 1])
+
+        #expect(results.first?.warningCounts == [.repairedContent: 3])
+    }
+
+    @Test
     func walk_barlineAmongNotes_leavesCursorAlone() throws {
         let results = try walkMusicXMLMeasure("""
             <note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice></note>
@@ -1077,35 +1101,6 @@ extension MusicXMLImporterWalkerTests {
     @Test(arguments: ["delayed-inverted-turn", "delayed-turn", "inverted-turn", "turn"])
     func walk_turnOrnaments_becomeTurnExtra(element: String) throws {
         #expect(try hasFlag(walkedExtras(notations: "<ornaments><\(element)/></ornaments>"), .turn))
-    }
-
-    @Test
-    func walk_unbalancedBackup_throws() {
-        let musicXML = """
-            <?xml version="1.0" encoding="UTF-8"?>
-            <score-partwise version="4.0">
-              <part-list>
-                <score-part id="P1"><part-name>P</part-name></score-part>
-              </part-list>
-              <part id="P1">
-                <measure number="1">
-                  <attributes><divisions>1</divisions></attributes>
-                  <note>
-                    <pitch><step>C</step><octave>4</octave></pitch>
-                    <duration>1</duration>
-                  </note>
-                  <backup><duration>4</duration></backup>
-                </measure>
-              </part>
-            </score-partwise>
-            """
-
-        #expect(throws: (any Error).self) {
-            let score = try parseMusicXMLScore(musicXML)
-
-            _ = try MusicXML.Importer.Walker().walk(score,
-                                                    order: [0])
-        }
     }
 
     @Test

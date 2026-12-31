@@ -76,7 +76,7 @@ extension ExternWarning {
         case movedFigureAfterNote
 
         /// Content that wasn’t valid, read as the nearest thing that is, such as a Guido duration of
-        /// zero or text in an unknown encoding.
+        /// zero, text in an unknown encoding, or a MusicXML `<backup>` past the start of its measure.
         case repairedContent
 
         /// A note or rest whose length the format can’t write, written at about the nearest length it

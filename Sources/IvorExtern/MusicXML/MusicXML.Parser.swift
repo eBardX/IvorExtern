@@ -43,12 +43,20 @@ extension MusicXML.Parser {
     // MARK: Private Type Methods
 
     // The warning for a diagnostic, or `nil` for one that doesn't affect
-    // the music.
+    // the music. Chords and figured bass aren't imported, so repairing one
+    // affects nothing; a program can decide the instrument.
     private static func _warningKind(_ diagnostic: MXLParser.Diagnostic) -> ExternWarning.Kind? {
         switch diagnostic {
+        case .droppedElement("midi-program", _):
+            .repairedContent
+
         case .defaultedVersion,
+             .droppedAttribute,
+             .droppedElement,
              .droppedZeroDuration,
-             .malformedVersion:
+             .malformedVersion,
+             .repairedContainer,
+             .replacedValue:
             nil
 
         case .ignoredAttribute,

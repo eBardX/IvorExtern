@@ -86,7 +86,8 @@ extension MusicXML.Importer.DirectionPlacer {
             hasMixedDivisions = hasMixedDivisions || (attributes.divisions != nil && end > 0)
 
         case let .backup(backup):
-            cursor -= backup.duration.intValue
+            // The walk stops at the start of the measure too.
+            cursor = max(0, cursor - backup.duration.intValue)
 
         case let .forward(forward):
             cursor += forward.duration.intValue

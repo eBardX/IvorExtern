@@ -19,7 +19,6 @@ extension MusicXML {
         case noWorksToExport
         case parseFailure((any EnhancedError)?)
         case partMismatch
-        case unbalancedBackup(String)
         case unbalancedRepeat(String)
         case unexpandableMeasure(String)
         case unrecognizedPitchAccidental(Double)
@@ -84,9 +83,6 @@ extension MusicXML.Error: EnhancedError {
 
         case .partMismatch:
             "Number of MusicXML score parts does not match number of MusicXML parts"
-
-        case let .unbalancedBackup(description):
-            "Unbalanced backup: ‘\(description)’"
 
         case let .unbalancedRepeat(description):
             "Unbalanced repeat structure: ‘\(description)’"

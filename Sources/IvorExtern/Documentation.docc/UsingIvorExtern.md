@@ -317,6 +317,10 @@ it. A warning never stops a read or write.
 What a file’s parser couldn’t use is reported too, for the file rather than for a
 work: ``ExternWarning/Kind/lostContent`` counts what was passed over, and
 ``ExternWarning/Kind/repairedContent`` what was read as the nearest valid thing.
+In MusicXML that’s a `<midi-program>` of 0, read as no program, and, for the work, a
+`<backup>` past the start of its measure, read as going to the start. IvorMXL
+repairs a few other mistakes, but nothing imported depends on them, so there’s no
+warning.
 
 ### Ornaments in ABC
 

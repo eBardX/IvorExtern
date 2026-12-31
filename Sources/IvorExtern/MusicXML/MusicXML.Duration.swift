@@ -47,7 +47,7 @@ extension MusicXML.Duration {
     }
 
     // Subtracts `rhs` from `lhs`, or returns `nil` if the result would be
-    // negative — the signal for an unbalanced `<backup>`.
+    // negative, as for a `<backup>` past the start of its measure.
     internal static func subtracting(_ lhs: Self,
                                      _ rhs: Self) -> Self? {
         guard rhs.numberValue <= lhs.numberValue

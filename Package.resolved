@@ -1,5 +1,5 @@
 {
-  "originHash" : "823a4911c52fbe105e897f8af994a7bc2fe1b7bb4ca111a4ae46b8b2876c1845",
+  "originHash" : "0c73b60fe189b7244f8c459a68f08ca6cc13fea24e5110ae9247a61c64cedb85",
   "pins" : [
     {
       "identity" : "bigint",
@@ -78,8 +78,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/eBardX/IvorMXL.git",
       "state" : {
-        "revision" : "d492e4bb46ac563ea3c0bb8c780f795a0560065b",
-        "version" : "0.6.0"
+        "revision" : "5db1dd66e33d5238fc4f8b97b58e558f408ef5a3",
+        "version" : "0.7.0"
       }
     },
     {
